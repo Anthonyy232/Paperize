@@ -65,10 +65,8 @@ class AlbumRepositoryImpl @Inject constructor(
     ): Boolean = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
         if (folderDao.containsUri(albumId, folder.uri)) return@withTransaction false
-        folderDao.insertFolder(folder.toEntity().copy(
-            albumId = albumId, displayOrder = folderDao.getMaxOrder(albumId) + 1, coverUri = null
-        ))
-        insertNewWallpapers(albumId, folder.wallpapers.map { it.copy(folderId = folder.id) }, onProgress)
+        folderDao.insertFolder(folder.toEntity().copy(displayOrder = folderDao.getMaxOrder(albumId) + 1))
+        insertNewWallpapers(albumId, folder.wallpapers, onProgress)
         refreshAlbum(albumId)
         true
     }
@@ -108,9 +106,7 @@ class AlbumRepositoryImpl @Inject constructor(
                 emptyList()
             } else {
                 val existing = wallpaperDao.getUrisInCollection(albumId, folderId).toHashSet()
-                images.filter { existing.add(it.uri) }.map {
-                    it.copy(albumId = albumId, displayOrder = nextOrder++)
-                }
+                images.filter { existing.add(it.uri) }.map { it.copy(displayOrder = nextOrder++) }
             }
         }
         if (additions.isEmpty()) return 0
