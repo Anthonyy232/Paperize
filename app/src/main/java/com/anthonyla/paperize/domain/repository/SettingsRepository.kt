@@ -7,8 +7,6 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {
-    suspend fun getAppSettings(): AppSettings
-
     fun getAppSettingsFlow(): Flow<AppSettings>
 
     suspend fun getWallpaperMode(): WallpaperMode
@@ -22,17 +20,10 @@ interface SettingsRepository {
 
     fun getScheduleSettingsFlow(): Flow<ScheduleSettings>
 
-    suspend fun updateScheduleSettings(settings: ScheduleSettings)
-
     /** Apply an edit to the latest stored settings in one DataStore transaction. */
     suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings
 
     suspend fun clearAllSettings()
-
-    suspend fun clearScheduleSettings()
-
-    /** BOTH updates the home and lock selections together. */
-    suspend fun updateAlbumId(screen: ScreenType, albumId: String?)
 
     /** Clears matching selections atomically; returns whether any selection changed. */
     suspend fun clearAlbumSelectionsIfMatches(albumId: String): Boolean
@@ -43,6 +34,4 @@ interface SettingsRepository {
     suspend fun updateDynamicTheming(enabled: Boolean)
     suspend fun updateAnimate(enabled: Boolean)
     suspend fun completeFirstLaunch()
-
-    suspend fun updateEnableChanger(enabled: Boolean)
 }

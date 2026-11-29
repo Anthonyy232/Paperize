@@ -33,12 +33,10 @@ class SettingsCoordinator @Inject constructor(
     private val mutex = Mutex()
 
     suspend fun selectAlbum(screen: ScreenType, albumId: String?) = mutex.withLock {
-        settingsRepository.updateAlbumId(screen, albumId)
         val mode = settingsRepository.getWallpaperMode()
-        var settings = settingsRepository.getScheduleSettings()
-        if (albumId == null && settings.activeScreens(mode).isEmpty()) {
-            settingsRepository.updateEnableChanger(false)
-            settings = settings.copy(enableChanger = false)
+        val settings = settingsRepository.updateScheduleSettings {
+            val selected = it.withAlbumId(screen, albumId)
+            if (albumId == null) selected.stoppedIfIdle(mode) else selected
         }
         scheduler.updateSchedules(settings, mode)
         if (albumId != null && settings.isRotating(mode) && mode == WallpaperMode.STATIC) {
@@ -52,8 +50,7 @@ class SettingsCoordinator @Inject constructor(
      * Returns true when live mode is on but Paperize is not the active live wallpaper.
      */
     suspend fun setChangerEnabled(enabled: Boolean): Boolean = mutex.withLock {
-        settingsRepository.updateEnableChanger(enabled)
-        val settings = settingsRepository.getScheduleSettings()
+        val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled) }
         val mode = settingsRepository.getWallpaperMode()
         scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true)
         enabled && mode == WallpaperMode.LIVE && settings.hasRequiredAlbums(mode) &&
@@ -94,8 +91,7 @@ class SettingsCoordinator @Inject constructor(
         if (settingsRepository.getWallpaperMode() == WallpaperMode.LIVE && settings.liveAlbumId != null &&
             settings.enableChanger && !PaperizeLiveWallpaperService.isActive(context)
         ) {
-            settingsRepository.updateAlbumId(ScreenType.LIVE, null)
-            settingsRepository.updateEnableChanger(false)
+            settingsRepository.updateScheduleSettings { it.copy(liveAlbumId = null, enableChanger = false) }
             scheduler.cancelAllWallpaperChanges()
         }
     }
@@ -103,13 +99,13 @@ class SettingsCoordinator @Inject constructor(
     /** Delete the library and settings; a non-null [mode] keeps appearance settings and switches mode. */
     suspend fun resetData(mode: WallpaperMode?) = mutex.withLock {
         // Stop both the visible live timer and background jobs before deleting their source.
-        settingsRepository.updateEnableChanger(false)
+        settingsRepository.updateScheduleSettings { it.copy(enableChanger = false) }
         scheduler.cancelAllWallpaperChanges()
         albumRepository.deleteAllAlbums()
         if (mode == null) {
             settingsRepository.clearAllSettings()
         } else {
-            settingsRepository.clearScheduleSettings()
+            settingsRepository.updateScheduleSettings { ScheduleSettings() }
             settingsRepository.updateWallpaperMode(mode)
         }
     }

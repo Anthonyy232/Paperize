@@ -77,8 +77,6 @@ class SettingsRepositoryImpl @Inject constructor(
 ) : SettingsRepository {
     private val dataStore = context.dataStore
 
-    override suspend fun getAppSettings(): AppSettings = getAppSettingsFlow().first()
-
     override fun getAppSettingsFlow(): Flow<AppSettings> = dataStore.data.map { prefs ->
         val defaults = AppSettings()
         AppSettings(
@@ -101,10 +99,6 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun getScheduleSettings(): ScheduleSettings = getScheduleSettingsFlow().first()
 
     override fun getScheduleSettingsFlow(): Flow<ScheduleSettings> = dataStore.data.map(::scheduleSettings)
-
-    override suspend fun updateScheduleSettings(settings: ScheduleSettings) {
-        updateScheduleSettings { settings }
-    }
 
     override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {
         val updated = dataStore.edit { prefs ->
@@ -137,12 +131,6 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.edit { it.clear() }
     }
 
-    override suspend fun clearScheduleSettings() = updateScheduleSettings(ScheduleSettings())
-
-    override suspend fun updateAlbumId(screen: ScreenType, albumId: String?) {
-        dataStore.edit { prefs -> albumIdKeys(screen).forEach { prefs.setOrRemove(it, albumId) } }
-    }
-
     override suspend fun clearAlbumSelectionsIfMatches(albumId: String): Boolean {
         var wasCleared = false
         dataStore.edit { prefs ->
@@ -159,7 +147,7 @@ class SettingsRepositoryImpl @Inject constructor(
             if (targets.isEmpty()) return@edit
             targets.forEach { prefs.remove(it) }
             val mode = WallpaperMode.fromString(prefs[WALLPAPER_MODE])
-            if (scheduleSettings(prefs).activeScreens(mode).isEmpty()) prefs[ENABLE_CHANGER] = false
+            prefs[ENABLE_CHANGER] = scheduleSettings(prefs).stoppedIfIdle(mode).enableChanger
         }
     }
 
@@ -177,10 +165,6 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun completeFirstLaunch() {
         dataStore.edit { it[FIRST_LAUNCH] = false }
-    }
-
-    override suspend fun updateEnableChanger(enabled: Boolean) {
-        dataStore.edit { it[ENABLE_CHANGER] = enabled }
     }
 
     private fun scheduleSettings(prefs: Preferences): ScheduleSettings {

@@ -3,6 +3,7 @@ package com.anthonyla.paperize.presentation.screens.settings
 import androidx.lifecycle.ViewModelStore
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
+import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.presentation.ViewModelTestRule
@@ -24,6 +25,7 @@ class SettingsViewModelTest {
     private val settings = mockk<SettingsRepository>(relaxed = true)
     private val albums = mockk<AlbumRepository>()
     private val scheduler = mockk<WallpaperScheduler>(relaxed = true)
+    private var stored = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "home")
     private val store = ViewModelStore()
     private lateinit var viewModel: SettingsViewModel
 
@@ -32,6 +34,10 @@ class SettingsViewModelTest {
     @Before fun setUp() {
         every { settings.getAppSettingsFlow() } returns flowOf(AppSettings())
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
+        coEvery { settings.updateScheduleSettings(any<(ScheduleSettings) -> ScheduleSettings>()) } answers {
+            stored = firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
+            stored
+        }
         viewModel = SettingsViewModel(settings, SettingsCoordinator(mockk(), settings, mockk(), albums, scheduler))
         store.put("settings", viewModel)
     }
@@ -48,16 +54,16 @@ class SettingsViewModelTest {
         runCurrent()
         assertTrue(viewModel.isResetting.value)
         assertFalse(completed)
+        assertEquals(ScheduleSettings(homeEnabled = true, homeAlbumId = "home"), stored)
         viewModel.switchWallpaperMode(WallpaperMode.STATIC)
         deletion.complete(Unit)
         advanceUntilIdle()
         coVerifyOrder {
-            settings.updateEnableChanger(false)
             scheduler.cancelAllWallpaperChanges()
             albums.deleteAllAlbums()
-            settings.clearScheduleSettings()
             settings.updateWallpaperMode(WallpaperMode.LIVE)
         }
+        assertEquals(ScheduleSettings(), stored)
         coVerify(exactly = 1) { albums.deleteAllAlbums() }
         assertTrue(completed)
         assertFalse(viewModel.isResetting.value)
@@ -70,7 +76,8 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.resetFailed.value)
         assertFalse(completed)
-        coVerify(exactly = 0) { settings.clearScheduleSettings(); settings.updateWallpaperMode(any()) }
+        assertEquals(ScheduleSettings(homeEnabled = true, homeAlbumId = "home"), stored)
+        coVerify(exactly = 0) { settings.updateWallpaperMode(any()) }
 
         coEvery { albums.deleteAllAlbums() } just Runs
         viewModel.resetAllData()

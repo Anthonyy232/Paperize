@@ -53,8 +53,6 @@ class HomeViewModelTest {
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
         coEvery { settings.getWallpaperMode() } returns WallpaperMode.STATIC
         coEvery { settings.getScheduleSettings() } answers { stored.value }
-        coEvery { settings.updateEnableChanger(any()) } answers { stored.value = stored.value.copy(enableChanger = firstArg()) }
-        coEvery { settings.updateAlbumId(ScreenType.HOME, any()) } answers { stored.value = stored.value.copy(homeAlbumId = secondArg()) }
         coEvery { settings.updateScheduleSettings(any<(ScheduleSettings) -> ScheduleSettings>()) } answers {
             stored.value = firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored.value)
             stored.value

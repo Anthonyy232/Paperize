@@ -9,6 +9,7 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,7 +20,7 @@ class SettingsRepositoryInstrumentedTest {
         val previousSettings = preferences.getScheduleSettings()
         try {
             val initial = ScheduleSettings(homeAlbumId = "home", homeIntervalMinutes = 30)
-            preferences.updateScheduleSettings(initial)
+            preferences.updateScheduleSettings { initial }
             coroutineScope {
                 repeat(20) {
                     launch {
@@ -28,11 +29,11 @@ class SettingsRepositoryInstrumentedTest {
                         }
                     }
                 }
-                launch { preferences.updateAlbumId(ScreenType.HOME, "new-home") }
+                launch { preferences.updateScheduleSettings { it.withAlbumId(ScreenType.HOME, "new-home") } }
             }
             assertEquals(initial.copy(homeAlbumId = "new-home", homeIntervalMinutes = 50), preferences.getScheduleSettings())
         } finally {
-            preferences.updateScheduleSettings(previousSettings)
+            preferences.updateScheduleSettings { previousSettings }
         }
     }
 
@@ -40,7 +41,7 @@ class SettingsRepositoryInstrumentedTest {
         val preferences = SettingsRepositoryImpl(ApplicationProvider.getApplicationContext<Context>())
         val previousSettings = preferences.getScheduleSettings()
         val previousMode = preferences.getWallpaperMode()
-        val appearance = preferences.getAppSettings()
+        val appearance = preferences.getAppSettingsFlow().first()
         try {
             preferences.updateWallpaperMode(WallpaperMode.LIVE)
             val effects = WallpaperEffects(
@@ -65,14 +66,14 @@ class SettingsRepositoryInstrumentedTest {
                 homeScrollingEnabled = true, blurFitBackground = true, homeEffects = effects, lockEffects = lockEffects, liveEffects = liveEffects,
                 adaptiveBrightness = true
             )
-            preferences.updateScheduleSettings(full)
+            preferences.updateScheduleSettings { full }
             assertEquals(full, preferences.getScheduleSettings())
-            preferences.clearScheduleSettings()
+            preferences.updateScheduleSettings { ScheduleSettings() }
             assertEquals(ScheduleSettings(), preferences.getScheduleSettings())
-            assertEquals(appearance, preferences.getAppSettings())
+            assertEquals(appearance, preferences.getAppSettingsFlow().first())
             assertEquals(WallpaperMode.LIVE, preferences.getWallpaperMode())
         } finally {
-            preferences.updateScheduleSettings(previousSettings)
+            preferences.updateScheduleSettings { previousSettings }
             preferences.updateWallpaperMode(previousMode)
         }
     }
@@ -85,7 +86,7 @@ class SettingsRepositoryInstrumentedTest {
             preferences.updateWallpaperMode(WallpaperMode.STATIC)
             val settings = ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true,
                 homeAlbumId = "new-home", lockAlbumId = "lock", homeIntervalMinutes = 75)
-            preferences.updateScheduleSettings(settings)
+            preferences.updateScheduleSettings { settings }
             preferences.clearEmptyAlbumSelection("old-home", ScreenType.HOME)
             assertEquals(settings, preferences.getScheduleSettings())
             preferences.clearEmptyAlbumSelection("new-home", ScreenType.HOME)
@@ -93,7 +94,7 @@ class SettingsRepositoryInstrumentedTest {
             preferences.clearEmptyAlbumSelection("lock", ScreenType.LOCK)
             assertEquals(settings.copy(homeAlbumId = null, lockAlbumId = null, enableChanger = false), preferences.getScheduleSettings())
         } finally {
-            preferences.updateScheduleSettings(previousSettings)
+            preferences.updateScheduleSettings { previousSettings }
             preferences.updateWallpaperMode(previousMode)
         }
     }

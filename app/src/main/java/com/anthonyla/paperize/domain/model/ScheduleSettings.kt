@@ -47,12 +47,23 @@ data class ScheduleSettings(
         }
     }
 
+    fun stoppedIfIdle(mode: WallpaperMode): ScheduleSettings =
+        if (activeScreens(mode).isEmpty()) copy(enableChanger = false) else this
+
     fun isRotating(mode: WallpaperMode): Boolean = enableChanger && hasRequiredAlbums(mode)
 
     fun albumId(screen: ScreenType): String? = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeAlbumId
         ScreenType.LOCK -> lockAlbumId
         ScreenType.LIVE -> liveAlbumId
+    }
+
+    /** BOTH sets the home and lock selections together. */
+    fun withAlbumId(screen: ScreenType, albumId: String?): ScheduleSettings = when (screen) {
+        ScreenType.HOME -> copy(homeAlbumId = albumId)
+        ScreenType.LOCK -> copy(lockAlbumId = albumId)
+        ScreenType.BOTH -> copy(homeAlbumId = albumId, lockAlbumId = albumId)
+        ScreenType.LIVE -> copy(liveAlbumId = albumId)
     }
 
     fun intervalMinutes(screen: ScreenType): Int = when (screen) {
