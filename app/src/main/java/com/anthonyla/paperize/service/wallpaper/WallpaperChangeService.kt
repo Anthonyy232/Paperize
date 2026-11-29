@@ -127,7 +127,6 @@ class WallpaperChangeService : Service() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(openAppIntent())
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
         getSystemService(NotificationManager::class.java).notify(ERROR_NOTIFICATION_ID, notification)
     }
