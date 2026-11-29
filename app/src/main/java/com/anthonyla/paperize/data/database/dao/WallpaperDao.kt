@@ -26,9 +26,6 @@ interface WallpaperDao {
     @Query("SELECT uri FROM wallpapers WHERE albumId = :albumId ORDER BY folderId IS NOT NULL, displayOrder, id LIMIT 1")
     suspend fun getAlbumCoverUri(albumId: String): String?
 
-    @Query("SELECT uri FROM wallpapers WHERE folderId = :folderId ORDER BY displayOrder, id LIMIT 1")
-    suspend fun getFolderCoverUri(folderId: String): String?
-
     @Query("SELECT * FROM wallpapers WHERE id = :wallpaperId")
     suspend fun getWallpaperById(wallpaperId: String): WallpaperEntity?
 

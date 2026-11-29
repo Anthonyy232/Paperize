@@ -35,9 +35,6 @@ interface AlbumDao {
     @Query("UPDATE albums SET coverUri = :coverUri, modifiedAt = :modifiedAt WHERE id = :albumId")
     suspend fun updateAlbumCover(albumId: String, coverUri: String?, modifiedAt: Long)
 
-    @Query("UPDATE albums SET modifiedAt = :modifiedAt WHERE id = :albumId")
-    suspend fun updateAlbumModifiedTime(albumId: String, modifiedAt: Long)
-
     @Query("DELETE FROM albums")
     suspend fun deleteAllAlbums()
 }

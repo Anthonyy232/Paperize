@@ -55,7 +55,7 @@ class AlbumRepositoryImpl @Inject constructor(
         onProgress: (saved: Int, total: Int) -> Unit
     ): Int = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
-        insertNewWallpapers(albumId, wallpapers, onProgress)
+        insertNewWallpapers(albumId, wallpapers, onProgress).also { if (it > 0) refreshAlbum(albumId) }
     }
 
     override suspend fun addFolderToAlbum(
@@ -69,7 +69,7 @@ class AlbumRepositoryImpl @Inject constructor(
             albumId = albumId, displayOrder = folderDao.getMaxOrder(albumId) + 1, coverUri = null
         ))
         insertNewWallpapers(albumId, folder.wallpapers.map { it.copy(folderId = folder.id) }, onProgress)
-        albumDao.updateAlbumModifiedTime(albumId, System.currentTimeMillis())
+        refreshAlbum(albumId)
         true
     }
 
@@ -93,11 +93,7 @@ class AlbumRepositoryImpl @Inject constructor(
             removed += wallpaperDao.deleteFolderWallpapersByUris(albumId, folderId, it)
         }
         val added = insertNewWallpapers(albumId, wallpapers.filterNot { it.uri in excluded }, onProgress)
-        if (removed > 0) {
-            folderDao.updateFolderCover(folderId, wallpaperDao.getFolderCoverUri(folderId))
-            updateAlbumCoverIfNeeded(albumId)
-            albumDao.updateAlbumModifiedTime(albumId, System.currentTimeMillis())
-        }
+        if (removed > 0 || added > 0) refreshAlbum(albumId)
         added
     }
 
@@ -120,12 +116,7 @@ class AlbumRepositoryImpl @Inject constructor(
         }
         if (additions.isEmpty()) return 0
         insertWallpapersChunked(additions, onProgress)
-        additions.mapNotNull { it.folderId }.toSet().forEach { folderId ->
-            folderDao.updateFolderCover(folderId, wallpaperDao.getFolderCoverUri(folderId))
-        }
         database.wallpaperQueueDao().clearAllQueues(albumId)
-        albumDao.updateAlbumModifiedTime(albumId, System.currentTimeMillis())
-        updateAlbumCoverIfNeeded(albumId)
         return additions.size
     }
 
@@ -152,9 +143,7 @@ class AlbumRepositoryImpl @Inject constructor(
             wallpaperIds.chunked(WALLPAPER_BATCH_SIZE).forEach {
                 wallpaperDao.deleteAlbumWallpapers(albumId, it)
             }
-            albumDao.updateAlbumModifiedTime(albumId, System.currentTimeMillis())
-            folderDao.refreshFolderCovers(albumId)
-            updateAlbumCoverIfNeeded(albumId)
+            refreshAlbum(albumId)
         }
     }
 
@@ -173,16 +162,13 @@ class AlbumRepositoryImpl @Inject constructor(
         if (wallpaper.uri in wallpaperDao.getUrisInCollection(albumId, folderId)) return@withTransaction
         wallpaperDao.insertWallpapers(listOf(wallpaper.toEntity()))
         database.wallpaperQueueDao().clearAllQueues(albumId)
-        albumDao.updateAlbumModifiedTime(albumId, System.currentTimeMillis())
-        folderDao.refreshFolderCovers(albumId)
-        updateAlbumCoverIfNeeded(albumId)
+        refreshAlbum(albumId)
     }
 
     override suspend fun removeFolderFromAlbum(albumId: String, folderId: String) {
         database.withTransaction {
             folderDao.deleteAlbumFolder(albumId, folderId)
-            albumDao.updateAlbumModifiedTime(albumId, System.currentTimeMillis())
-            updateAlbumCoverIfNeeded(albumId)
+            refreshAlbum(albumId)
         }
     }
 
@@ -207,22 +193,14 @@ class AlbumRepositoryImpl @Inject constructor(
             missingImages.chunked(WALLPAPER_BATCH_SIZE).forEach {
                 removed += wallpaperDao.deleteAlbumWallpapers(albumId, it)
             }
-            if (removed > 0) {
-                folderDao.refreshFolderCovers(albumId)
-                updateAlbumCoverIfNeeded(albumId)
-                albumDao.updateAlbumModifiedTime(albumId, System.currentTimeMillis())
-            }
+            if (removed > 0) refreshAlbum(albumId)
             removed
         }
     }
 
-    /** Call within a transaction; direct wallpapers take priority over folder images. */
-    private suspend fun updateAlbumCoverIfNeeded(albumId: String) {
-        val album = albumDao.getAlbumById(albumId) ?: return
-        val newCoverUri = wallpaperDao.getAlbumCoverUri(albumId)
-
-        if (album.coverUri != newCoverUri) {
-            albumDao.updateAlbumCover(albumId, newCoverUri, System.currentTimeMillis())
-        }
+    /** Within the caller's transaction. */
+    private suspend fun refreshAlbum(albumId: String) {
+        folderDao.refreshFolderCovers(albumId)
+        albumDao.updateAlbumCover(albumId, wallpaperDao.getAlbumCoverUri(albumId), System.currentTimeMillis())
     }
 }

@@ -171,6 +171,20 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals(listOf("content://photo-3"), db.wallpaperDao().getUrisInCollection("album", null))
     }
 
+    @Test fun folderAndAlbumCoversFollowTheFirstRemainingFolderImage() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        val images = (1..3).map { testWallpaper("image-$it", "album").copy(folderId = "folder", uri = "content://photo-$it") }
+        albums.addFolderToAlbum("album", testFolder("folder", "album").copy(wallpapers = images))
+        suspend fun covers() = db.folderDao().getFolderById("folder")?.coverUri to db.albumDao().getAlbumById("album")?.coverUri
+        assertEquals("content://photo-1" to "content://photo-1", covers())
+
+        albums.removeWallpaper("image-1")
+        assertEquals("content://photo-2" to "content://photo-2", covers())
+
+        albums.syncFolderWallpapers("album", "folder", images.drop(2))
+        assertEquals("content://photo-3" to "content://photo-3", covers())
+    }
+
     @Test fun syncFolderWallpapersKeepsRowsWhenScanIsEmpty() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         albums.addFolderToAlbum("album", testFolder("folder", "album").copy(
