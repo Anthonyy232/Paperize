@@ -22,7 +22,7 @@ fun WallpaperGrid(modifier: Modifier = Modifier, content: LazyGridScope.() -> Un
     LazyVerticalGrid(
         columns = GridCells.Adaptive(AppGrid.itemMinSize),
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(AppSpacing.gridPadding),
+        contentPadding = PaddingValues(AppSpacing.small),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.gridSpacing),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.gridSpacing),
         content = content
