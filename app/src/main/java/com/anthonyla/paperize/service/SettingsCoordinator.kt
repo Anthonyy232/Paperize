@@ -74,17 +74,14 @@ class SettingsCoordinator @Inject constructor(
             !PaperizeLiveWallpaperService.isActive(context)
     }
 
-    suspend fun updateScheduleSettings(draft: ScheduleSettings) = mutex.withLock {
+    suspend fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) = mutex.withLock {
         lateinit var previous: ScheduleSettings
         val updated = settingsRepository.updateScheduleSettings { current ->
             previous = current
-            // Album selection and pause/resume have their own actions. A delayed effect edit
-            // must not overwrite changes those actions made after this draft was captured.
-            draft.copy(
-                enableChanger = current.enableChanger,
-                homeAlbumId = if (draft.homeEnabled) current.homeAlbumId else null,
-                lockAlbumId = if (draft.lockEnabled) current.lockAlbumId else null,
-                liveAlbumId = current.liveAlbumId
+            val edited = edit(current)
+            edited.copy(
+                homeAlbumId = edited.homeAlbumId.takeIf { edited.homeEnabled },
+                lockAlbumId = edited.lockAlbumId.takeIf { edited.lockEnabled }
             ).validate()
         }
         if (previous.shuffleEnabled != updated.shuffleEnabled) {

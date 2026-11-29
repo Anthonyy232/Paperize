@@ -150,13 +150,12 @@ fun HomeScreen(
                         } else {
                             WallpaperScreen(
                                 albums = albums,
-                                persistedScheduleSettings = scheduleSettings,
+                                scheduleSettings = scheduleSettings,
                                 animate = animate,
                                 wallpaperMode = mode,
                                 onToggleChanger = viewModel::setChangerEnabled,
                                 onSelectAlbum = viewModel::selectAlbum,
                                 onUpdateScheduleSettings = viewModel::updateScheduleSettings,
-                                onUpdateScheduleSettingsDebounced = viewModel::updateScheduleSettingsDebounced,
                                 onChangeWallpaperNow = viewModel::changeWallpaperNow,
                                 homeWallpaper = currentHomeWallpaper,
                                 lockWallpaper = currentLockWallpaper,

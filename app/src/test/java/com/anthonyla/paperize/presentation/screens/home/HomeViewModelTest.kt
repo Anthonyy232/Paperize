@@ -67,23 +67,20 @@ class HomeViewModelTest {
         store.clear()
     }
 
-    @Test fun `delayed effect edits preserve a newer pause and album selection`() = runTest {
-        stored.value = stored.value.copy(enableChanger = true)
-        val draft = stored.value.copy(homeEffects = stored.value.homeEffects.copy(blurPercentage = 60))
-        viewModel.updateScheduleSettingsDebounced(draft)
-        viewModel.setChangerEnabled(false)
-        runCurrent()
+    @Test fun `back-to-back edits all persist`() = runTest {
+        viewModel.updateScheduleSettings { it.copy(homeEffects = it.homeEffects.copy(blurPercentage = 60)) }
+        viewModel.updateScheduleSettings { it.copy(shuffleEnabled = true) }
         viewModel.selectAlbum(ScreenType.HOME, testAlbumSummary("new"))
         advanceUntilIdle()
 
-        assertFalse(stored.value.enableChanger)
         assertEquals("new", stored.value.homeAlbumId)
         assertEquals(60, stored.value.homeEffects.blurPercentage)
+        assertTrue(stored.value.shuffleEnabled)
     }
 
     @Test fun `disabling one screen clears only its current selection`() = runTest {
         stored.value = stored.value.copy(lockEnabled = true, lockAlbumId = "lock")
-        viewModel.updateScheduleSettings(stored.value.copy(homeEnabled = false))
+        viewModel.updateScheduleSettings { it.copy(homeEnabled = false) }
         advanceUntilIdle()
         assertNull(stored.value.homeAlbumId)
         assertEquals("lock", stored.value.lockAlbumId)
@@ -97,7 +94,7 @@ class HomeViewModelTest {
             if (!snapshot.enableChanger) firstSchedule.await()
             scheduled.add(snapshot.enableChanger)
         }
-        viewModel.updateScheduleSettings(stored.value.copy(homeIntervalMinutes = 45))
+        viewModel.updateScheduleSettings { it.copy(homeIntervalMinutes = 45) }
         runCurrent()
         viewModel.setChangerEnabled(true)
         runCurrent()

@@ -29,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import kotlinx.coroutines.CompletableDeferred
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -39,7 +40,29 @@ class AlbumUiInstrumentedTest {
     @get:Rule val compose = createComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    @Test fun effectSlidersRouteDraftChangesToEnabledScreensAndLiveMode() {
+    private fun showWallpaperScreen(
+        settings: () -> ScheduleSettings,
+        onEdit: ((ScheduleSettings) -> ScheduleSettings) -> Unit,
+        mode: () -> WallpaperMode = { WallpaperMode.STATIC }
+    ) = compose.setContent {
+        PaperizeTheme(false, false) {
+            WallpaperScreen(
+                albums = emptyList(), scheduleSettings = settings(),
+                animate = true, wallpaperMode = mode(),
+                onToggleChanger = {}, onSelectAlbum = { _, _ -> }, onUpdateScheduleSettings = onEdit,
+                onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null, onRemoveWallpaper = {}
+            )
+        }
+    }
+
+    private fun slider(index: Int = 0) =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[index].performScrollTo()
+
+    private fun slide(index: Int, percentage: Float) {
+        slider(index).performSemanticsAction(SemanticsActions.SetProgress) { it(percentage) }
+    }
+
+    @Test fun effectSlidersRouteReleasedValuesToEnabledScreensAndLiveMode() {
         val settings = mutableStateOf(ScheduleSettings(
             homeEnabled = true, lockEnabled = true,
             homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
@@ -47,43 +70,63 @@ class AlbumUiInstrumentedTest {
             liveEffects = WallpaperEffects(enableBlur = true, blurPercentage = 80)
         ))
         val mode = mutableStateOf(WallpaperMode.STATIC)
-        var latest = settings.value
-        compose.setContent {
-            PaperizeTheme(false, false) {
-                WallpaperScreen(
-                    albums = emptyList(), persistedScheduleSettings = settings.value,
-                    animate = true, wallpaperMode = mode.value,
-                    onToggleChanger = {}, onSelectAlbum = { _, _ -> },
-                    onUpdateScheduleSettings = { latest = it },
-                    onUpdateScheduleSettingsDebounced = { latest = it },
-                    onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null, onRemoveWallpaper = {}
-                )
-            }
-        }
-        fun slide(index: Int, percentage: Float) {
-            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[index]
-                .performScrollTo()
-                .performSemanticsAction(SemanticsActions.SetProgress) { it(percentage) }
-        }
+        showWallpaperScreen({ settings.value }, { settings.value = it(settings.value) }, { mode.value })
         slide(0, 20f)
         slide(1, 75f)
         compose.runOnIdle {
-            assertEquals(20, latest.homeEffects.blurPercentage)
-            assertEquals(75, latest.lockEffects.blurPercentage)
-            settings.value = latest.copy(homeEnabled = false)
+            assertEquals(20, settings.value.homeEffects.blurPercentage)
+            assertEquals(75, settings.value.lockEffects.blurPercentage)
+            settings.value = settings.value.copy(homeEnabled = false)
         }
         slide(0, 55f)
         compose.runOnIdle {
-            assertEquals(20, latest.homeEffects.blurPercentage)
-            assertEquals(55, latest.lockEffects.blurPercentage)
-            settings.value = latest
+            assertEquals(20, settings.value.homeEffects.blurPercentage)
+            assertEquals(55, settings.value.lockEffects.blurPercentage)
             mode.value = WallpaperMode.LIVE
         }
         slide(0, 40f)
         compose.runOnIdle {
-            assertEquals(20, latest.homeEffects.blurPercentage)
-            assertEquals(55, latest.lockEffects.blurPercentage)
-            assertEquals(40, latest.liveEffects.blurPercentage)
+            assertEquals(20, settings.value.homeEffects.blurPercentage)
+            assertEquals(55, settings.value.lockEffects.blurPercentage)
+            assertEquals(40, settings.value.liveEffects.blurPercentage)
+        }
+    }
+
+    @Test fun effectSliderCommitsOnReleaseAndFollowsOutsideChanges() {
+        val settings = mutableStateOf(ScheduleSettings(
+            homeEnabled = true, homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45)
+        ))
+        val commits = mutableListOf<Int>()
+        showWallpaperScreen({ settings.value }, { edit ->
+            settings.value = edit(settings.value)
+            commits.add(settings.value.homeEffects.blurPercentage)
+        })
+        slider().performTouchInput { down(center); moveTo(centerRight) }
+        compose.onNodeWithText("100%").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(commits.isEmpty()) }
+        slider().performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf(100), commits) }
+
+        slide(0, 30f)
+        compose.runOnIdle {
+            assertEquals(listOf(100, 30), commits)
+            settings.value = settings.value.copy(homeEffects = settings.value.homeEffects.copy(blurPercentage = 70))
+        }
+        compose.onNodeWithText("70%").assertIsDisplayed()
+        slider().assertRangeInfoEquals(ProgressBarRangeInfo(70f, 0f..100f, Constants.SLIDER_EFFECT_STEPS))
+    }
+
+    @Test fun sliderEditSurvivesAnOutsideChangeAndAnotherEdit() {
+        var store = ScheduleSettings(homeEnabled = true, homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45))
+        val shown = store
+        showWallpaperScreen({ shown }, { store = it(store) })
+        slide(0, 20f)
+        compose.runOnIdle { store = store.copy(enableChanger = true) }
+        compose.onNodeWithText(context.getString(R.string.shuffle)).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(20, store.homeEffects.blurPercentage)
+            assertTrue(store.shuffleEnabled)
+            assertTrue(store.enableChanger)
         }
     }
 

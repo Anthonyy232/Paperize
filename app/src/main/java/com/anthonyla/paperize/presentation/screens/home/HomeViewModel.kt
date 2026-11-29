@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -19,8 +18,6 @@ import com.anthonyla.paperize.service.SettingsCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,8 +70,6 @@ class HomeViewModel @Inject constructor(
     private val _showLiveWallpaperPrompt = MutableStateFlow(false)
     val showLiveWallpaperPrompt: StateFlow<Boolean> = _showLiveWallpaperPrompt.asStateFlow()
 
-    private var pendingSettingsJob: Job? = null
-
     init {
         // Launched in order so later edits queue behind this check in the coordinator.
         viewModelScope.launch { coordinator.disableIfLiveWallpaperReplaced() }
@@ -100,19 +95,8 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun updateScheduleSettings(settings: ScheduleSettings) {
-        pendingSettingsJob?.cancel()
-        pendingSettingsJob = null
-        viewModelScope.launch { coordinator.updateScheduleSettings(settings) }
-    }
-
-    fun updateScheduleSettingsDebounced(settings: ScheduleSettings) {
-        pendingSettingsJob?.cancel()
-        pendingSettingsJob = viewModelScope.launch {
-            delay(Constants.SETTINGS_DEBOUNCE_MS)
-            pendingSettingsJob = null
-            coordinator.updateScheduleSettings(settings)
-        }
+    fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) {
+        viewModelScope.launch { coordinator.updateScheduleSettings(edit) }
     }
 
     fun changeWallpaperNow() = coordinator.changeWallpaperNow()

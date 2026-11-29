@@ -33,7 +33,6 @@ object Constants {
 
     const val ANIMATION_DURATION_LONG_MS = 800
     const val DEBOUNCE_DELAY_MS = 500L
-    const val SETTINGS_DEBOUNCE_MS = 2000L
     const val WALLPAPER_ASPECT_RATIO = 9f / 16f
     const val GRID_THUMBNAIL_WIDTH = 300
     const val GRID_THUMBNAIL_HEIGHT = 500

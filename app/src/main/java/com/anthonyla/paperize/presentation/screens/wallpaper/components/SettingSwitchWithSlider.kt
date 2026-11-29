@@ -12,10 +12,7 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,6 +26,7 @@ import kotlin.math.roundToInt
 
 /**
  * Effect control with either one switch/slider or independent HOME and LOCK controls.
+ * A slider reports its value once, when released.
  */
 @Composable
 fun SettingSwitchWithSlider(
@@ -37,21 +35,17 @@ fun SettingSwitchWithSlider(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     bothEnabled: Boolean,
-    homePercentage: Int,
-    lockPercentage: Int,
-    onPercentageChange: (Int, Int) -> Unit,
+    percentage: Int,
+    onPercentageChange: (Int) -> Unit,
     homeChecked: Boolean = checked,
     lockChecked: Boolean = checked,
     onHomeCheckedChange: (Boolean) -> Unit = onCheckedChange,
-    onLockCheckedChange: (Boolean) -> Unit = onCheckedChange
+    onLockCheckedChange: (Boolean) -> Unit = onCheckedChange,
+    homePercentage: Int = percentage,
+    lockPercentage: Int = percentage,
+    onHomePercentageChange: (Int) -> Unit = onPercentageChange,
+    onLockPercentageChange: (Int) -> Unit = onPercentageChange
 ) {
-    var homeValue by remember(homePercentage) {
-        mutableFloatStateOf(homePercentage.toFloat())
-    }
-    var lockValue by remember(lockPercentage) {
-        mutableFloatStateOf(lockPercentage.toFloat())
-    }
-
     SettingsRow(
         contentModifier = Modifier.animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
@@ -63,21 +57,15 @@ fun SettingSwitchWithSlider(
                 label = R.string.home,
                 checked = homeChecked,
                 onCheckedChange = onHomeCheckedChange,
-                value = homeValue,
-                onValueChange = {
-                    homeValue = it
-                    onPercentageChange(it.roundToInt(), lockValue.roundToInt())
-                }
+                value = homePercentage,
+                onValueChange = onHomePercentageChange
             )
             ScreenEffectControl(
                 label = R.string.lock,
                 checked = lockChecked,
                 onCheckedChange = onLockCheckedChange,
-                value = lockValue,
-                onValueChange = {
-                    lockValue = it
-                    onPercentageChange(homeValue.roundToInt(), it.roundToInt())
-                }
+                value = lockPercentage,
+                onValueChange = onLockPercentageChange
             )
         } else {
             SettingSwitchRow(
@@ -90,11 +78,8 @@ fun SettingSwitchWithSlider(
             if (checked) {
                 PercentageSlider(
                     label = description,
-                    value = homeValue,
-                    onValueChange = {
-                        homeValue = it
-                        onPercentageChange(it.roundToInt(), it.roundToInt())
-                    }
+                    value = percentage,
+                    onValueChange = onPercentageChange
                 )
             }
         }
@@ -106,9 +91,10 @@ private fun ScreenEffectControl(
     @StringRes label: Int,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    value: Float,
-    onValueChange: (Float) -> Unit
+    value: Int,
+    onValueChange: (Int) -> Unit
 ) {
+    val slider = rememberEffectSliderState(value)
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -121,22 +107,23 @@ private fun ScreenEffectControl(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
-            if (checked) Percentage(value)
+            if (checked) Percentage(slider.value)
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange
             )
         }
-        if (checked) EffectSlider(value, onValueChange)
+        if (checked) EffectSlider(slider, onValueChange)
     }
 }
 
 @Composable
 private fun PercentageSlider(
     @StringRes label: Int,
-    value: Float,
-    onValueChange: (Float) -> Unit
+    value: Int,
+    onValueChange: (Int) -> Unit
 ) {
+    val slider = rememberEffectSliderState(value)
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -148,9 +135,9 @@ private fun PercentageSlider(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
-            Percentage(value)
+            Percentage(slider.value)
         }
-        EffectSlider(value, onValueChange)
+        EffectSlider(slider, onValueChange)
     }
 }
 
@@ -164,10 +151,19 @@ private fun Percentage(value: Float) {
 }
 
 @Composable
-private fun EffectSlider(value: Float, onValueChange: (Float) -> Unit) {
-    val state = remember {
-        SliderState(value, Constants.SLIDER_EFFECT_STEPS, Constants.MIN_EFFECT_PERCENTAGE.toFloat()..Constants.MAX_EFFECT_PERCENTAGE.toFloat())
-    }
-    state.value = value
-    Slider(state = state, onValueChange = onValueChange)
+private fun rememberEffectSliderState(value: Int) = remember(value) {
+    SliderState(
+        value.toFloat(),
+        Constants.SLIDER_EFFECT_STEPS,
+        Constants.MIN_EFFECT_PERCENTAGE.toFloat()..Constants.MAX_EFFECT_PERCENTAGE.toFloat()
+    )
+}
+
+@Composable
+private fun EffectSlider(state: SliderState, onValueChange: (Int) -> Unit) {
+    Slider(
+        state = state,
+        onValueChange = { state.value = it },
+        onValueChangeFinished = { onValueChange(state.value.roundToInt()) }
+    )
 }
