@@ -5,7 +5,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
@@ -64,7 +63,6 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     confirmLabel: String = stringResource(R.string.confirm),
-    confirmColor: Color = Color.Unspecified,
     enabled: Boolean = true
 ) {
     AlertDialog(
@@ -72,11 +70,7 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                enabled = enabled,
-                colors = ButtonDefaults.textButtonColors(contentColor = confirmColor)
-            ) {
+            TextButton(onClick = onConfirm, enabled = enabled) {
                 Text(confirmLabel)
             }
         },

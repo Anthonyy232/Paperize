@@ -10,7 +10,6 @@ object AppSpacing {
     val large = 20.dp
     val extraLarge = 28.dp
     val gridSpacing = 8.dp
-    val gridPadding = 12.dp
 }
 
 object AppGrid {

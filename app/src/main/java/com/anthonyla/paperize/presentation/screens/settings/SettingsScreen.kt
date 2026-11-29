@@ -220,8 +220,7 @@ fun SettingsScreen(
                     pendingMode = null
                 },
                 onDismiss = { pendingMode = null },
-                confirmLabel = stringResource(R.string.switch_mode_button),
-                confirmColor = MaterialTheme.colorScheme.error
+                confirmLabel = stringResource(R.string.switch_mode_button)
             )
         }
     }
