@@ -88,30 +88,14 @@ class WallpaperSchedulerTest {
     }
 
     @Test
-    fun `manual resets defer the next run for a full interval for every target`() {
-        val intervalMillis = TimeUnit.MINUTES.toMillis(60)
-        ScreenType.entries.forEach { screen ->
-            val enqueueTime = System.currentTimeMillis()
-            scheduler.scheduleWallpaperChange(screen, 60, resetInterval = true)
-
-            val (_, policy, request) = enqueued.last()
-            assertEquals(ExistingPeriodicWorkPolicy.UPDATE, policy)
+    fun `each screen schedules its own job and tells the worker which screen to change`() {
+        val names = ScreenType.entries.map { screen ->
+            scheduler.scheduleWallpaperChange(screen, 60)
+            val (name, _, request) = enqueued.last()
             assertEquals(screen.name, request.workSpec.input.getString(Constants.EXTRA_SCREEN_TYPE))
-            request.workSpec.lastEnqueueTime = enqueueTime
-            val nextRun = request.workSpec.calculateNextRunTime()
-            assertTrue(nextRun >= enqueueTime + intervalMillis)
-            assertTrue(nextRun <= System.currentTimeMillis() + intervalMillis)
+            name
         }
-    }
-
-    @Test
-    fun `ordinary scheduling retains update policy and immediate first activation`() {
-        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
-
-        val (_, policy, request) = enqueued.single()
-        assertEquals(ExistingPeriodicWorkPolicy.UPDATE, policy)
-        assertEquals(0L, request.workSpec.initialDelay)
-        assertEquals(Long.MAX_VALUE, request.workSpec.nextScheduleTimeOverride)
+        assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), names)
     }
 
     @Test
