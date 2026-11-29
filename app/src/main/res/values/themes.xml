@@ -12,11 +12,6 @@
         <item name="colorOnSecondary">@android:color/white</item>
         <item name="colorSecondaryContainer">@android:color/system_accent2_100</item>
         <item name="colorOnSecondaryContainer">@android:color/system_accent2_900</item>
-
-        <!-- Status bar -->
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
     <!-- Splash Screen Theme -->
