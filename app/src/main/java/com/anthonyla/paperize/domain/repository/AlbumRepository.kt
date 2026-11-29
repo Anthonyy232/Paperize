@@ -13,7 +13,7 @@ interface AlbumRepository {
 
     fun getFolderById(folderId: String): Flow<Folder?>
 
-    suspend fun createAlbum(name: String, coverUri: String? = null): Album
+    suspend fun createAlbum(name: String)
 
     suspend fun deleteAlbum(albumId: String)
 

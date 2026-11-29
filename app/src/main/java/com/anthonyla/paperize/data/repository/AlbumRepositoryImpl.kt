@@ -3,6 +3,7 @@ package com.anthonyla.paperize.data.repository
 import androidx.room.withTransaction
 import com.anthonyla.paperize.core.util.generateId
 import com.anthonyla.paperize.data.database.PaperizeDatabase
+import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.mapper.toExcludedEntity
@@ -40,11 +41,8 @@ class AlbumRepositoryImpl @Inject constructor(
     override fun getFolderById(folderId: String): Flow<Folder?> =
         folderDao.getFolderWithWallpapers(folderId).map { it?.toDomainModel() }
 
-    override suspend fun createAlbum(name: String, coverUri: String?): Album {
-        val now = System.currentTimeMillis()
-        val album = Album(id = generateId(), name = name, coverUri = coverUri, createdAt = now, modifiedAt = now)
-        albumDao.insertAlbum(album.toEntity())
-        return album
+    override suspend fun createAlbum(name: String) {
+        albumDao.insertAlbum(AlbumEntity(id = generateId(), name = name, coverUri = null))
     }
 
     override suspend fun deleteAlbum(albumId: String) {

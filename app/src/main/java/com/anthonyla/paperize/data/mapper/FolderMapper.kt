@@ -6,7 +6,7 @@ import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.Wallpaper
 
 fun FolderEntity.toDomainModel(
-    wallpapers: List<Wallpaper> = emptyList(),
+    wallpapers: List<Wallpaper>,
     removedWallpapers: List<Wallpaper> = emptyList()
 ): Folder = Folder(
     id = id,
