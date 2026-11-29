@@ -82,7 +82,7 @@ data class ScheduleSettings(
         homeEffects = homeEffects.validate(),
         lockEffects = lockEffects.validate(),
         liveEffects = liveEffects.validate(),
-        liveParallaxIntensity = liveParallaxIntensity.coerceIn(0, 100)
+        liveParallaxIntensity = liveParallaxIntensity.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE)
     )
 
     fun hasSchedulingChanges(other: ScheduleSettings): Boolean {

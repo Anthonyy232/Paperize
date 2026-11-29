@@ -13,9 +13,9 @@ data class WallpaperEffects(
     val grayscalePercentage: Int = Constants.DEFAULT_GRAYSCALE_PERCENTAGE
 ) {
     fun validate(): WallpaperEffects = copy(
-        darkenPercentage = darkenPercentage.coerceIn(0, 100),
-        blurPercentage = blurPercentage.coerceIn(0, 100),
-        vignettePercentage = vignettePercentage.coerceIn(0, 100),
-        grayscalePercentage = grayscalePercentage.coerceIn(0, 100)
+        darkenPercentage = darkenPercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE),
+        blurPercentage = blurPercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE),
+        vignettePercentage = vignettePercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE),
+        grayscalePercentage = grayscalePercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE)
     )
 }

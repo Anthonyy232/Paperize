@@ -185,7 +185,7 @@ class SettingsRepositoryImpl @Inject constructor(
             liveParallax = prefs[LIVE_PARALLAX] ?: defaults.liveParallax,
             liveParallaxIntensity = prefs[LIVE_PARALLAX_INTENSITY] ?: defaults.liveParallaxIntensity,
             adaptiveBrightness = prefs[ADAPTIVE_BRIGHTNESS] ?: defaults.adaptiveBrightness
-        )
+        ).validate()
     }
 
     private fun Preferences.readEffects(keys: EffectKeys): WallpaperEffects {

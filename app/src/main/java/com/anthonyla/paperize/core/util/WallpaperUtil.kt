@@ -180,7 +180,7 @@ private fun drawVignette(canvas: Canvas, width: Int, height: Int, percent: Int) 
     val centerX = width / 2f
     val centerY = height / 2f
     val radius = (hypot(centerX, centerY) *
-        (1 - percent.coerceIn(0, 100) / Constants.VIGNETTE_DIVISOR))
+        (1 - percent / Constants.VIGNETTE_DIVISOR))
         .coerceAtLeast(Constants.VIGNETTE_MIN_RADIUS)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = RadialGradient(
@@ -287,14 +287,14 @@ private fun processBitmapGpu(
         var effect: RenderEffect? = null
 
         if (hasDarken) {
-            val factor = (100 - darkenPercent.coerceIn(0, 100)) / 100f
+            val factor = (100 - darkenPercent) / 100f
             val cm = ColorMatrix().apply { setScale(factor, factor, factor, 1f) }
             val darkenEffect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
             effect = darkenEffect
         }
 
         if (hasBlur) {
-            val radius = (blurPercent.coerceIn(0, 100) / 100f) * Constants.MAX_BLUR_RADIUS
+            val radius = (blurPercent / 100f) * Constants.MAX_BLUR_RADIUS
             val blurEffect = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
             effect = if (effect != null) {
                 RenderEffect.createChainEffect(blurEffect, effect)
@@ -304,7 +304,7 @@ private fun processBitmapGpu(
         }
 
         if (hasGrayscale) {
-            val factor = grayscalePercent.coerceIn(0, 100) / 100f
+            val factor = grayscalePercent / 100f
             val cm = ColorMatrix().apply { setSaturation(1 - factor) }
             val gsEffect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
             effect = if (effect != null) {
@@ -363,9 +363,9 @@ private fun processBitmapCpu(
     val canvas = Canvas(result)
     if (hasDarken || hasGrayscale) {
         val colorMatrix = ColorMatrix()
-        if (hasGrayscale) colorMatrix.setSaturation(1 - grayscalePercent.coerceIn(0, 100) / 100f)
+        if (hasGrayscale) colorMatrix.setSaturation(1 - grayscalePercent / 100f)
         if (hasDarken) {
-            val factor = (100 - darkenPercent.coerceIn(0, 100)) / 100f
+            val factor = (100 - darkenPercent) / 100f
             colorMatrix.postConcat(ColorMatrix().apply { setScale(factor, factor, factor, 1f) })
         }
         val paint = Paint().apply {

@@ -165,6 +165,30 @@ class SettingsRepositoryInstrumentedTest {
         }
     }
 
+    @Test fun outOfRangeStoredValuesLoadClamped() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        withRawStore(context, {
+            this[intPreferencesKey("home_interval_minutes")] = 5
+            this[intPreferencesKey("lock_interval_minutes")] = 0
+            this[intPreferencesKey("live_interval_minutes")] = 0
+            this[intPreferencesKey("home_blur")] = 150
+            this[intPreferencesKey("lock_darken")] = -5
+            this[intPreferencesKey("live_vignette")] = 101
+            this[intPreferencesKey("live_parallax_intensity")] = 200
+        }) {
+            assertEquals(
+                ScheduleSettings(
+                    homeIntervalMinutes = 15, lockIntervalMinutes = 15, liveIntervalMinutes = 1,
+                    homeEffects = WallpaperEffects(blurPercentage = 100),
+                    lockEffects = WallpaperEffects(darkenPercentage = 0),
+                    liveEffects = WallpaperEffects(vignettePercentage = 100),
+                    liveParallaxIntensity = 100
+                ),
+                SettingsRepositoryImpl(context).getScheduleSettings()
+            )
+        }
+    }
+
     /** Replaces the whole store with [write], runs [check], then restores what was there. */
     private suspend fun withRawStore(context: Context, write: MutablePreferences.() -> Unit, check: suspend () -> Unit) {
         val previous = context.dataStore.data.first()
