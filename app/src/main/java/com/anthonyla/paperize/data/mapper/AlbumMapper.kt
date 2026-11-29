@@ -1,10 +1,8 @@
 package com.anthonyla.paperize.data.mapper
 
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
-import com.anthonyla.paperize.data.database.entities.AlbumSummaryEntity
 import com.anthonyla.paperize.data.database.relations.AlbumWithDetails
 import com.anthonyla.paperize.domain.model.Album
-import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.Wallpaper
 
@@ -44,13 +42,3 @@ fun AlbumWithDetails.toDomainModel(): Album {
         folders = domainFolders
     )
 }
-
-fun AlbumSummaryEntity.toDomainModel(): AlbumSummary = AlbumSummary(
-    id = id,
-    name = name,
-    coverUri = coverUri,
-    wallpaperCount = wallpaperCount,
-    folderCount = folderCount,
-    createdAt = createdAt,
-    modifiedAt = modifiedAt
-)

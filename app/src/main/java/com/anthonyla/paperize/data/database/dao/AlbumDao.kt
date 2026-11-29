@@ -6,25 +6,18 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
-import com.anthonyla.paperize.data.database.entities.AlbumSummaryEntity
 import com.anthonyla.paperize.data.database.relations.AlbumWithDetails
+import com.anthonyla.paperize.domain.model.AlbumSummary
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AlbumDao {
     @Query("""
-        SELECT 
-            a.id, 
-            a.name, 
-            a.coverUri, 
-            a.createdAt, 
-            a.modifiedAt,
-            (SELECT COUNT(*) FROM wallpapers w WHERE w.albumId = a.id) as wallpaperCount,
-            (SELECT COUNT(*) FROM folders f WHERE f.albumId = a.id) as folderCount
+        SELECT a.id, a.name, a.coverUri, (SELECT COUNT(*) FROM wallpapers w WHERE w.albumId = a.id) AS wallpaperCount
         FROM albums a
         ORDER BY a.modifiedAt DESC
     """)
-    fun getAlbumSummaries(): Flow<List<AlbumSummaryEntity>>
+    fun getAlbumSummaries(): Flow<List<AlbumSummary>>
 
     @Transaction
     @Query("SELECT * FROM albums WHERE id = :albumId")

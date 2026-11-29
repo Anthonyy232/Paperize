@@ -32,7 +32,7 @@ class AlbumRepositoryImpl @Inject constructor(
     }
 
     override fun getAlbumSummaries(): Flow<List<AlbumSummary>> =
-        albumDao.getAlbumSummaries().map { it.map { summary -> summary.toDomainModel() } }
+        albumDao.getAlbumSummaries()
 
     override fun getAlbumById(albumId: String): Flow<Album?> =
         albumDao.getAlbumWithDetails(albumId).map { it?.toDomainModel() }

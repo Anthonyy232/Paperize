@@ -10,6 +10,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
+import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
@@ -48,6 +49,17 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals(0, db.wallpaperDao().getWallpaperIdsByAlbum("album").size)
         assertNull(db.folderDao().getFolderWithWallpapers("folder").first())
         assertNull(db.albumDao().getAlbumById("album")?.coverUri)
+    }
+
+    @Test fun albumSummariesListMostRecentlyModifiedFirstWithTheirImageCounts() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("old", "Old", null, modifiedAt = 1))
+        db.albumDao().insertAlbum(AlbumEntity("new", "New", null, modifiedAt = 2))
+        db.wallpaperDao().insertWallpapers((1..2).map { testWallpaper("$it", "old").copy(uri = "content://$it").toEntity() })
+
+        assertEquals(
+            listOf(AlbumSummary("new", "New", null, 0), AlbumSummary("old", "Old", null, 2)),
+            albums.getAlbumSummaries().first()
+        )
     }
 
     @Test fun importingImagesUpdatesCoverAndRotationQueueTogether() = runBlocking {
