@@ -43,22 +43,21 @@ class WallpaperChangeService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
         ServiceCompat.startForeground(
             this, Constants.NOTIFICATION_ID, createNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
-        val action = intent?.action
-        val screen = intent?.getStringExtra(EXTRA_SCREEN_TYPE)?.let(ScreenType::fromString)
-        val wallpaperId = intent?.getStringExtra(EXTRA_WALLPAPER_ID)
-        val startSequenceHere = intent?.getBooleanExtra(EXTRA_START_SEQUENCE, false) ?: false
+        val action = intent.action
+        val screen = intent.getStringExtra(EXTRA_SCREEN_TYPE)?.let(ScreenType::fromString)
         serviceScope.launch {
             wallpaperChangeLock.mutex.withLock {
                 runCatchingCancellable {
                     when (action) {
                         ACTION_CHANGE_WALLPAPER -> changeWallpaper(screen)
-                        ACTION_APPLY_SPECIFIC_WALLPAPER -> applySpecificWallpaper(wallpaperId, screen ?: ScreenType.BOTH, startSequenceHere)
+                        ACTION_APPLY_SPECIFIC_WALLPAPER -> applySpecificWallpaper(
+                            intent.getStringExtra(EXTRA_WALLPAPER_ID)!!, screen!!, intent.getBooleanExtra(EXTRA_START_SEQUENCE, false)
+                        )
                         ACTION_REAPPLY_EFFECTS -> reapplyEffects()
-                        else -> Log.w(TAG, "Unknown action: $action")
                     }
                 }.onFailure { e ->
                     Log.e(TAG, "Wallpaper action $action failed", e)
@@ -82,8 +81,7 @@ class WallpaperChangeService : Service() {
         }
     }
 
-    private suspend fun applySpecificWallpaper(wallpaperId: String?, screen: ScreenType, startSequenceHere: Boolean) {
-        require(!wallpaperId.isNullOrBlank()) { getString(R.string.wallpaper_not_found) }
+    private suspend fun applySpecificWallpaper(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) {
         val mode = settingsRepository.getWallpaperMode()
         require(screen != ScreenType.LIVE && mode == WallpaperMode.STATIC) { getString(R.string.static_mode_required) }
         val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId)
@@ -150,7 +148,7 @@ class WallpaperChangeService : Service() {
         private const val ACTION_CHANGE_WALLPAPER = "com.anthonyla.paperize.ACTION_CHANGE_WALLPAPER"
         private const val ACTION_APPLY_SPECIFIC_WALLPAPER = "com.anthonyla.paperize.ACTION_APPLY_SPECIFIC_WALLPAPER"
         private const val ACTION_REAPPLY_EFFECTS = "com.anthonyla.paperize.ACTION_REAPPLY_EFFECTS"
-        private const val EXTRA_SCREEN_TYPE = Constants.EXTRA_SCREEN_TYPE
+        private const val EXTRA_SCREEN_TYPE = "screen_type"
         private const val EXTRA_WALLPAPER_ID = "wallpaper_id"
         private const val EXTRA_START_SEQUENCE = "start_sequence_here"
         private const val ERROR_NOTIFICATION_ID = Constants.NOTIFICATION_ID + 1
