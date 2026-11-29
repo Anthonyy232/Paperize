@@ -24,6 +24,10 @@ data class ScheduleSettings(
     val liveAlbumId: String? = null,
     val liveScalingType: ScalingType = ScalingType.FILL,
     val liveEffects: WallpaperEffects = WallpaperEffects(),
+    val liveDoubleTap: Boolean = false,
+    val liveChangeOnScreenOff: Boolean = false,
+    val liveParallax: Boolean = false,
+    val liveParallaxIntensity: Int = Constants.DEFAULT_PARALLAX_INTENSITY,
     val adaptiveBrightness: Boolean = false
 ) {
     val effectiveLockIntervalMinutes: Int
@@ -77,7 +81,8 @@ data class ScheduleSettings(
         liveIntervalMinutes = liveIntervalMinutes.coerceAtLeast(Constants.MIN_LIVE_INTERVAL_MINUTES),
         homeEffects = homeEffects.validate(),
         lockEffects = lockEffects.validate(),
-        liveEffects = liveEffects.validate()
+        liveEffects = liveEffects.validate(),
+        liveParallaxIntensity = liveParallaxIntensity.coerceIn(0, 100)
     )
 
     fun hasSchedulingChanges(other: ScheduleSettings): Boolean {

@@ -218,6 +218,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     }
 
                     renderer.updateEffects(effects)
+                    renderer.updateParallax(settings.liveParallax, settings.liveParallaxIntensity)
                     renderer.updateScalingType(scalingType)
                     renderer.updateAdaptiveBrightness(settings.adaptiveBrightness)
                     renderer.updateBlurFitBackground(settings.blurFitBackground)
@@ -239,7 +240,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                         }
                     }
                     
-                    if (effects.enableParallax && !hasShownParallaxWarning && launcherMayIgnoreParallax()) {
+                    if (settings.liveParallax && !hasShownParallaxWarning && launcherMayIgnoreParallax()) {
                         hasShownParallaxWarning = true
                         Toast.makeText(
                             applicationContext,
@@ -302,7 +303,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             engineScope.launch {
                 val settings = settingsRepository.getScheduleSettings()
                 
-                val doubleTapEnabled = settings.liveEffects.enableDoubleTap
+                val doubleTapEnabled = settings.liveDoubleTap
 
                 if (doubleTapEnabled) {
                     renderController.reloadCurrentArtwork()
@@ -315,7 +316,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             screenOffChangeJob?.cancel()
             screenOffChangeJob = engineScope.launch {
                 val settings = settingsRepository.getScheduleSettings()
-                if (settings.liveEffects.enableChangeOnScreenOff) {
+                if (settings.liveChangeOnScreenOff) {
                     // Some skins still draw the wallpaper through their screen-off animation; an always-on display never hides it.
                     val hidden = withTimeoutOrNull(2.seconds) { engineVisible.first { !it } } != null
                     if (!hidden && getSystemService(PowerManager::class.java).isInteractive) {

@@ -318,31 +318,31 @@ fun WallpaperScreen(
             SettingsGroup(title = stringResource(R.string.interactive_effects)) {
                 SettingSwitchItem(
                     title = stringResource(R.string.double_tap_to_change),
-                    description = if (scheduleSettings.liveEffects.enableDoubleTap) null else stringResource(R.string.double_tap_wallpaper_to_change_it),
-                    checked = scheduleSettings.liveEffects.enableDoubleTap,
+                    description = if (scheduleSettings.liveDoubleTap) null else stringResource(R.string.double_tap_wallpaper_to_change_it),
+                    checked = scheduleSettings.liveDoubleTap,
                     onCheckedChange = { enabled ->
-                        onUpdateScheduleSettings { it.copy(liveEffects = it.liveEffects.copy(enableDoubleTap = enabled)) }
+                        onUpdateScheduleSettings { it.copy(liveDoubleTap = enabled) }
                     }
                 )
                 SettingSwitchItem(
                     title = stringResource(R.string.change_on_screen_off),
-                    description = if (scheduleSettings.liveEffects.enableChangeOnScreenOff) null else stringResource(R.string.change_wallpaper_when_screen_turns_off),
-                    checked = scheduleSettings.liveEffects.enableChangeOnScreenOff,
+                    description = if (scheduleSettings.liveChangeOnScreenOff) null else stringResource(R.string.change_wallpaper_when_screen_turns_off),
+                    checked = scheduleSettings.liveChangeOnScreenOff,
                     onCheckedChange = { enabled ->
-                        onUpdateScheduleSettings { it.copy(liveEffects = it.liveEffects.copy(enableChangeOnScreenOff = enabled)) }
+                        onUpdateScheduleSettings { it.copy(liveChangeOnScreenOff = enabled) }
                     }
                 )
                 SettingSwitchWithSlider(
                     title = R.string.parallax_effect,
                     description = R.string.wallpaper_moves_with_screen_scroll,
-                    checked = scheduleSettings.liveEffects.enableParallax,
+                    checked = scheduleSettings.liveParallax,
                     onCheckedChange = { enabled ->
-                        onUpdateScheduleSettings { it.copy(liveEffects = it.liveEffects.copy(enableParallax = enabled)) }
+                        onUpdateScheduleSettings { it.copy(liveParallax = enabled) }
                     },
                     bothEnabled = false, // Never separate in Live Mode
-                    percentage = scheduleSettings.liveEffects.parallaxIntensity,
+                    percentage = scheduleSettings.liveParallaxIntensity,
                     onPercentageChange = { percentage ->
-                        onUpdateScheduleSettings { it.copy(liveEffects = it.liveEffects.copy(parallaxIntensity = percentage)) }
+                        onUpdateScheduleSettings { it.copy(liveParallaxIntensity = percentage) }
                     }
                 )
             }

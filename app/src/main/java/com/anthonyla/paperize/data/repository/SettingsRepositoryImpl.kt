@@ -49,8 +49,12 @@ private val LIVE_SCALING_TYPE = stringPreferencesKey("live_scaling_type")
 private val HOME_SCROLLING_ENABLED = booleanPreferencesKey("home_scrolling_enabled")
 private val BLUR_FIT_BACKGROUND = booleanPreferencesKey("blur_fit_background")
 private val ADAPTIVE_BRIGHTNESS = booleanPreferencesKey("adaptive_brightness")
+private val LIVE_DOUBLE_TAP = booleanPreferencesKey("live_enable_double_tap")
+private val LIVE_CHANGE_ON_SCREEN_OFF = booleanPreferencesKey("live_enable_change_on_screen_off")
+private val LIVE_PARALLAX = booleanPreferencesKey("live_enable_parallax")
+private val LIVE_PARALLAX_INTENSITY = intPreferencesKey("live_parallax_intensity")
 
-/** Effect keys are "<screen>_<field>", e.g. "home_enable_blur" or "live_parallax_intensity". */
+/** Effect keys are "<screen>_<field>", e.g. "home_enable_blur" or "live_blur". */
 private class EffectKeys(screen: String) {
     val enableBlur = booleanPreferencesKey("${screen}_enable_blur")
     val blur = intPreferencesKey("${screen}_blur")
@@ -60,10 +64,6 @@ private class EffectKeys(screen: String) {
     val vignette = intPreferencesKey("${screen}_vignette")
     val enableGrayscale = booleanPreferencesKey("${screen}_enable_grayscale")
     val grayscale = intPreferencesKey("${screen}_grayscale")
-    val enableDoubleTap = booleanPreferencesKey("${screen}_enable_double_tap")
-    val enableChangeOnScreenOff = booleanPreferencesKey("${screen}_enable_change_on_screen_off")
-    val enableParallax = booleanPreferencesKey("${screen}_enable_parallax")
-    val parallaxIntensity = intPreferencesKey("${screen}_parallax_intensity")
 }
 
 private val HOME_EFFECTS = EffectKeys("home")
@@ -120,6 +120,10 @@ class SettingsRepositoryImpl @Inject constructor(
             prefs.writeEffects(HOME_EFFECTS, settings.homeEffects)
             prefs.writeEffects(LOCK_EFFECTS, settings.lockEffects)
             prefs.writeEffects(LIVE_EFFECTS, settings.liveEffects)
+            prefs[LIVE_DOUBLE_TAP] = settings.liveDoubleTap
+            prefs[LIVE_CHANGE_ON_SCREEN_OFF] = settings.liveChangeOnScreenOff
+            prefs[LIVE_PARALLAX] = settings.liveParallax
+            prefs[LIVE_PARALLAX_INTENSITY] = settings.liveParallaxIntensity
             prefs[ADAPTIVE_BRIGHTNESS] = settings.adaptiveBrightness
         }
         return scheduleSettings(updated)
@@ -176,6 +180,10 @@ class SettingsRepositoryImpl @Inject constructor(
             homeEffects = prefs.readEffects(HOME_EFFECTS),
             lockEffects = prefs.readEffects(LOCK_EFFECTS),
             liveEffects = prefs.readEffects(LIVE_EFFECTS),
+            liveDoubleTap = prefs[LIVE_DOUBLE_TAP] ?: defaults.liveDoubleTap,
+            liveChangeOnScreenOff = prefs[LIVE_CHANGE_ON_SCREEN_OFF] ?: defaults.liveChangeOnScreenOff,
+            liveParallax = prefs[LIVE_PARALLAX] ?: defaults.liveParallax,
+            liveParallaxIntensity = prefs[LIVE_PARALLAX_INTENSITY] ?: defaults.liveParallaxIntensity,
             adaptiveBrightness = prefs[ADAPTIVE_BRIGHTNESS] ?: defaults.adaptiveBrightness
         )
     }
@@ -190,11 +198,7 @@ class SettingsRepositoryImpl @Inject constructor(
             enableVignette = this[keys.enableVignette] ?: defaults.enableVignette,
             vignettePercentage = this[keys.vignette] ?: defaults.vignettePercentage,
             enableGrayscale = this[keys.enableGrayscale] ?: defaults.enableGrayscale,
-            grayscalePercentage = this[keys.grayscale] ?: defaults.grayscalePercentage,
-            enableDoubleTap = this[keys.enableDoubleTap] ?: defaults.enableDoubleTap,
-            enableChangeOnScreenOff = this[keys.enableChangeOnScreenOff] ?: defaults.enableChangeOnScreenOff,
-            enableParallax = this[keys.enableParallax] ?: defaults.enableParallax,
-            parallaxIntensity = this[keys.parallaxIntensity] ?: defaults.parallaxIntensity
+            grayscalePercentage = this[keys.grayscale] ?: defaults.grayscalePercentage
         )
     }
 
@@ -207,10 +211,6 @@ class SettingsRepositoryImpl @Inject constructor(
         this[keys.vignette] = effects.vignettePercentage
         this[keys.enableGrayscale] = effects.enableGrayscale
         this[keys.grayscale] = effects.grayscalePercentage
-        this[keys.enableDoubleTap] = effects.enableDoubleTap
-        this[keys.enableChangeOnScreenOff] = effects.enableChangeOnScreenOff
-        this[keys.enableParallax] = effects.enableParallax
-        this[keys.parallaxIntensity] = effects.parallaxIntensity
     }
 
     private fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {

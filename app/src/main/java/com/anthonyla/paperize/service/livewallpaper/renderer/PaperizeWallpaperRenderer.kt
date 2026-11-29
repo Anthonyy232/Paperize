@@ -98,6 +98,10 @@ class PaperizeWallpaperRenderer(
 
     @Volatile private var currentEffects = WallpaperEffects()
 
+    @Volatile private var parallaxEnabled = false
+
+    @Volatile private var parallaxIntensity = 0
+
     @Volatile private var normalOffsetX = 0.5f
 
     @Volatile private var currentScalingType = ScalingType.FILL
@@ -309,8 +313,8 @@ class PaperizeWallpaperRenderer(
             imageWidth = imageWidth,
             imageHeight = imageHeight,
             scalingType = scalingType,
-            parallaxEnabled = currentEffects.enableParallax,
-            parallaxIntensity = currentEffects.parallaxIntensity,
+            parallaxEnabled = parallaxEnabled,
+            parallaxIntensity = parallaxIntensity,
             normalizedOffsetX = normalOffsetX
         )
 
@@ -536,9 +540,16 @@ class PaperizeWallpaperRenderer(
         Log.d(TAG, "Effects updated: blur=${effects.enableBlur}/${effects.blurPercentage}, " +
                 "darken=${effects.enableDarken}/${effects.darkenPercentage}, " +
                 "vignette=${effects.enableVignette}/${effects.vignettePercentage}, " +
-                "grayscale=${effects.enableGrayscale}/${effects.grayscalePercentage}, " +
-                "parallax=${effects.enableParallax}/${effects.parallaxIntensity}")
+                "grayscale=${effects.enableGrayscale}/${effects.grayscalePercentage}")
         callbacks.requestRender()
+    }
+
+    fun updateParallax(enabled: Boolean, intensity: Int) {
+        if (parallaxEnabled != enabled || parallaxIntensity != intensity) {
+            parallaxEnabled = enabled
+            parallaxIntensity = intensity
+            callbacks.requestRender()
+        }
     }
 
     fun setNormalOffsetX(offset: Float) {

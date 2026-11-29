@@ -51,17 +51,16 @@ class SettingsRepositoryInstrumentedTest {
             preferences.updateWallpaperMode(WallpaperMode.LIVE)
             val effects = WallpaperEffects(
                 enableBlur = true, blurPercentage = 30, enableDarken = true, darkenPercentage = 20,
-                enableVignette = true, vignettePercentage = 40, enableGrayscale = true, grayscalePercentage = 50,
-                enableDoubleTap = true, enableChangeOnScreenOff = true, enableParallax = true, parallaxIntensity = 60
+                enableVignette = true, vignettePercentage = 40, enableGrayscale = true, grayscalePercentage = 50
             )
             // Each screen gets distinct effects so a cross-screen key swap cannot round-trip.
             val lockEffects = effects.copy(
                 blurPercentage = 31, darkenPercentage = 21, vignettePercentage = 41, grayscalePercentage = 51,
-                enableVignette = false, enableDoubleTap = false, parallaxIntensity = 61
+                enableVignette = false
             )
             val liveEffects = effects.copy(
                 blurPercentage = 32, darkenPercentage = 22, vignettePercentage = 42, grayscalePercentage = 52,
-                enableGrayscale = false, enableChangeOnScreenOff = false, parallaxIntensity = 62
+                enableGrayscale = false
             )
             val full = ScheduleSettings(
                 enableChanger = true, separateSchedules = true, shuffleEnabled = true,
@@ -69,10 +68,14 @@ class SettingsRepositoryInstrumentedTest {
                 homeIntervalMinutes = 25, lockIntervalMinutes = 35, liveIntervalMinutes = 45,
                 scalingType = ScalingType.FIT, liveScalingType = ScalingType.NONE,
                 homeScrollingEnabled = true, blurFitBackground = true, homeEffects = effects, lockEffects = lockEffects, liveEffects = liveEffects,
-                adaptiveBrightness = true
+                liveDoubleTap = true, liveParallax = true, liveParallaxIntensity = 60, adaptiveBrightness = true
             )
             preferences.updateScheduleSettings { full }
             assertEquals(full, preferences.getScheduleSettings())
+            // Every pair of live switches differs here or in full, so a swapped key fails.
+            val otherSwitches = full.copy(liveDoubleTap = false, liveChangeOnScreenOff = true)
+            preferences.updateScheduleSettings { otherSwitches }
+            assertEquals(otherSwitches, preferences.getScheduleSettings())
             preferences.updateScheduleSettings { ScheduleSettings() }
             assertEquals(ScheduleSettings(), preferences.getScheduleSettings())
             assertEquals(appearance, preferences.getAppSettingsFlow().first())
@@ -133,20 +136,19 @@ class SettingsRepositoryInstrumentedTest {
                 this[intPreferencesKey("${screen}_vignette")] = base + 3
                 this[booleanPreferencesKey("${screen}_enable_grayscale")] = screen != "home"
                 this[intPreferencesKey("${screen}_grayscale")] = base + 4
-                this[booleanPreferencesKey("${screen}_enable_double_tap")] = screen == "live"
-                this[booleanPreferencesKey("${screen}_enable_change_on_screen_off")] = screen == "live"
-                this[booleanPreferencesKey("${screen}_enable_parallax")] = screen == "live"
+                // Releases also wrote these for home and lock; only the live ones mean anything.
+                val live = screen == "live"
+                this[booleanPreferencesKey("${screen}_enable_double_tap")] = live
+                this[booleanPreferencesKey("${screen}_enable_change_on_screen_off")] = !live
+                this[booleanPreferencesKey("${screen}_enable_parallax")] = live
                 this[intPreferencesKey("${screen}_parallax_intensity")] = base + 5
             }
         }) {
-            fun effects(base: Int, vignette: Boolean = true, grayscale: Boolean = true, interactive: Boolean = false) =
-                WallpaperEffects(
-                    enableBlur = true, blurPercentage = base + 1, enableDarken = true, darkenPercentage = base + 2,
-                    enableVignette = vignette, vignettePercentage = base + 3,
-                    enableGrayscale = grayscale, grayscalePercentage = base + 4,
-                    enableDoubleTap = interactive, enableChangeOnScreenOff = interactive,
-                    enableParallax = interactive, parallaxIntensity = base + 5
-                )
+            fun effects(base: Int, vignette: Boolean = true, grayscale: Boolean = true) = WallpaperEffects(
+                enableBlur = true, blurPercentage = base + 1, enableDarken = true, darkenPercentage = base + 2,
+                enableVignette = vignette, vignettePercentage = base + 3,
+                enableGrayscale = grayscale, grayscalePercentage = base + 4
+            )
             assertEquals(
                 ScheduleSettings(
                     enableChanger = true, separateSchedules = true, shuffleEnabled = true,
@@ -155,7 +157,8 @@ class SettingsRepositoryInstrumentedTest {
                     scalingType = ScalingType.FIT, liveScalingType = ScalingType.NONE,
                     homeScrollingEnabled = true, blurFitBackground = true, adaptiveBrightness = true,
                     homeEffects = effects(10, grayscale = false), lockEffects = effects(20, vignette = false),
-                    liveEffects = effects(30, interactive = true)
+                    liveEffects = effects(30),
+                    liveDoubleTap = true, liveChangeOnScreenOff = false, liveParallax = true, liveParallaxIntensity = 35
                 ),
                 SettingsRepositoryImpl(context).getScheduleSettings()
             )
