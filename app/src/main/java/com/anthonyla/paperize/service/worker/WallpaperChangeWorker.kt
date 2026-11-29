@@ -10,14 +10,14 @@ import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.WallpaperChangeLock
+import com.anthonyla.paperize.service.wallpaper.WallpaperController
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import com.anthonyla.paperize.service.wallpaper.WallpaperController
 import kotlinx.coroutines.sync.withLock
 
 @HiltWorker
 class WallpaperChangeWorker @AssistedInject constructor(
-    @Assisted private val context: Context,
+    @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val wallpaperController: WallpaperController,
     private val settingsRepository: SettingsRepository,
