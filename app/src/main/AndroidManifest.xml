@@ -46,8 +46,7 @@
         <activity
             android:name=".presentation.MainActivity"
             android:exported="true"
-            android:configChanges="uiMode|density|orientation|screenSize|screenLayout|keyboardHidden|keyboard"
-            android:theme="@style/Theme.App.Starting">
+            android:configChanges="uiMode|density|orientation|screenSize|screenLayout|keyboardHidden|keyboard">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
