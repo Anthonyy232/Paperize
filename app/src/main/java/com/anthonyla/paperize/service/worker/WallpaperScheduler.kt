@@ -19,8 +19,6 @@ import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 @Singleton
 class WallpaperScheduler @Inject constructor(
@@ -28,7 +26,6 @@ class WallpaperScheduler @Inject constructor(
 ) {
     // Lazy: the Application injects this before WorkManager can read its Hilt worker factory.
     private val workManager by lazy { WorkManager.getInstance(context) }
-    private val mutex = Mutex()
 
     /** [intervalMinutes] is raised to WorkManager's 15-minute minimum. */
     fun scheduleWallpaperChange(
@@ -63,11 +60,7 @@ class WallpaperScheduler @Inject constructor(
     }
 
     /** Reconcile all jobs from the same policy on startup, settings edits and album selection. */
-    suspend fun updateSchedules(
-        settings: ScheduleSettings,
-        mode: WallpaperMode,
-        onlyIfNotScheduled: Boolean = false
-    ) = mutex.withLock {
+    fun updateSchedules(settings: ScheduleSettings, mode: WallpaperMode, onlyIfNotScheduled: Boolean = false) {
         val enabled = settings.isRotating(mode)
         val targets = if (enabled) settings.activeScreens(mode) else emptySet()
         for (screen in ScreenType.entries) {

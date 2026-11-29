@@ -46,14 +46,14 @@ class SettingsCoordinatorTest {
         coordinator.selectAlbum(ScreenType.HOME, null)
         assertEquals(ScheduleSettings(homeEnabled = true, lockEnabled = true), stored)
         assertTrue(history.none { it.enableChanger && it.activeScreens(mode).isEmpty() })
-        coVerify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
+        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
     @Test fun `selecting an album reschedules and changes the screens it now shares`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "b")
         coordinator.selectAlbum(ScreenType.LOCK, "a")
         assertEquals("a", stored.lockAlbumId)
-        coVerify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
+        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
         verify { WallpaperChangeService.changeWallpaper(any(), ScreenType.BOTH) }
     }
 
@@ -73,7 +73,7 @@ class SettingsCoordinatorTest {
         coordinator.deleteAlbum("a")
         assertEquals(cleared, stored)
         coVerify { albums.deleteAlbum("a") }
-        coVerify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
+        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
     @Test fun `deleting an album one screen uses keeps the other screen rotating`() = runTest {
@@ -81,7 +81,7 @@ class SettingsCoordinatorTest {
         coordinator.deleteAlbum("a")
         assertTrue(stored.enableChanger)
         assertEquals(setOf(ScreenType.LOCK), stored.activeScreens(mode))
-        coVerify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
+        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
     @Test fun `deleting an unselected album leaves settings and schedules alone`() = runTest {
@@ -90,6 +90,6 @@ class SettingsCoordinatorTest {
         coordinator.deleteAlbum("b")
         assertEquals(initial, stored)
         coVerify { albums.deleteAlbum("b") }
-        coVerify(exactly = 0) { scheduler.updateSchedules(any(), any(), any()) }
+        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any()) }
     }
 }

@@ -23,7 +23,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlinx.coroutines.test.runTest
 
 class WallpaperSchedulerTest {
     private val context = mockk<Context>()
@@ -53,7 +52,7 @@ class WallpaperSchedulerTest {
     @After
     fun tearDown() = unmockkAll()
 
-    @Test fun `missing required album cancels every schedule including refresh`() = runTest {
+    @Test fun `missing required album cancels every schedule including refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "home"),
             WallpaperMode.STATIC
@@ -63,7 +62,7 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE, Constants.WORK_NAME_REFRESH), cancelled.toSet())
     }
 
-    @Test fun `short live intervals cancel static jobs and keep only library refresh`() = runTest {
+    @Test fun `short live intervals cancel static jobs and keep only library refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, liveAlbumId = "live", liveIntervalMinutes = 1),
             WallpaperMode.LIVE, onlyIfNotScheduled = true
@@ -74,7 +73,7 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE), cancelled.toSet())
     }
 
-    @Test fun `an interval stored below the minimum still rotates at the minimum`() = runTest {
+    @Test fun `an interval stored below the minimum still rotates at the minimum`() {
         val settings = ScheduleSettings(
             enableChanger = true, homeEnabled = true, homeAlbumId = "home", homeIntervalMinutes = 0,
             liveAlbumId = "live", liveIntervalMinutes = 0
