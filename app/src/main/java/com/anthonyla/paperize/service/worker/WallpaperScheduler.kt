@@ -73,7 +73,7 @@ class WallpaperScheduler @Inject constructor(
         for (screen in ScreenType.entries) {
             val interval = settings.intervalMinutes(screen)
             val handledByEngine = screen == ScreenType.LIVE && usesVisibleLiveTimer(interval)
-            if (screen in targets && interval > 0 && !handledByEngine) {
+            if (screen in targets && !handledByEngine) {
                 scheduleWallpaperChange(screen, interval, onlyIfNotScheduled = onlyIfNotScheduled)
             } else {
                 workManager.cancelUniqueWork(workName(screen))
@@ -131,8 +131,7 @@ internal fun scheduledScreensToReset(
     if (!settings.isRotating(wallpaperMode)) return emptySet()
     return settings.activeScreens(wallpaperMode).filterTo(mutableSetOf()) { screen ->
         when (screen) {
-            ScreenType.LIVE -> manualScreen == ScreenType.LIVE &&
-                settings.liveIntervalMinutes >= Constants.MIN_INTERVAL_MINUTES
+            ScreenType.LIVE -> manualScreen == ScreenType.LIVE && !usesVisibleLiveTimer(settings.liveIntervalMinutes)
             ScreenType.BOTH -> manualScreen != ScreenType.LIVE
             else -> manualScreen == screen || manualScreen == ScreenType.BOTH
         }

@@ -74,6 +74,20 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE), cancelled.toSet())
     }
 
+    @Test fun `an interval stored below the minimum still rotates at the minimum`() = runTest {
+        val settings = ScheduleSettings(
+            enableChanger = true, homeEnabled = true, homeAlbumId = "home", homeIntervalMinutes = 0,
+            liveAlbumId = "live", liveIntervalMinutes = 0
+        )
+        scheduler.updateSchedules(settings, WallpaperMode.STATIC)
+        scheduler.updateSchedules(settings, WallpaperMode.LIVE)
+        scheduler.resetAfterManualChange(ScreenType.LIVE, settings, WallpaperMode.LIVE)
+
+        val changes = enqueued.filter { it.first != Constants.WORK_NAME_REFRESH }
+        assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LIVE, Constants.WORK_NAME_LIVE), changes.map { it.first })
+        changes.forEach { assertEquals(TimeUnit.MINUTES.toMillis(15), it.third.workSpec.intervalDuration) }
+    }
+
     @Test
     fun `manual resets defer the next run for a full interval for every target`() {
         val intervalMillis = TimeUnit.MINUTES.toMillis(60)
