@@ -131,16 +131,6 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.edit { it.clear() }
     }
 
-    override suspend fun clearAlbumSelectionsIfMatches(albumId: String): Boolean {
-        var wasCleared = false
-        dataStore.edit { prefs ->
-            val targets = listOf(HOME_ALBUM_ID, LOCK_ALBUM_ID, LIVE_ALBUM_ID).filter { prefs[it] == albumId }
-            targets.forEach { prefs.remove(it) }
-            wasCleared = targets.isNotEmpty()
-        }
-        return wasCleared
-    }
-
     override suspend fun clearEmptyAlbumSelection(albumId: String, screen: ScreenType) {
         dataStore.edit { prefs ->
             val targets = albumIdKeys(screen).filter { prefs[it] == albumId }

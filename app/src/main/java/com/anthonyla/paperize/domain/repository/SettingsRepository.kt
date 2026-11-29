@@ -25,9 +25,6 @@ interface SettingsRepository {
 
     suspend fun clearAllSettings()
 
-    /** Clears matching selections atomically; returns whether any selection changed. */
-    suspend fun clearAlbumSelectionsIfMatches(albumId: String): Boolean
-
     suspend fun clearEmptyAlbumSelection(albumId: String, screen: ScreenType)
 
     suspend fun updateDarkMode(enabled: Boolean)

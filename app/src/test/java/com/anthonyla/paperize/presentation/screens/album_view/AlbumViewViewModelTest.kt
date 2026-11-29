@@ -8,9 +8,9 @@ import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.repository.AlbumRepository
-import com.anthonyla.paperize.domain.usecase.DeleteAlbumUseCase
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.presentation.ViewModelTestRule
+import com.anthonyla.paperize.service.SettingsCoordinator
 import io.mockk.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,7 +27,7 @@ import org.junit.Test
 class AlbumViewViewModelTest {
     private val albums = mockk<AlbumRepository>()
     private val imports = mockk<ImportWallpapersUseCase>()
-    private val delete = mockk<DeleteAlbumUseCase>()
+    private val coordinator = mockk<SettingsCoordinator>()
     private val store = ViewModelStore()
     private lateinit var viewModel: AlbumViewViewModel
 
@@ -38,7 +38,7 @@ class AlbumViewViewModelTest {
         val savedState = SavedStateHandle()
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<AlbumRoute>() } returns AlbumRoute("album")
-        viewModel = AlbumViewViewModel(savedState, albums, imports, delete)
+        viewModel = AlbumViewViewModel(savedState, albums, imports, coordinator)
         store.put("album", viewModel)
     }
 
@@ -77,7 +77,7 @@ class AlbumViewViewModelTest {
 
     @Test fun `navigation waits for deletion and ignores duplicate requests`() = runTest {
         val completion = CompletableDeferred<Unit>()
-        coEvery { delete("album") } coAnswers { completion.await() }
+        coEvery { coordinator.deleteAlbum("album") } coAnswers { completion.await() }
         viewModel.deleteAlbum()
         runCurrent()
         assertTrue(viewModel.isDeleting.value)
@@ -87,11 +87,11 @@ class AlbumViewViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.albumDeleted.value)
         assertFalse(viewModel.isDeleting.value)
-        coVerify(exactly = 1) { delete("album") }
+        coVerify(exactly = 1) { coordinator.deleteAlbum("album") }
     }
 
     @Test fun `failed deletion keeps the album open`() = runTest {
-        coEvery { delete("album") } throws IllegalStateException()
+        coEvery { coordinator.deleteAlbum("album") } throws IllegalStateException()
         viewModel.deleteAlbum()
         advanceUntilIdle()
         assertFalse(viewModel.albumDeleted.value)

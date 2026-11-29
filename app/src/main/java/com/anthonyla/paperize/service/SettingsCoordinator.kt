@@ -45,6 +45,23 @@ class SettingsCoordinator @Inject constructor(
         }
     }
 
+    suspend fun deleteAlbum(albumId: String) = mutex.withLock {
+        val mode = settingsRepository.getWallpaperMode()
+        lateinit var previous: ScheduleSettings
+        val settings = settingsRepository.updateScheduleSettings { current ->
+            previous = current
+            val cleared = current.copy(
+                homeAlbumId = current.homeAlbumId.takeUnless { it == albumId },
+                lockAlbumId = current.lockAlbumId.takeUnless { it == albumId },
+                liveAlbumId = current.liveAlbumId.takeUnless { it == albumId }
+            )
+            if (cleared == current) current else cleared.stoppedIfIdle(mode)
+        }
+        if (settings != previous) scheduler.updateSchedules(settings, mode)
+        // Unselect first so no reader sees a selected album that no longer exists.
+        albumRepository.deleteAlbum(albumId)
+    }
+
     /**
      * Pause or resume rotation. Resuming keeps any countdown that is still scheduled.
      * Returns true when live mode is on but Paperize is not the active live wallpaper.
