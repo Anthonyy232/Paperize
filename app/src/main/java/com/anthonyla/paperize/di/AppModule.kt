@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.di
 
-import android.app.Application
 import android.app.WallpaperManager
 import android.content.Context
 import androidx.room.Room
@@ -30,8 +29,8 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun providePaperizeDatabase(app: Application): PaperizeDatabase =
-        Room.databaseBuilder(app, PaperizeDatabase::class.java, Constants.DATABASE_NAME)
+    fun providePaperizeDatabase(@ApplicationContext context: Context): PaperizeDatabase =
+        Room.databaseBuilder(context, PaperizeDatabase::class.java, Constants.DATABASE_NAME)
             .addMigrations(*LIBRARY_MIGRATIONS)
             .build()
 

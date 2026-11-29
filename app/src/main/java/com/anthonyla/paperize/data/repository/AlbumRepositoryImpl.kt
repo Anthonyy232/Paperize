@@ -26,6 +26,7 @@ class AlbumRepositoryImpl @Inject constructor(
     private val albumDao = database.albumDao()
     private val wallpaperDao = database.wallpaperDao()
     private val folderDao = database.folderDao()
+    private val queueDao = database.wallpaperQueueDao()
     private val excludedDao = database.excludedWallpaperDao()
 
     companion object {
@@ -111,7 +112,7 @@ class AlbumRepositoryImpl @Inject constructor(
         }
         if (additions.isEmpty()) return 0
         insertWallpapersChunked(additions, onProgress)
-        database.wallpaperQueueDao().clearAllQueues(albumId)
+        queueDao.clearAllQueues(albumId)
         return additions.size
     }
 
@@ -155,7 +156,7 @@ class AlbumRepositoryImpl @Inject constructor(
         // The same image can be imported again before an undo.
         if (wallpaper.uri in wallpaperDao.getUrisInCollection(albumId, folderId)) return@withTransaction
         wallpaperDao.insertWallpapers(listOf(wallpaper.toEntity()))
-        database.wallpaperQueueDao().clearAllQueues(albumId)
+        queueDao.clearAllQueues(albumId)
         refreshAlbum(albumId)
     }
 

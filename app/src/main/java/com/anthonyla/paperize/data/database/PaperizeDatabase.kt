@@ -15,7 +15,6 @@ import com.anthonyla.paperize.data.database.entities.FolderEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperCurrentEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
-import com.anthonyla.paperize.core.constants.Constants
 
 @Database(
     entities = [
@@ -26,7 +25,7 @@ import com.anthonyla.paperize.core.constants.Constants
         WallpaperCurrentEntity::class,
         ExcludedWallpaperEntity::class
     ],
-    version = Constants.DATABASE_VERSION,
+    version = 5,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 4, to = 5)]
 )
