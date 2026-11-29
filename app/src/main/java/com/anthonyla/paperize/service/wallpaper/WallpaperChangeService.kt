@@ -9,10 +9,10 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.core.NoValidWallpaperException
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.constants.Constants
@@ -61,7 +61,7 @@ class WallpaperChangeService : Service() {
                     }
                 }.onFailure { e ->
                     Log.e(TAG, "Wallpaper action $action failed", e)
-                    showErrorNotification(getString(R.string.app_name), errorMessage(e))
+                    showError(R.string.error_no_valid_wallpaper_after_retries)
                 }
                 stopSelf(startId)
             }
@@ -83,9 +83,8 @@ class WallpaperChangeService : Service() {
 
     private suspend fun applySpecificWallpaper(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) {
         val mode = settingsRepository.getWallpaperMode()
-        require(screen != ScreenType.LIVE && mode == WallpaperMode.STATIC) { getString(R.string.static_mode_required) }
-        val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId)
-            ?: error(getString(R.string.wallpaper_not_found))
+        if (screen == ScreenType.LIVE || mode != WallpaperMode.STATIC) return showError(R.string.static_mode_required)
+        val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
         val settings = settingsRepository.getScheduleSettings()
         wallpaperController.applySpecific(wallpaper.albumId, wallpaper.id, screen, settings, startSequenceHere)
         wallpaperScheduler.resetAfterManualChange(screen, settings, mode)
@@ -99,10 +98,7 @@ class WallpaperChangeService : Service() {
         }
     }
 
-    private fun errorMessage(e: Throwable): String = when (e) {
-        is NoValidWallpaperException -> getString(R.string.error_no_valid_wallpaper_after_retries)
-        else -> e.localizedMessage ?: getString(R.string.error_no_valid_wallpaper_after_retries)
-    }
+    private fun showError(@StringRes message: Int) = showErrorNotification(getString(R.string.app_name), getString(message))
 
     private fun showEmptyAlbumNotification() {
         showErrorNotification(

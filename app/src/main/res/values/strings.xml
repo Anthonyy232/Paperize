@@ -146,7 +146,7 @@
   <string name="wallpaper_changer_disabled_empty_album">Wallpaper changer has been disabled because the album is empty.</string>
 
   <!-- Error Messages -->
-  <string name="error_no_valid_wallpaper_after_retries">Could not find a valid wallpaper after retries</string>
+  <string name="error_no_valid_wallpaper_after_retries">Could not change the wallpaper. Please try again.</string>
   <string name="wallpaper_not_found">This wallpaper is no longer available.</string>
   <string name="static_mode_required">Switch to static wallpaper mode before applying an individual wallpaper.</string>
 
