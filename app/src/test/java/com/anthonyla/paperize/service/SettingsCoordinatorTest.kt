@@ -63,7 +63,7 @@ class SettingsCoordinatorTest {
         history += initial
         coordinator.disableIfLiveWallpaperReplaced()
         assertEquals(listOf(initial, initial.copy(enableChanger = false, liveAlbumId = null)), history)
-        verify { scheduler.cancelAllWallpaperChanges() }
+        verify { scheduler.cancelAll() }
     }
 
     @Test fun `deleting the selected album clears it before deletion and stops rotation`() = runTest {

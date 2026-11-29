@@ -61,8 +61,8 @@ class WallpaperScheduler @Inject constructor(
 
     /** Reconcile all jobs from the same policy on startup, settings edits and album selection. */
     fun updateSchedules(settings: ScheduleSettings, mode: WallpaperMode, onlyIfNotScheduled: Boolean = false) {
-        val enabled = settings.isRotating(mode)
-        val targets = if (enabled) settings.activeScreens(mode) else emptySet()
+        if (!settings.isRotating(mode)) return cancelAll()
+        val targets = settings.activeScreens(mode)
         for (screen in ScreenType.entries) {
             val interval = settings.intervalMinutes(screen)
             val handledByEngine = screen == ScreenType.LIVE && usesVisibleLiveTimer(interval)
@@ -72,10 +72,10 @@ class WallpaperScheduler @Inject constructor(
                 workManager.cancelUniqueWork(workName(screen))
             }
         }
-        if (enabled) scheduleDailyAlbumRefresh(onlyIfNotScheduled) else workManager.cancelUniqueWork(Constants.WORK_NAME_REFRESH)
+        scheduleDailyAlbumRefresh(onlyIfNotScheduled)
     }
 
-    fun cancelAllWallpaperChanges() {
+    fun cancelAll() {
         ScreenType.entries.forEach { workManager.cancelUniqueWork(workName(it)) }
         workManager.cancelUniqueWork(Constants.WORK_NAME_REFRESH)
     }
