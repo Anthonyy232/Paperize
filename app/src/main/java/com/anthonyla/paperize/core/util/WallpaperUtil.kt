@@ -28,10 +28,8 @@ import android.util.Size
 import android.view.Display
 import android.view.WindowManager
 import android.view.WindowMetrics
-import androidx.compose.ui.util.fastRoundToInt
 import androidx.core.graphics.scale
 import com.anthonyla.paperize.core.ScalingType
-import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.constants.Constants
 import kotlin.math.hypot
 
@@ -95,29 +93,14 @@ internal fun selectLargestDisplayDimensions(
         )
     )
 
-/**
- * Whether a static wallpaper should retain source overflow for launcher-managed scrolling.
- *
- * FIT/STRETCH/NONE use an exact launcher canvas so Android cannot rescale them into FILL.
- */
-internal fun usesLauncherManagedScrolling(
-    screenType: ScreenType,
-    scaling: ScalingType,
-    scrollingEnabled: Boolean
-): Boolean =
-    scrollingEnabled &&
-        (screenType == ScreenType.HOME ||
-        screenType == ScreenType.BOTH) &&
-        scaling == ScalingType.FILL
-
 fun retrieveBitmap(
     context: Context,
     wallpaperUri: Uri,
     width: Int,
     height: Int,
-    scaling: ScalingType = ScalingType.FIT,
-    preserveSourceOverflow: Boolean = false,
-    blurFitBackground: Boolean = false
+    scaling: ScalingType,
+    preserveSourceOverflow: Boolean,
+    blurFitBackground: Boolean
 ): Bitmap? {
     // ImageDecoder applies EXIF orientation and reports dimensions after it.
     val bitmap = try {
@@ -148,73 +131,28 @@ fun retrieveBitmap(
         null
     }
 
-    // An exact canvas prevents the launcher from undoing the selected scaling mode.
-    return bitmap?.let {
-        if (preserveSourceOverflow && scaling == ScalingType.FILL) {
-            scaleToFillPreservingOverflow(it, width, height)
-        } else {
-            finalizeToCanvas(it, width, height, scaling, blurFitBackground)
-        }
-    }
+    // Decoded at final scale; FIT and NONE get an exact canvas so the launcher can't rescale them.
+    if (bitmap == null || scaling == ScalingType.FILL || scaling == ScalingType.STRETCH) return bitmap
+    return centerOnCanvas(bitmap, width, height, blurredBackdrop = scaling == ScalingType.FIT && blurFitBackground)
 }
 
-/**
- * Scale [source] just enough to cover one screen while retaining any overflow.
- *
- * The returned bitmap may be wider than [width] or taller than [height]. That overflow is what a
- * launcher uses to scroll a static wallpaper without moving past the source image's real edge.
- */
-private fun scaleToFillPreservingOverflow(
-    source: Bitmap,
-    width: Int,
-    height: Int
-): Bitmap {
-    val scale = maxOf(
-        width.toFloat() / source.width,
-        height.toFloat() / source.height
-    )
-    val targetW = (source.width * scale).fastRoundToInt()
-    val targetH = (source.height * scale).fastRoundToInt()
-    if (targetW == source.width && targetH == source.height) return source
-
-    val scaled = source.scale(targetW, targetH)
-    if (scaled !== source) source.recycle()
-    return scaled
-}
-
-/** Render the decoded bitmap onto the requested canvas; consumes [source]. */
-internal fun finalizeToCanvas(
-    source: Bitmap,
-    canvasW: Int,
-    canvasH: Int,
-    scaling: ScalingType,
-    blurFitBackground: Boolean = false
-): Bitmap {
+/** Consumes [source]. */
+private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBackdrop: Boolean): Bitmap {
     if (source.width == canvasW && source.height == canvasH) return source
     fun centered(width: Float, height: Float) =
         RectF((canvasW - width) / 2f, (canvasH - height) / 2f, (canvasW + width) / 2f, (canvasH + height) / 2f)
-    fun scaled(bitmap: Bitmap, mode: ScalingType): RectF {
-        if (mode == ScalingType.STRETCH) return centered(canvasW.toFloat(), canvasH.toFloat())
-        val widthRatio = canvasW.toFloat() / bitmap.width
-        val heightRatio = canvasH.toFloat() / bitmap.height
-        val scale = when (mode) {
-            ScalingType.FILL -> maxOf(widthRatio, heightRatio)
-            ScalingType.FIT -> minOf(widthRatio, heightRatio)
-            ScalingType.NONE, ScalingType.STRETCH -> 1f
-        }
-        return centered(bitmap.width * scale, bitmap.height * scale)
-    }
     val result = createBitmap(canvasW, canvasH)
     val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     Canvas(result).apply {
-        if (scaling == ScalingType.FIT && blurFitBackground) {
+        if (blurredBackdrop) {
             val backdrop = createBlurredBackdrop(source)
-            drawBitmap(backdrop, null, scaled(backdrop, ScalingType.FILL), paint)
+            val cover = maxOf(canvasW.toFloat() / backdrop.width, canvasH.toFloat() / backdrop.height)
+            drawBitmap(backdrop, null, centered(backdrop.width * cover, backdrop.height * cover), paint)
             backdrop.recycle()
         } else {
             drawColor(Color.BLACK)
         }
-        drawBitmap(source, null, scaled(source, scaling), paint)
+        drawBitmap(source, null, centered(source.width.toFloat(), source.height.toFloat()), paint)
     }
     source.recycle()
     return result
@@ -258,15 +196,8 @@ private fun drawVignette(canvas: Canvas, width: Int, height: Int, percent: Int) 
     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
 }
 
-fun adjustBitmapBrightness(source: Bitmap, brightnessFactor: Float): Bitmap {
-    if (brightnessFactor == 1.0f) return source
-    if (!source.isMutable) {
-        Log.w(TAG, "adjustBitmapBrightness received an immutable bitmap. Returning a copy.")
-        val mutableCopy = source.copy(source.config ?: Bitmap.Config.ARGB_8888, true)
-        // Do not recycle source here — caller owns the lifecycle and handles recycling
-        return adjustBitmapBrightness(mutableCopy, brightnessFactor)
-    }
-
+private fun adjustBitmapBrightness(source: Bitmap, brightnessFactor: Float) {
+    if (brightnessFactor == 1.0f) return
     val paint = Paint().apply {
         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
             setScale(brightnessFactor, brightnessFactor, brightnessFactor, 1f)
@@ -274,16 +205,16 @@ fun adjustBitmapBrightness(source: Bitmap, brightnessFactor: Float): Bitmap {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
     }
     Canvas(source).drawBitmap(source, 0f, 0f, paint)
-    return source
 }
 
 fun getAdaptiveBrightnessMultiplier(context: Context, brightness: Float): Float {
     return BrightnessCalculator.getAdaptiveMultiplier(context.resources.configuration.isNightModeActive, brightness)
 }
 
-fun adaptiveBrightnessAdjustment(context: Context, source: Bitmap): Bitmap {
+/** Adjusts the mutable [source] in place. */
+fun adaptiveBrightnessAdjustment(context: Context, source: Bitmap) {
     val brightness = BrightnessCalculator.calculateBitmapBrightness(source)
-    return adjustBitmapBrightness(source, getAdaptiveBrightnessMultiplier(context, brightness))
+    adjustBitmapBrightness(source, getAdaptiveBrightnessMultiplier(context, brightness))
 }
 
 fun processBitmap(
