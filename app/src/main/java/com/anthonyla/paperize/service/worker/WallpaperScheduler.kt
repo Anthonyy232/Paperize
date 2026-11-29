@@ -46,8 +46,7 @@ class WallpaperScheduler @Inject constructor(
             }
             .build()
 
-        // Preserve the existing work and explicitly move only the next run after a manual change.
-        // Replacing periodic work starts a new first period, which can otherwise run immediately.
+        // UPDATE, not REPLACE: replaced periodic work starts a new first period.
         workManager.enqueueUniquePeriodicWork(workName(screenType), policy(onlyIfNotScheduled), workRequest)
         Log.d(TAG, "Scheduled $screenType wallpaper change every $interval minutes")
     }
@@ -59,7 +58,7 @@ class WallpaperScheduler @Inject constructor(
         }
     }
 
-    /** Reconcile all jobs from the same policy on startup, settings edits and album selection. */
+    /** Reconcile all jobs with [settings] after settings edits, album selection and pause/resume. */
     fun updateSchedules(settings: ScheduleSettings, mode: WallpaperMode, onlyIfNotScheduled: Boolean = false) {
         if (!settings.isRotating(mode)) return cancelAll()
         val targets = settings.activeScreens(mode)
