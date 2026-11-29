@@ -27,7 +27,7 @@ interface WallpaperRepository {
     suspend fun ensureWallpaperQueue(
         albumId: String,
         screenType: ScreenType,
-        shuffle: Boolean = false
+        shuffle: Boolean
     )
 
     /** Requeue only the album-ordered wallpapers after [wallpaperId]. */
@@ -39,8 +39,6 @@ interface WallpaperRepository {
 
     /** Used when the shuffle setting changes, so every queue rebuilds in the new order. */
     suspend fun clearAllQueues()
-
-    suspend fun getCurrentWallpaper(albumId: String, screenType: ScreenType): Wallpaper?
 
     fun getCurrentWallpaperFlow(albumId: String, screenType: ScreenType): Flow<Wallpaper?>
 

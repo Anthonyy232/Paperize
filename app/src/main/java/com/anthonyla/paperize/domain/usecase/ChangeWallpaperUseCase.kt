@@ -93,7 +93,7 @@ class ChangeWallpaperUseCase @Inject constructor(
      */
     suspend fun complete(
         prepared: PreparedWallpaper,
-        screenType: ScreenType = prepared.screenType
+        screenType: ScreenType
     ) = completeSpecific(
         albumId = prepared.albumId,
         screenType = screenType,

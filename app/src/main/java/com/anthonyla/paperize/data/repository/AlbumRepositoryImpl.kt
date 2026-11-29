@@ -76,8 +76,7 @@ class AlbumRepositoryImpl @Inject constructor(
     override suspend fun syncFolderWallpapers(
         albumId: String,
         folderId: String,
-        wallpapers: List<Wallpaper>,
-        onProgress: (Int, Int) -> Unit
+        wallpapers: List<Wallpaper>
     ): Int = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
         val scanned = wallpapers.mapTo(HashSet()) { it.uri }
@@ -92,7 +91,7 @@ class AlbumRepositoryImpl @Inject constructor(
         stale.chunked(WALLPAPER_BATCH_SIZE).forEach {
             removed += wallpaperDao.deleteFolderWallpapersByUris(albumId, folderId, it)
         }
-        val added = insertNewWallpapers(albumId, wallpapers.filterNot { it.uri in excluded }, onProgress)
+        val added = insertNewWallpapers(albumId, wallpapers.filterNot { it.uri in excluded }) { _, _ -> }
         if (removed > 0 || added > 0) refreshAlbum(albumId)
         added
     }
@@ -138,7 +137,6 @@ class AlbumRepositoryImpl @Inject constructor(
         albumId: String,
         wallpaperIds: List<String>
     ) {
-        if (wallpaperIds.isEmpty()) return
         database.withTransaction {
             wallpaperIds.chunked(WALLPAPER_BATCH_SIZE).forEach {
                 wallpaperDao.deleteAlbumWallpapers(albumId, it)
