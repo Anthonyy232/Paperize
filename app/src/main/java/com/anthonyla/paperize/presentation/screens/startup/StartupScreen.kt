@@ -36,7 +36,7 @@ fun StartupScreen(
 ) {
     val resources = LocalResources.current
     val appIcon = remember(resources) {
-        resources.getDrawable(R.mipmap.ic_launcher_round, null)
+        resources.getDrawable(R.mipmap.ic_launcher, null)
             .toBitmap(width = 384, height = 384)
             .asImageBitmap()
     }
