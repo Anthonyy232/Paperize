@@ -12,7 +12,7 @@ fun testAlbumSummary(id: String = "", name: String = "") = AlbumSummary(
 )
 
 fun testFolder(id: String = "", albumId: String = "") =
-    Folder(id = id, albumId = albumId, name = "", uri = "", coverUri = null, dateModified = 0L)
+    Folder(id = id, albumId = albumId, name = "", uri = "", coverUri = null)
 
 fun testWallpaper(id: String = "", albumId: String = "") =
     Wallpaper(id = id, albumId = albumId, uri = "", fileName = "", dateModified = 0L)
