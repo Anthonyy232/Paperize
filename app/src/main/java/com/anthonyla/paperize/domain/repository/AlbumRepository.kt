@@ -13,7 +13,7 @@ interface AlbumRepository {
 
     fun getFolderById(folderId: String): Flow<Folder?>
 
-    suspend fun createAlbum(name: String, coverUri: String? = null): Album
+    suspend fun createAlbum(name: String)
 
     suspend fun deleteAlbum(albumId: String)
 
@@ -35,8 +35,7 @@ interface AlbumRepository {
     suspend fun syncFolderWallpapers(
         albumId: String,
         folderId: String,
-        wallpapers: List<Wallpaper>,
-        onProgress: (saved: Int, total: Int) -> Unit = { _, _ -> }
+        wallpapers: List<Wallpaper>
     ): Int
 
     suspend fun removeWallpapersFromAlbum(albumId: String, wallpaperIds: List<String>)

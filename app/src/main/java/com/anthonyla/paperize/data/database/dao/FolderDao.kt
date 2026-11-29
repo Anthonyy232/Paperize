@@ -33,9 +33,6 @@ interface FolderDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFolder(folder: FolderEntity)
 
-    @Query("UPDATE folders SET coverUri = :coverUri WHERE id = :folderId")
-    suspend fun updateFolderCover(folderId: String, coverUri: String?)
-
     @Query("""
         UPDATE folders SET coverUri = (
             SELECT uri FROM wallpapers WHERE folderId = folders.id ORDER BY displayOrder, id LIMIT 1

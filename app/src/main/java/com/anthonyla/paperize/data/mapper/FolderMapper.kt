@@ -6,7 +6,7 @@ import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.Wallpaper
 
 fun FolderEntity.toDomainModel(
-    wallpapers: List<Wallpaper> = emptyList(),
+    wallpapers: List<Wallpaper>,
     removedWallpapers: List<Wallpaper> = emptyList()
 ): Folder = Folder(
     id = id,
@@ -14,8 +14,6 @@ fun FolderEntity.toDomainModel(
     name = name,
     uri = uri,
     coverUri = coverUri,
-    dateModified = dateModified,
-    displayOrder = displayOrder,
     wallpapers = wallpapers,
     removedWallpapers = removedWallpapers,
     addedAt = addedAt
@@ -27,8 +25,7 @@ fun Folder.toEntity(): FolderEntity = FolderEntity(
     name = name,
     uri = uri,
     coverUri = coverUri,
-    dateModified = dateModified,
-    displayOrder = displayOrder,
+    dateModified = addedAt, // unread column kept in the schema
     addedAt = addedAt
 )
 

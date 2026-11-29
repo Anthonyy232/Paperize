@@ -5,13 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import com.anthonyla.paperize.core.ScreenType
 
-/**
- * Room entity tracking the last-applied wallpaper per (album, screen).
- *
- * A CASCADE on both FKs means: if the album or wallpaper is deleted the entry
- * disappears automatically — the service will then fall back to a normal queue
- * advance instead of reapplying a stale URI.
- */
+// Cascades so a deleted wallpaper is never reapplied.
 @Entity(
     tableName = "wallpaper_current",
     primaryKeys = ["albumId", "screenType"],

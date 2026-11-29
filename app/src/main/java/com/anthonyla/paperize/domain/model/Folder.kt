@@ -8,8 +8,6 @@ data class Folder(
     val name: String,
     val uri: String,
     val coverUri: String?,
-    val dateModified: Long,
-    val displayOrder: Int = 0,
     val wallpapers: List<Wallpaper> = emptyList(),
     val removedWallpapers: List<Wallpaper> = emptyList(),
     val addedAt: Long = System.currentTimeMillis()

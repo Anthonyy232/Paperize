@@ -11,7 +11,6 @@ import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 @Singleton
@@ -58,11 +57,11 @@ class WallpaperRepositoryImpl @Inject constructor(
                 ScreenType.LOCK -> ScreenType.HOME
                 else -> null
             } else null
-            val otherQueue = otherScreen?.let { wallpaperQueueDao.getQueueItems(albumId, it) }.orEmpty()
+            val otherQueue = otherScreen?.let { wallpaperQueueDao.getQueuedWallpaperIds(albumId, it) }.orEmpty()
             val ids = if (shuffle) {
-                val available = wallpaperDao.getWallpaperIdsByAlbum(albumId)
+                val available = wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
                 if (otherQueue.isEmpty()) available.shuffled()
-                else QueueBuilder.mergeWithExistingQueue(otherQueue.map { it.wallpaperId }, available)
+                else QueueBuilder.mergeWithExistingQueue(otherQueue, available)
             } else {
                 wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
             }
@@ -87,9 +86,6 @@ class WallpaperRepositoryImpl @Inject constructor(
     override suspend fun clearAllQueues() {
         wallpaperQueueDao.deleteAllQueueItems()
     }
-
-    override suspend fun getCurrentWallpaper(albumId: String, screenType: ScreenType): Wallpaper? =
-        getCurrentWallpaperFlow(albumId, screenType).first()
 
     override fun getCurrentWallpaperFlow(albumId: String, screenType: ScreenType): Flow<Wallpaper?> =
         wallpaperCurrentDao.getCurrentWallpaperFlow(albumId, screenType).map { it?.toDomainModel() }

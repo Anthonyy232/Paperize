@@ -29,8 +29,8 @@ interface WallpaperQueueDao {
         return wallpaper
     }
 
-    @Query("SELECT * FROM wallpaper_queue WHERE albumId = :albumId AND screenType = :screenType ORDER BY queuePosition ASC")
-    suspend fun getQueueItems(albumId: String, screenType: ScreenType): List<WallpaperQueueEntity>
+    @Query("SELECT wallpaperId FROM wallpaper_queue WHERE albumId = :albumId AND screenType = :screenType ORDER BY queuePosition ASC")
+    suspend fun getQueuedWallpaperIds(albumId: String, screenType: ScreenType): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertQueueItems(items: List<WallpaperQueueEntity>)
