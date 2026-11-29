@@ -46,7 +46,7 @@ class AlbumRepositoryInstrumentedTest {
             }
             fail("Expected cancellation")
         } catch (_: CancellationException) { }
-        assertEquals(0, db.wallpaperDao().getWallpaperIdsByAlbum("album").size)
+        assertEquals(0, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
         assertNull(db.folderDao().getFolderWithWallpapers("folder").first())
         assertNull(db.albumDao().getAlbumById("album")?.coverUri)
     }
@@ -71,8 +71,8 @@ class AlbumRepositoryInstrumentedTest {
         val second = first.copy(id = "second", uri = "content://second", folderId = "folder")
 
         assertEquals(1, albums.addWallpapersToAlbum("album", listOf(second)))
-        assertTrue(db.wallpaperQueueDao().getQueueItems("album", ScreenType.HOME).isEmpty())
-        assertEquals(2, db.wallpaperDao().getWallpaperIdsByAlbum("album").size)
+        assertTrue(db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME).isEmpty())
+        assertEquals(2, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
         assertEquals("content://second", db.folderDao().getFolderById("folder")?.coverUri)
     }
 
@@ -112,7 +112,7 @@ class AlbumRepositoryInstrumentedTest {
         val first = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image)) }
         val second = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image.copy(id = "two"))) }
         assertEquals(1, first.await() + second.await())
-        assertEquals(1, db.wallpaperDao().getWallpaperIdsByAlbum("album").size)
+        assertEquals(1, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
 
         db.folderDao().insertFolder(testFolder("folder", "album").toEntity())
         assertEquals(1, albums.addWallpapersToAlbum("album", listOf(image.copy(id = "folder-image", folderId = "folder"))))
@@ -145,12 +145,12 @@ class AlbumRepositoryInstrumentedTest {
         val home = async(Dispatchers.IO) { wallpapers.ensureWallpaperQueue("album", ScreenType.HOME, true) }
         val lock = async(Dispatchers.IO) { wallpapers.ensureWallpaperQueue("album", ScreenType.LOCK, true) }
         home.await(); lock.await()
-        val expected = db.wallpaperQueueDao().getQueueItems("album", ScreenType.HOME).map { it.wallpaperId }
+        val expected = db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME)
         assertEquals(8, expected.toSet().size)
-        assertEquals(expected, db.wallpaperQueueDao().getQueueItems("album", ScreenType.LOCK).map { it.wallpaperId })
+        assertEquals(expected, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
         wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME)
         wallpapers.ensureWallpaperQueue("album", ScreenType.HOME, true)
-        assertEquals(expected.drop(1), db.wallpaperQueueDao().getQueueItems("album", ScreenType.HOME).map { it.wallpaperId })
+        assertEquals(expected.drop(1), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
     }
 
     @Test fun syncFolderWallpapersRemovesOnlyThatFoldersMissingFilesAndAddsNewOnes() = runBlocking {
@@ -231,6 +231,6 @@ class AlbumRepositoryInstrumentedTest {
         albums.addWallpapersToAlbum("album", listOf(image.copy(id = "again")))
 
         albums.restoreWallpaper(removed)
-        assertEquals(listOf("again"), db.wallpaperDao().getWallpaperIdsByAlbum("album"))
+        assertEquals(listOf("again"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
     }
 }

@@ -32,9 +32,6 @@ interface WallpaperDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWallpapers(wallpapers: List<WallpaperEntity>)
 
-    @Query("SELECT id FROM wallpapers WHERE albumId = :albumId")
-    suspend fun getWallpaperIdsByAlbum(albumId: String): List<String>
-
     @Query("SELECT id FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id")
     suspend fun getOrderedWallpaperIdsByAlbum(albumId: String): List<String>
 }

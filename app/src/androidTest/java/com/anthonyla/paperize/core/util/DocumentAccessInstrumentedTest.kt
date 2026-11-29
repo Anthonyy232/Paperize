@@ -167,7 +167,7 @@ class DocumentAccessInstrumentedTest {
             val repository = com.anthonyla.paperize.data.repository.AlbumRepositoryImpl(
                 com.anthonyla.paperize.data.source.AndroidDocumentSource(context), db)
             assertEquals(505, repository.pruneMissingEntries("one"))
-            assertEquals(0, db.wallpaperDao().getWallpaperIdsByAlbum("one").size)
+            assertEquals(0, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("one").size)
             assertNull(db.albumDao().getAlbumById("one")?.coverUri)
             assertNotNull(db.wallpaperDao().getWallpaperById("other-album"))
         } finally { db.close() }
@@ -190,7 +190,7 @@ class DocumentAccessInstrumentedTest {
                 repository.pruneMissingEntries("album")
                 fail("Expected cancellation")
             } catch (_: kotlinx.coroutines.CancellationException) { }
-            assertEquals(2, db.wallpaperDao().getWallpaperIdsByAlbum("album").size)
+            assertEquals(2, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
             assertEquals("content://test/document/first", db.albumDao().getAlbumById("album")?.coverUri)
         } finally { db.close() }
     }
