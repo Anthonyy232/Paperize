@@ -4,7 +4,6 @@ import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -109,8 +108,6 @@ fun PaperizeTheme(
         else -> LightColors
     }
 
-    val motionScheme = MotionScheme.expressive()
-
     val view = LocalView.current
     SideEffect {
         val window = (view.context as Activity).window
@@ -122,7 +119,6 @@ fun PaperizeTheme(
 
     MaterialExpressiveTheme(
         colorScheme = colors,
-        motionScheme = motionScheme,
         typography = ExpressiveTypography,
         shapes = ExpressiveShapes,
         content = content
