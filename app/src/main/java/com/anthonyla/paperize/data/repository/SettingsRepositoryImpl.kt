@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = Constants.PREFERENCES_NAME
 )
 
@@ -45,7 +45,6 @@ private val HOME_INTERVAL_MINUTES = intPreferencesKey("home_interval_minutes")
 private val LOCK_INTERVAL_MINUTES = intPreferencesKey("lock_interval_minutes")
 private val LIVE_INTERVAL_MINUTES = intPreferencesKey("live_interval_minutes")
 private val HOME_SCALING_TYPE = stringPreferencesKey("home_scaling_type")
-private val LOCK_SCALING_TYPE = stringPreferencesKey("lock_scaling_type")
 private val LIVE_SCALING_TYPE = stringPreferencesKey("live_scaling_type")
 private val HOME_SCROLLING_ENABLED = booleanPreferencesKey("home_scrolling_enabled")
 private val BLUR_FIT_BACKGROUND = booleanPreferencesKey("blur_fit_background")
@@ -114,8 +113,7 @@ class SettingsRepositoryImpl @Inject constructor(
             prefs[HOME_INTERVAL_MINUTES] = settings.homeIntervalMinutes
             prefs[LOCK_INTERVAL_MINUTES] = settings.lockIntervalMinutes
             prefs[LIVE_INTERVAL_MINUTES] = settings.liveIntervalMinutes
-            prefs[HOME_SCALING_TYPE] = settings.homeScalingType.name
-            prefs[LOCK_SCALING_TYPE] = settings.lockScalingType.name
+            prefs[HOME_SCALING_TYPE] = settings.scalingType.name
             prefs[LIVE_SCALING_TYPE] = settings.liveScalingType.name
             prefs[HOME_SCROLLING_ENABLED] = settings.homeScrollingEnabled
             prefs[BLUR_FIT_BACKGROUND] = settings.blurFitBackground
@@ -171,8 +169,7 @@ class SettingsRepositoryImpl @Inject constructor(
             homeIntervalMinutes = prefs[HOME_INTERVAL_MINUTES] ?: defaults.homeIntervalMinutes,
             lockIntervalMinutes = prefs[LOCK_INTERVAL_MINUTES] ?: defaults.lockIntervalMinutes,
             liveIntervalMinutes = prefs[LIVE_INTERVAL_MINUTES] ?: defaults.liveIntervalMinutes,
-            homeScalingType = ScalingType.fromString(prefs[HOME_SCALING_TYPE]),
-            lockScalingType = ScalingType.fromString(prefs[LOCK_SCALING_TYPE]),
+            scalingType = ScalingType.fromString(prefs[HOME_SCALING_TYPE]),
             liveScalingType = ScalingType.fromString(prefs[LIVE_SCALING_TYPE]),
             homeScrollingEnabled = prefs[HOME_SCROLLING_ENABLED] ?: defaults.homeScrollingEnabled,
             blurFitBackground = prefs[BLUR_FIT_BACKGROUND] ?: defaults.blurFitBackground,

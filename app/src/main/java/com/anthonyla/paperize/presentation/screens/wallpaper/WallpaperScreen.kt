@@ -105,7 +105,7 @@ fun WallpaperScreen(
         ScalingType.STRETCH to stringResource(R.string.stretch),
         ScalingType.NONE to stringResource(R.string.none)
     )
-    val selectedScaling = if (wallpaperMode == WallpaperMode.LIVE) scheduleSettings.liveScalingType else scheduleSettings.homeScalingType
+    val selectedScaling = if (wallpaperMode == WallpaperMode.LIVE) scheduleSettings.liveScalingType else scheduleSettings.scalingType
 
     val hasAlbumSelected = scheduleSettings.activeScreens(wallpaperMode).isNotEmpty()
 
@@ -240,10 +240,7 @@ fun WallpaperScreen(
                                     if (wallpaperMode == WallpaperMode.LIVE) {
                                         it.copy(liveScalingType = scalingType)
                                     } else {
-                                        it.copy(
-                                            homeScalingType = scalingType,
-                                            lockScalingType = scalingType
-                                        )
+                                        it.copy(scalingType = scalingType)
                                     }
                                 }
                             },

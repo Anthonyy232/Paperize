@@ -16,8 +16,7 @@ data class ScheduleSettings(
     val homeIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
     val lockIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
     val liveIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
-    val homeScalingType: ScalingType = ScalingType.FILL,
-    val lockScalingType: ScalingType = ScalingType.FILL,
+    val scalingType: ScalingType = ScalingType.FILL,
     val homeScrollingEnabled: Boolean = false,
     val blurFitBackground: Boolean = false,
     val homeEffects: WallpaperEffects = WallpaperEffects(),
@@ -96,8 +95,7 @@ data class ScheduleSettings(
 
     /** Display changes reapply the current wallpaper without rescheduling periodic work. */
     fun hasDisplayChanges(other: ScheduleSettings): Boolean {
-        return homeScalingType != other.homeScalingType ||
-               lockScalingType != other.lockScalingType ||
+        return scalingType != other.scalingType ||
                homeScrollingEnabled != other.homeScrollingEnabled ||
                blurFitBackground != other.blurFitBackground ||
                homeEffects != other.homeEffects ||

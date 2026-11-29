@@ -141,7 +141,7 @@ class WallpaperController @Inject constructor(
     )
 
     private fun ScheduleSettings.sameStaticPresentation() =
-        homeEffects == lockEffects && homeScalingType == lockScalingType && !homeScrollingEnabled
+        homeEffects == lockEffects && !homeScrollingEnabled
 
     private fun ScreenType.staticScreens() = if (this == ScreenType.BOTH) listOf(ScreenType.HOME, ScreenType.LOCK) else listOf(this)
 

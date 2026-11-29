@@ -65,8 +65,7 @@ class ScheduleSettingsTest {
         val current = ScheduleSettings()
         val effects = WallpaperEffects(enableBlur = true)
         listOf(
-            current.copy(homeScalingType = ScalingType.FIT),
-            current.copy(lockScalingType = ScalingType.STRETCH),
+            current.copy(scalingType = ScalingType.FIT),
             current.copy(liveScalingType = ScalingType.NONE),
             current.copy(homeScrollingEnabled = true),
             current.copy(blurFitBackground = true),
