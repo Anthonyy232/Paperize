@@ -126,9 +126,7 @@ class GLPicture(
         GLES20.glGenTextures(1, textureIds, 0)
         val textureId = textureIds[0]
 
-        if (textureId == 0) {
-            throw RuntimeException("Failed to generate texture ID")
-        }
+        check(textureId != 0) { "Failed to generate texture ID" }
 
         try {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)

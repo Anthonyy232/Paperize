@@ -1,17 +1,12 @@
 package com.anthonyla.paperize.service.livewallpaper.gl
 
 import android.opengl.GLES20
-import android.util.Log
 
 object GLUtil {
 
-    private const val TAG = "GLUtil"
-
     private fun compileShader(type: Int, source: String): Int {
         val shader = GLES20.glCreateShader(type)
-        if (shader == 0) {
-            throw RuntimeException("Failed to create shader")
-        }
+        check(shader != 0) { "Failed to create shader" }
 
         GLES20.glShaderSource(shader, source)
         GLES20.glCompileShader(shader)
@@ -23,7 +18,7 @@ object GLUtil {
             val log = GLES20.glGetShaderInfoLog(shader)
             GLES20.glDeleteShader(shader)
             val shaderType = if (type == GLES20.GL_VERTEX_SHADER) "vertex" else "fragment"
-            throw RuntimeException("Shader compilation failed ($shaderType):\n$log")
+            error("Shader compilation failed ($shaderType):\n$log")
         }
 
         return shader
@@ -31,9 +26,7 @@ object GLUtil {
 
     private fun createProgram(vertexShader: Int, fragmentShader: Int): Int {
         val program = GLES20.glCreateProgram()
-        if (program == 0) {
-            throw RuntimeException("Failed to create program")
-        }
+        check(program != 0) { "Failed to create program" }
 
         try {
             GLES20.glAttachShader(program, vertexShader)
@@ -47,10 +40,7 @@ object GLUtil {
             val linked = IntArray(1)
             GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linked, 0)
 
-            if (linked[0] == 0) {
-                val log = GLES20.glGetProgramInfoLog(program)
-                throw RuntimeException("Program linking failed:\n$log")
-            }
+            check(linked[0] != 0) { "Program linking failed:\n${GLES20.glGetProgramInfoLog(program)}" }
 
             return program
         } catch (e: Throwable) {
@@ -75,11 +65,7 @@ object GLUtil {
 
     fun checkGLError(operation: String) {
         val error = GLES20.glGetError()
-        if (error != GLES20.GL_NO_ERROR) {
-            val errorMsg = "GL error after $operation: 0x${Integer.toHexString(error)}"
-            Log.e(TAG, errorMsg)
-            throw RuntimeException(errorMsg)
-        }
+        check(error == GLES20.GL_NO_ERROR) { "GL error after $operation: 0x${Integer.toHexString(error)}" }
     }
 
     fun getMaxTextureSize(): Int {

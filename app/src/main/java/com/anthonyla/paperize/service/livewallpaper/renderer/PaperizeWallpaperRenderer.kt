@@ -387,9 +387,7 @@ class PaperizeWallpaperRenderer(
             )
 
             val status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)
-            if (status != GLES20.GL_FRAMEBUFFER_COMPLETE) {
-                throw RuntimeException("Framebuffer not complete: $status")
-            }
+            check(status == GLES20.GL_FRAMEBUFFER_COMPLETE) { "Framebuffer not complete: $status" }
 
             return Pair(fboId, textureId)
         } catch (e: Throwable) {

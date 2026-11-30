@@ -203,14 +203,10 @@ abstract class GLWallpaperService : WallpaperService() {
             egl = EGLContext.getEGL() as EGL10
             eglDisplay = egl?.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)
 
-            if (eglDisplay == EGL10.EGL_NO_DISPLAY) {
-                throw RuntimeException("eglGetDisplay failed")
-            }
+            check(eglDisplay != EGL10.EGL_NO_DISPLAY) { "eglGetDisplay failed" }
 
             val version = IntArray(2)
-            if (egl?.eglInitialize(eglDisplay, version) == false) {
-                throw RuntimeException("eglInitialize failed")
-            }
+            check(egl?.eglInitialize(eglDisplay, version) == true) { "eglInitialize failed" }
 
             val eglConfig = WallpaperEglConfigChooser().chooseConfig(egl!!, eglDisplay!!)
 
@@ -226,19 +222,13 @@ abstract class GLWallpaperService : WallpaperService() {
                 attribList
             )
 
-            if (eglContext == null || eglContext == EGL10.EGL_NO_CONTEXT) {
-                throw RuntimeException("eglCreateContext failed")
-            }
+            check(eglContext != null && eglContext != EGL10.EGL_NO_CONTEXT) { "eglCreateContext failed" }
 
             eglSurface = egl?.eglCreateWindowSurface(eglDisplay, eglConfig, holder, null)
 
-            if (eglSurface == null || eglSurface == EGL10.EGL_NO_SURFACE) {
-                throw RuntimeException("eglCreateWindowSurface failed")
-            }
+            check(eglSurface != null && eglSurface != EGL10.EGL_NO_SURFACE) { "eglCreateWindowSurface failed" }
 
-            if (egl?.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext) == false) {
-                throw RuntimeException("eglMakeCurrent failed")
-            }
+            check(egl?.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext) == true) { "eglMakeCurrent failed" }
 
             gl = eglContext?.gl as? GL10
 
