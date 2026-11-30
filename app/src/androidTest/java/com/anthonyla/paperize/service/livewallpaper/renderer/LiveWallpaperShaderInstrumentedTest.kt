@@ -106,11 +106,12 @@ class LiveWallpaperShaderInstrumentedTest {
     fun rendererSurvivesSupersededUploadsCrossfadeResizeAndContextLoss() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val uploads = java.util.concurrent.LinkedBlockingQueue<() -> Unit>()
+        var nowNanos = 0L
         var renderRequests = 0
         val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
             override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
             override fun requestRender() { renderRequests++ }
-        })
+        }, nanoTime = { nowNanos })
         val egl = javax.microedition.khronos.egl.EGLContext.getEGL() as javax.microedition.khronos.egl.EGL10
         val gl = egl.eglGetCurrentContext().gl as javax.microedition.khronos.opengles.GL10
         val config = com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser()
@@ -132,7 +133,7 @@ class LiveWallpaperShaderInstrumentedTest {
             assertEquals(0, renderRequests)
             activeUpload()
             renderer.onDrawFrame(gl)
-            android.os.SystemClock.sleep(com.anthonyla.paperize.core.constants.Constants.CROSSFADE_DURATION_MS.toLong() + 50L)
+            nowNanos += java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(com.anthonyla.paperize.core.constants.Constants.CROSSFADE_DURATION_MS.toLong())
             val requestsBeforeFinalFrame = renderRequests
             renderer.onDrawFrame(gl)
             assertEquals(requestsBeforeFinalFrame, renderRequests)

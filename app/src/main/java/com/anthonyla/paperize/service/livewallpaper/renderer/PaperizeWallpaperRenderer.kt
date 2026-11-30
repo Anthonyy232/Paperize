@@ -33,7 +33,8 @@ import javax.microedition.khronos.opengles.GL10
 /** Settings setters may be called from any thread; GL work runs on the engine's GL thread. */
 class PaperizeWallpaperRenderer(
     private val context: Context,
-    private val callbacks: Callbacks
+    private val callbacks: Callbacks,
+    private val nanoTime: () -> Long = System::nanoTime
 ) : GLSurfaceView.Renderer {
 
     interface Callbacks {
@@ -164,7 +165,7 @@ class PaperizeWallpaperRenderer(
         val blurRadius = if (currentEffects.enableBlur) liveBlurRadius(currentEffects.blurPercentage) else 0f
 
         val crossfadeProgress = if (next != null) {
-            val elapsedMs = (System.nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
+            val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
             (elapsedMs / Constants.CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
         } else {
             0f
@@ -470,7 +471,7 @@ class PaperizeWallpaperRenderer(
                 nextLayer?.recycle()
                 nextLayer = layer
 
-                crossfadeStartTimeNanos = System.nanoTime()
+                crossfadeStartTimeNanos = nanoTime()
             }
 
             callbacks.requestRender()
