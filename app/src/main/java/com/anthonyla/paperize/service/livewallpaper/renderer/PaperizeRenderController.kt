@@ -1,6 +1,7 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
 import android.util.Log
+import com.anthonyla.paperize.core.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -52,16 +53,16 @@ class PaperizeRenderController(
         isLoading = true
         controllerScope.launch {
             try {
-                val loader = openCurrentArtwork()
-                if (loader == null) {
-                    retryLater()
-                } else {
-                    retryDelay = FIRST_RETRY_DELAY
-                    if (isActive && !hasPendingReload) queueWallpaper(loader, skipCrossfade)
-                }
-            } catch (e: Exception) {
-                if (isActive) {
-                    Log.e("PaperizeRenderController", "Error reloading wallpaper", e)
+                runCatchingCancellable {
+                    val loader = openCurrentArtwork()
+                    if (loader == null) {
+                        retryLater()
+                    } else {
+                        retryDelay = FIRST_RETRY_DELAY
+                        if (isActive && !hasPendingReload) queueWallpaper(loader, skipCrossfade)
+                    }
+                }.onFailure { e ->
+                    Log.e(TAG, "Error reloading wallpaper", e)
                     retryLater()
                 }
             } finally {
@@ -82,6 +83,7 @@ class PaperizeRenderController(
     }
 
     private companion object {
+        const val TAG = "PaperizeRenderController"
         val FIRST_RETRY_DELAY = 1.seconds
         val MAX_RETRY_DELAY = 1.minutes
     }

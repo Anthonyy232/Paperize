@@ -1,5 +1,7 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
+import com.anthonyla.paperize.core.constants.Constants
+
 object GLShaders {
 
     const val VERTEX_SHADER = """
@@ -20,10 +22,8 @@ object GLShaders {
     """
 
     /**
-     * Fragment shader for directional Gaussian blur pass.
-     * Uses 17-tap kernel (half-integer steps) to eliminate banding/ghosting at high blur radii.
-     * Weights are pre-computed for sigma ~= 1.815 sampled at {0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4} steps.
-     * Branchless: when blurRadius is 0, all offsets are 0 so all samples collapse to center.
+     * Half-unit steps avoid banding and ghosting at high radii.
+     * Weights: sigma 1.815 sampled at 0, 0.5, ... 4 units.
      */
     const val BLUR_FRAGMENT_SHADER = """
         precision mediump float;
@@ -87,9 +87,7 @@ object GLShaders {
             float darkAmount = innerDark + outerDark;
             color.rgb *= (1.0 - darkAmount * u_vignetteFactor);
  
-            // Grayscale (branchless - mix handles factor 0 correctly)
-            // ITU-R BT.709 standard luminance calculation
-            float gray = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+            float gray = dot(color.rgb, vec3(${Constants.LUMINANCE_RED}, ${Constants.LUMINANCE_GREEN}, ${Constants.LUMINANCE_BLUE}));
             color.rgb = mix(color.rgb, vec3(gray), u_grayscaleFactor);
  
             color.rgb *= u_adaptiveBrightnessFactor;

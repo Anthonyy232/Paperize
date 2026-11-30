@@ -128,9 +128,7 @@ class ChangeWallpaperUseCase @Inject constructor(
 
         runCatchingCancellable {
             wallpaperRepository.ensureWallpaperQueue(albumId, screenType, shuffle)
-            // Build first when this is the first synchronized use of a screen queue, then remove
-            // the exact applied item. This prevents the just-applied wallpaper from being
-            // reintroduced at the head of a freshly built queue.
+            // After the build, or a fresh queue would bring the applied wallpaper back.
             wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId)
         }.onFailure { Log.w(TAG, "Queue sync failed; it will rebuild on the next change", it) }
     }

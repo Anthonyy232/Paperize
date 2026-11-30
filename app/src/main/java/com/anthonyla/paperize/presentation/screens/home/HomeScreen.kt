@@ -228,7 +228,7 @@ private fun openLiveWallpaperPicker(context: Context) {
             context.startActivity(picker)
             return
         } catch (_: ActivityNotFoundException) {
-            // Fall through to the next, more generic screen.
+            // Try the next, more generic screen.
         }
     }
 }

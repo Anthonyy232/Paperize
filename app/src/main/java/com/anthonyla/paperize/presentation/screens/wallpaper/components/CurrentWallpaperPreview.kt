@@ -33,18 +33,16 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Size
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import kotlin.math.max
 import kotlin.math.min
 
 private val PreviewHeight = 240.dp
+private const val PREVIEW_THUMBNAIL_WIDTH = 600
+private const val PREVIEW_THUMBNAIL_HEIGHT = 1200
 
-/** Shows the last applied source URIs; WallpaperManager readback is restricted on modern Android.
- * Cropping and effects applied to the actual wallpaper are not included in this preview.
- * Draws nothing until a wallpaper has been applied.
- */
+/** Source images, without the applied crop and effects: Android restricts reading the wallpaper back. */
 @Composable
 fun CurrentWallpaperPreview(
     homeWallpaper: Wallpaper?,
@@ -55,7 +53,7 @@ fun CurrentWallpaperPreview(
     if (homeWallpaper == null && lockWallpaper == null) return
     val windowSize = LocalWindowInfo.current.containerSize
 
-    // Portrait-oriented preview: shorter screen dimension as width.
+    // Portrait even in landscape.
     val screenAspectRatio = remember(windowSize) {
         min(windowSize.width, windowSize.height).toFloat() / max(windowSize.width, windowSize.height)
     }
@@ -131,7 +129,7 @@ private fun WallpaperPreviewBox(
             AsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(wallpaperUri)
-                    .size(Size(Constants.PREVIEW_THUMBNAIL_WIDTH, Constants.PREVIEW_THUMBNAIL_HEIGHT))
+                    .size(Size(PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT))
                     .crossfade(animate)
                     .build(),
                 contentDescription = contentDescription,

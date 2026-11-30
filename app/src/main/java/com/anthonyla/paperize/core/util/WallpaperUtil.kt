@@ -37,6 +37,15 @@ private const val TAG = "WallpaperUtil"
 private const val BUILT_IN_DISPLAY_CATEGORY =
     "android.hardware.display.category.BUILT_IN_DISPLAYS"
 
+private const val BACKDROP_MAX_SIZE = 64
+private const val BACKDROP_BLUR_PERCENT = 25
+
+private const val VIGNETTE_DIVISOR = 150f
+private const val VIGNETTE_MIN_RADIUS = 1f  // guards against zero-radius RadialGradient crash
+private const val VIGNETTE_INNER_ALPHA = 0.1f
+private const val VIGNETTE_OUTER_ALPHA = 0.8f
+private val VIGNETTE_GRADIENT_POSITIONS = floatArrayOf(0f, 0.7f, 1f)
+
 fun getDeviceScreenSize(context: Context): Size {
     val windowManager = context.getSystemService(WindowManager::class.java)
     val metrics: WindowMetrics = windowManager.currentWindowMetrics
@@ -124,10 +133,10 @@ fun retrieveBitmap(
             decoder.setOnPartialImageListener { true }
         }
     } catch (e: Exception) {
-        Log.w(TAG, "Could not decode $wallpaperUri: $e")
+        Log.w(TAG, "Could not decode $wallpaperUri", e)
         null
     } catch (e: OutOfMemoryError) {
-        Log.e(TAG, "OOM during retrieveBitmap for $wallpaperUri: $e")
+        Log.e(TAG, "OOM during retrieveBitmap for $wallpaperUri", e)
         null
     }
 
@@ -159,19 +168,19 @@ private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBa
 }
 
 /**
- * A blurred copy of [source] at most [Constants.BACKDROP_MAX_SIZE] pixels across, meant to be
+ * A blurred copy of [source] at most [BACKDROP_MAX_SIZE] pixels across, meant to be
  * stretched over the screen. Halving step by step averages every pixel; a single large downscale
  * samples only a few and turns detailed images into noise.
  */
 fun createBlurredBackdrop(source: Bitmap): Bitmap {
     var small = source
-    while (maxOf(small.width, small.height) > Constants.BACKDROP_MAX_SIZE) {
+    while (maxOf(small.width, small.height) > BACKDROP_MAX_SIZE) {
         val half = small.scale(maxOf(1, small.width / 2), maxOf(1, small.height / 2))
         if (small !== source) small.recycle()
         small = half
     }
     if (small === source) small = source.copy(Bitmap.Config.ARGB_8888, false)
-    val blurred = processBitmap(small, enableBlur = true, blurPercent = Constants.BACKDROP_BLUR_PERCENT)
+    val blurred = processBitmap(small, enableBlur = true, blurPercent = BACKDROP_BLUR_PERCENT)
     if (blurred !== small) small.recycle()
     return blurred
 }
@@ -180,17 +189,17 @@ private fun drawVignette(canvas: Canvas, width: Int, height: Int, percent: Int) 
     val centerX = width / 2f
     val centerY = height / 2f
     val radius = (hypot(centerX, centerY) *
-        (1 - percent / Constants.VIGNETTE_DIVISOR))
-        .coerceAtLeast(Constants.VIGNETTE_MIN_RADIUS)
+        (1 - percent / VIGNETTE_DIVISOR))
+        .coerceAtLeast(VIGNETTE_MIN_RADIUS)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = RadialGradient(
             centerX, centerY, radius,
             intArrayOf(
                 Color.TRANSPARENT,
-                Color.argb((Constants.VIGNETTE_INNER_ALPHA * 255).toInt(), 0, 0, 0),
-                Color.argb((Constants.VIGNETTE_OUTER_ALPHA * 255).toInt(), 0, 0, 0)
+                Color.argb((VIGNETTE_INNER_ALPHA * 255).toInt(), 0, 0, 0),
+                Color.argb((VIGNETTE_OUTER_ALPHA * 255).toInt(), 0, 0, 0)
             ),
-            Constants.VIGNETTE_GRADIENT_POSITIONS, Shader.TileMode.CLAMP
+            VIGNETTE_GRADIENT_POSITIONS, Shader.TileMode.CLAMP
         )
     }
     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
@@ -243,9 +252,9 @@ fun processBitmap(
             hasGrayscale, grayscalePercent
         )
     } catch (e: Exception) {
-        Log.w(TAG, "GPU effects pipeline failed, falling back to CPU: $e")
+        Log.w(TAG, "GPU effects pipeline failed, falling back to CPU", e)
     } catch (e: OutOfMemoryError) {
-        Log.w(TAG, "OOM in GPU effects pipeline, falling back to CPU: $e")
+        Log.w(TAG, "OOM in GPU effects pipeline, falling back to CPU", e)
     }
 
     return processBitmapCpu(
@@ -256,12 +265,6 @@ fun processBitmap(
     )
 }
 
-/**
- * GPU-accelerated effects pipeline.
- *
- * Chains darken, blur, and grayscale as [RenderEffect]s on a single [RenderNode],
- * draws the vignette overlay on the same canvas, and reads back the result once.
- */
 private fun processBitmapGpu(
     source: Bitmap,
     hasDarken: Boolean, darkenPercent: Int,

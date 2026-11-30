@@ -4,6 +4,13 @@ import android.graphics.Bitmap
 import com.anthonyla.paperize.core.constants.Constants
 
 object BrightnessCalculator {
+    private const val BRIGHTNESS_SAMPLE_SIZE = 10
+
+    // Adaptive brightness thresholds follow WallYou.
+    private const val LIGHT_BRIGHTNESS_MIN = 0.8f
+    private const val DARK_BRIGHTNESS_MAX = 0.3f
+    private const val TARGET_BRIGHTNESS_DARK = 0.7f
+    private const val TARGET_BRIGHTNESS_LIGHT = 0.4f
 
     /** Estimates luminance with BT.709 coefficients; channels remain in their encoded color space. */
     private fun calculateLuminance(pixel: Int): Double {
@@ -16,7 +23,7 @@ object BrightnessCalculator {
 
     /** Samples rows in bulk to avoid a JNI call for every pixel. Returns brightness in 0..1. */
     fun calculateBitmapBrightness(bitmap: Bitmap): Float {
-        val sampleSize = Constants.BRIGHTNESS_SAMPLE_SIZE
+        val sampleSize = BRIGHTNESS_SAMPLE_SIZE
         val w = bitmap.width
         val h = bitmap.height
 
@@ -40,8 +47,8 @@ object BrightnessCalculator {
         if (brightness < 0.01f) return 1.0f
 
         return when {
-            isDarkMode && brightness > Constants.LIGHT_BRIGHTNESS_MIN -> Constants.TARGET_BRIGHTNESS_DARK / brightness
-            !isDarkMode && brightness < Constants.DARK_BRIGHTNESS_MAX -> Constants.TARGET_BRIGHTNESS_LIGHT / brightness
+            isDarkMode && brightness > LIGHT_BRIGHTNESS_MIN -> TARGET_BRIGHTNESS_DARK / brightness
+            !isDarkMode && brightness < DARK_BRIGHTNESS_MAX -> TARGET_BRIGHTNESS_LIGHT / brightness
             else -> 1.0f
         }
     }
