@@ -34,12 +34,13 @@ class WallpaperChangeWorker @AssistedInject constructor(
             onSuccess = { Result.success() },
             onFailure = { e ->
                 Log.e(TAG, "Error changing $screenType wallpaper", e)
-                if (runAttemptCount < Constants.MAX_WORK_RETRY_ATTEMPTS) Result.retry() else Result.failure()
+                if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
             }
         )
     }
 
     private companion object {
         const val TAG = "WallpaperChangeWorker"
+        const val MAX_RETRY_ATTEMPTS = 3
     }
 }

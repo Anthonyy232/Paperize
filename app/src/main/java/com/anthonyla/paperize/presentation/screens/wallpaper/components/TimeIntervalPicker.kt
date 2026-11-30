@@ -31,6 +31,10 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 
+private const val MAX_INTERVAL_MINUTES = 43200  // 30 days
+private const val MAX_DAYS_INPUT_LENGTH = 3
+private const val MAX_HOURS_MINUTES_INPUT_LENGTH = 2
+
 @Composable
 fun TimeIntervalPicker(
     title: String,
@@ -52,7 +56,7 @@ fun TimeIntervalPicker(
             delay(Constants.DEBOUNCE_DELAY_MS)
             val total = (dayInput.toIntOrNull() ?: 0).days +
                 (hourInput.toIntOrNull() ?: 0).hours + (minuteInput.toIntOrNull() ?: 0).minutes
-            onChange(total.inWholeMinutes.toInt().coerceIn(minimumMinutes, Constants.MAX_INTERVAL_MINUTES))
+            onChange(total.inWholeMinutes.toInt().coerceIn(minimumMinutes, MAX_INTERVAL_MINUTES))
         }
     }
 
@@ -67,15 +71,15 @@ fun TimeIntervalPicker(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NumberField(dayInput, Constants.MAX_DAYS_INPUT_LENGTH, R.string.days_txt) {
+            NumberField(dayInput, MAX_DAYS_INPUT_LENGTH, R.string.days_txt) {
                 dayInput = it
                 edited = true
             }
-            NumberField(hourInput, Constants.MAX_HOURS_MINUTES_INPUT_LENGTH, R.string.hours_txt) {
+            NumberField(hourInput, MAX_HOURS_MINUTES_INPUT_LENGTH, R.string.hours_txt) {
                 hourInput = it
                 edited = true
             }
-            NumberField(minuteInput, Constants.MAX_HOURS_MINUTES_INPUT_LENGTH, R.string.mins) {
+            NumberField(minuteInput, MAX_HOURS_MINUTES_INPUT_LENGTH, R.string.mins) {
                 minuteInput = it
                 edited = true
             }

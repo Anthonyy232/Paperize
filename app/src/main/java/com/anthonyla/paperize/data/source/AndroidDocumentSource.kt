@@ -10,7 +10,6 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.SourceFolder
@@ -131,7 +130,7 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
                     pendingDirs.addLast(documentId)
                 } else {
                     val extension = name.substringAfterLast('.', "").lowercase()
-                    if (extension in Constants.SUPPORTED_IMAGE_EXTENSIONS) {
+                    if (extension in SUPPORTED_IMAGE_EXTENSIONS) {
                         results.add(
                             SourceImage(
                                 uri = DocumentsContract.buildDocumentUriUsingTree(this, documentId).toString(),
@@ -153,3 +152,6 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
 }
 
 private const val PROGRESS_REPORT_INTERVAL = 512
+private val SUPPORTED_IMAGE_EXTENSIONS = setOf(
+    "jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "bmp", "gif", "tiff", "tif"
+)

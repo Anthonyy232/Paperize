@@ -190,7 +190,7 @@ class PaperizeWallpaperRenderer(
     }
 
     private fun drawPictureWithEffects(layer: Layer, alpha: Float, blurRadius: Float) {
-        if (blurRadius > Constants.BLUR_MIN_THRESHOLD || showsBackdrop()) {
+        if (blurRadius > BLUR_MIN_THRESHOLD || showsBackdrop()) {
             drawComposited(layer, alpha, blurRadius)
         } else {
             setEffectUniforms(layer.picture, alpha)
@@ -554,6 +554,7 @@ class PaperizeWallpaperRenderer(
 
     private companion object {
         const val TAG = "PaperizeWallpaperRenderer"
+        const val BLUR_MIN_THRESHOLD = 0.01f
 
         // Skia turns a RenderEffect blur radius into sigma = 0.57735 * radius + 0.5.
         const val SKIA_SIGMA_PER_RADIUS = 0.57735f

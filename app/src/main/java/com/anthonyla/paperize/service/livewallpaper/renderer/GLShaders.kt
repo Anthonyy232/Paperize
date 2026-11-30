@@ -1,5 +1,7 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
+import com.anthonyla.paperize.core.constants.Constants
+
 object GLShaders {
 
     const val VERTEX_SHADER = """
@@ -89,7 +91,7 @@ object GLShaders {
  
             // Grayscale (branchless - mix handles factor 0 correctly)
             // ITU-R BT.709 standard luminance calculation
-            float gray = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+            float gray = dot(color.rgb, vec3(${Constants.LUMINANCE_RED}, ${Constants.LUMINANCE_GREEN}, ${Constants.LUMINANCE_BLUE}));
             color.rgb = mix(color.rgb, vec3(gray), u_grayscaleFactor);
  
             color.rgb *= u_adaptiveBrightnessFactor;

@@ -4,13 +4,13 @@ import com.anthonyla.paperize.core.constants.Constants
 
 data class WallpaperEffects(
     val enableBlur: Boolean = false,
-    val blurPercentage: Int = Constants.DEFAULT_BLUR_PERCENTAGE,
+    val blurPercentage: Int = 0,
     val enableDarken: Boolean = false,
-    val darkenPercentage: Int = Constants.DEFAULT_DARKEN_PERCENTAGE,
+    val darkenPercentage: Int = 0,
     val enableVignette: Boolean = false,
-    val vignettePercentage: Int = Constants.DEFAULT_VIGNETTE_PERCENTAGE,
+    val vignettePercentage: Int = 0,
     val enableGrayscale: Boolean = false,
-    val grayscalePercentage: Int = Constants.DEFAULT_GRAYSCALE_PERCENTAGE
+    val grayscalePercentage: Int = 0
 ) {
     fun validate(): WallpaperEffects = copy(
         darkenPercentage = darkenPercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE),
