@@ -15,12 +15,12 @@ data class AlbumWithDetails(
         entityColumn = "albumId",
         entity = WallpaperEntity::class
     )
-    val wallpapers: List<WallpaperEntity> = emptyList(),
+    val wallpapers: List<WallpaperEntity>,
 
     @Relation(
         parentColumn = "id",
         entityColumn = "albumId",
         entity = FolderEntity::class
     )
-    val folders: List<FolderEntity> = emptyList()
+    val folders: List<FolderEntity>
 )

@@ -19,9 +19,9 @@ class RefreshFolderUseCaseTest {
         coEvery { documents.readFolder("tree", any()) } returns SourceFolder("Photos", listOf(
             SourceImage("existing", "old.png", 1L), SourceImage("new", "new.png", 2L)
         ))
-        coEvery { albums.syncFolderWallpapers("album", "folder", any()) } just Runs
+        coEvery { albums.syncFolderWallpapers("folder", any()) } just Runs
         refresh("folder")
-        coVerify { albums.syncFolderWallpapers("album", "folder", match {
+        coVerify { albums.syncFolderWallpapers("folder", match {
             it.size == 2 && it.all { image -> image.albumId == "album" && image.folderId == "folder" }
         }) }
     }

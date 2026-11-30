@@ -1,7 +1,6 @@
 package com.anthonyla.paperize.service.worker
 
 import android.content.Context
-import android.util.Log
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -36,7 +35,7 @@ class WallpaperScheduler @Inject constructor(
     ) {
         val interval = intervalMinutes.toLong()
         val workRequest = PeriodicWorkRequestBuilder<WallpaperChangeWorker>(interval, TimeUnit.MINUTES)
-            .setInputData(workDataOf(Constants.EXTRA_SCREEN_TYPE to screenType.name))
+            .setInputData(workDataOf(WallpaperChangeWorker.KEY_SCREEN_TYPE to screenType.name))
             .apply {
                 // New periodic work otherwise runs immediately. UPDATE counts this from the original
                 // enqueue and ignores it after the first run, so an unchanged interval keeps its countdown.
@@ -50,7 +49,6 @@ class WallpaperScheduler @Inject constructor(
 
         // UPDATE, not REPLACE: replaced periodic work starts a new first period.
         workManager.enqueueUniquePeriodicWork(workName(screenType), policy(onlyIfNotScheduled), workRequest)
-        Log.d(TAG, "Scheduled $screenType wallpaper change every $interval minutes")
     }
 
     /** Reset only the automatic schedules affected by a successful manual change. */
@@ -119,7 +117,6 @@ class WallpaperScheduler @Inject constructor(
     }
 
     private companion object {
-        const val TAG = "WallpaperScheduler"
         const val FOREGROUND_REFRESH_WORK_NAME = "album_refresh_on_foreground"
     }
 }

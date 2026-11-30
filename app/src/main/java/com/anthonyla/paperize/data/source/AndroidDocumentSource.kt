@@ -69,7 +69,7 @@ private val Cursor.isComplete: Boolean
         extras.getString(DocumentsContract.EXTRA_ERROR) == null
 
 /** Fails rather than returning a partial scan. */
-internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit = {}): List<SourceImage> {
+internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit): List<SourceImage> {
     val rootDocumentId = DocumentsContract.getTreeDocumentId(this)
 
     val projection = arrayOf(

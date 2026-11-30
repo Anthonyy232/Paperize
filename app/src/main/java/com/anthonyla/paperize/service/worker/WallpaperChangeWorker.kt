@@ -6,7 +6,6 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.anthonyla.paperize.core.ScreenType
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.SettingsCoordinator
@@ -27,24 +26,30 @@ class WallpaperChangeWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
-        val screenType = ScreenType.fromString(inputData.getString(Constants.EXTRA_SCREEN_TYPE))
-        return runCatchingCancellable {
+        val screenType = ScreenType.fromString(inputData.getString(KEY_SCREEN_TYPE))
+        val retry = runCatchingCancellable {
             wallpaperChangeLock.mutex.withLock {
                 val outcome = wallpaperController.change(screenType, settingsRepository.getScheduleSettings())
                 // Last: rescheduling can cancel this worker.
                 if (outcome.emptyAlbums.isNotEmpty()) coordinator.clearEmptyAlbums(outcome.emptyAlbums)
+                // No retry after a partial change: it would change the successful screen again.
+                outcome.failed && !outcome.changed
             }
-        }.fold(
-            onSuccess = { Result.success() },
-            onFailure = { e ->
-                Log.e(TAG, "Error changing $screenType wallpaper", e)
-                if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
-            }
-        )
+        }.getOrElse { e ->
+            Log.e(TAG, "Error changing $screenType wallpaper", e)
+            true
+        }
+        return when {
+            !retry -> Result.success()
+            runAttemptCount < MAX_RETRY_ATTEMPTS -> Result.retry()
+            else -> Result.failure()
+        }
     }
 
-    private companion object {
-        const val TAG = "WallpaperChangeWorker"
-        const val MAX_RETRY_ATTEMPTS = 3
+    companion object {
+        // Stored in scheduled work.
+        const val KEY_SCREEN_TYPE = "screen_type"
+        private const val TAG = "WallpaperChangeWorker"
+        private const val MAX_RETRY_ATTEMPTS = 3
     }
 }

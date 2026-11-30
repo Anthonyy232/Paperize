@@ -47,7 +47,7 @@ class WallpaperChangeService : Service() {
 
     override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
         ServiceCompat.startForeground(
-            this, Constants.NOTIFICATION_ID, createNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            this, NOTIFICATION_ID, createNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
         val action = intent.action
         val screen = intent.getStringExtra(EXTRA_SCREEN_TYPE)?.let(ScreenType::fromString)
@@ -79,7 +79,7 @@ class WallpaperChangeService : Service() {
             val outcome = wallpaperController.change(target, settings)
             if (outcome.changed) wallpaperScheduler.resetAfterManualChange(target, settings, mode)
             // After the reset, which would schedule a deselected screen again.
-            clearEmptyAlbums(outcome)
+            report(outcome)
         }
     }
 
@@ -88,23 +88,26 @@ class WallpaperChangeService : Service() {
         if (screen == ScreenType.LIVE || mode != WallpaperMode.STATIC) return showError(R.string.static_mode_required)
         val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
         val settings = settingsRepository.getScheduleSettings()
-        wallpaperController.applySpecific(wallpaper, screen, settings, startSequenceHere)
-        wallpaperScheduler.resetAfterManualChange(screen, settings, mode)
+        val outcome = wallpaperController.applySpecific(wallpaper, screen, settings, startSequenceHere)
+        if (outcome.changed) wallpaperScheduler.resetAfterManualChange(screen, settings, mode)
+        report(outcome)
     }
 
     private suspend fun reapplyEffects() {
         val mode = settingsRepository.getWallpaperMode()
         for (target in settingsRepository.getScheduleSettings().activeScreens(mode)) {
             val settings = settingsRepository.getScheduleSettings()
-            clearEmptyAlbums(wallpaperController.reapply(target, settings))
+            report(wallpaperController.reapply(target, settings))
         }
     }
 
     private fun showError(@StringRes message: Int) = showErrorNotification(getString(R.string.app_name), getString(message))
 
-    private suspend fun clearEmptyAlbums(outcome: WallpaperChangeOutcome) {
+    private suspend fun report(outcome: WallpaperChangeOutcome) {
+        if (outcome.failed) showError(R.string.error_no_valid_wallpaper_after_retries)
         if (outcome.emptyAlbums.isEmpty()) return
         coordinator.clearEmptyAlbums(outcome.emptyAlbums)
+        // Replaces the error: the selection is gone for good.
         showErrorNotification(
             getString(R.string.no_wallpapers_in_album),
             getString(R.string.wallpaper_changer_disabled_empty_album)
@@ -150,7 +153,8 @@ class WallpaperChangeService : Service() {
         private const val EXTRA_SCREEN_TYPE = "screen_type"
         private const val EXTRA_WALLPAPER_ID = "wallpaper_id"
         private const val EXTRA_START_SEQUENCE = "start_sequence_here"
-        private const val ERROR_NOTIFICATION_ID = Constants.NOTIFICATION_ID + 1
+        private const val NOTIFICATION_ID = 1
+        private const val ERROR_NOTIFICATION_ID = 2
 
         /** Without a [screen], changes every screen the current settings rotate (or the live wallpaper). */
         fun changeWallpaper(context: Context, screen: ScreenType? = null) =

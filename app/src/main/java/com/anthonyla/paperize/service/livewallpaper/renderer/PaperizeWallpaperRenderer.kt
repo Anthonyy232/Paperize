@@ -274,7 +274,6 @@ class PaperizeWallpaperRenderer(
             if (currentEffects.enableGrayscale) currentEffects.grayscalePercentage / 100f else 0f
         )
         GLES20.glUniform1f(uAdaptiveBrightnessFactorHandle, adaptiveBrightnessFactor(picture))
-
     }
 
     private fun calculateMvpMatrix(picture: GLPicture, matrix: FloatArray, scalingType: ScalingType, flipY: Boolean) {
@@ -426,9 +425,16 @@ class PaperizeWallpaperRenderer(
                     return@launch
                 }
 
-                val sourceBrightness = BrightnessCalculator.calculateBitmapBrightness(bitmap)
-                // Can throw on an image without a colour space or a failed copy.
-                val backdrop = createBlurredBackdrop(bitmap)
+                val sourceBrightness: Float
+                val backdrop: Bitmap
+                try {
+                    sourceBrightness = BrightnessCalculator.calculateBitmapBrightness(bitmap)
+                    // Can throw on an image without a colour space or a failed copy.
+                    backdrop = createBlurredBackdrop(bitmap)
+                } catch (e: Throwable) {
+                    bitmap.recycle()
+                    throw e
+                }
 
                 val queued = callbacks.queueEventOnGlThread {
                     if (loadGeneration.get() == generation) {

@@ -205,7 +205,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
                     if (scalingChanged && !albumChanged) {
                         currentWallpaper?.let { wallpaper ->
-                            Log.d(TAG, "Live scaling changed; reloading current wallpaper without advancing")
                             renderer.queueWallpaper(
                                 ContentUriImageLoader(
                                     contentResolver,
@@ -226,7 +225,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     }
                     
                     if (albumChanged) {
-                        Log.d(TAG, "Album changed from $currentAlbumId to $albumId, reloading")
                         currentAlbumId = albumId
                         renderController.reloadCurrentArtwork()
                     }
@@ -299,7 +297,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                         Log.d(TAG, "Screen turned back on before wallpaper hid - skipping change")
                         return@launch
                     }
-                    Log.d(TAG, "Screen off - changing wallpaper")
                     renderController.forceReloadCurrentArtwork()
                 }
             }
@@ -322,7 +319,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             liveIntervalJob = engineScope.launch {
                 while (isActive) {
                     delay(intervalMinutes.minutes)
-                    Log.d(TAG, "Visible live interval elapsed; changing wallpaper")
                     renderController.reloadCurrentArtwork()
                 }
             }

@@ -5,6 +5,8 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.constants.Constants
 
+private const val DEFAULT_INTERVAL_MINUTES = 60
+
 data class ScheduleSettings(
     val enableChanger: Boolean = false,
     val separateSchedules: Boolean = false,
@@ -13,9 +15,9 @@ data class ScheduleSettings(
     val lockEnabled: Boolean = false,
     val homeAlbumId: String? = null,
     val lockAlbumId: String? = null,
-    val homeIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
-    val lockIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
-    val liveIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
+    val homeIntervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
+    val lockIntervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
+    val liveIntervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
     val scalingType: ScalingType = ScalingType.FILL,
     val homeScrollingEnabled: Boolean = false,
     val blurFitBackground: Boolean = false,
@@ -27,7 +29,7 @@ data class ScheduleSettings(
     val liveDoubleTap: Boolean = false,
     val liveChangeOnScreenOff: Boolean = false,
     val liveParallax: Boolean = false,
-    val liveParallaxIntensity: Int = Constants.DEFAULT_PARALLAX_INTENSITY,
+    val liveParallaxIntensity: Int = 50,
     val adaptiveBrightness: Boolean = false
 ) {
     val effectiveLockIntervalMinutes: Int
@@ -109,7 +111,6 @@ data class ScheduleSettings(
                liveScalingType != other.liveScalingType ||
                adaptiveBrightness != other.adaptiveBrightness
     }
-
 }
 
 /**

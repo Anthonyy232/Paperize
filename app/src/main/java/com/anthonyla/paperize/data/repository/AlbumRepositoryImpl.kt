@@ -76,12 +76,9 @@ class AlbumRepositoryImpl @Inject constructor(
         true
     }
 
-    override suspend fun syncFolderWallpapers(
-        albumId: String,
-        folderId: String,
-        wallpapers: List<Wallpaper>
-    ) = database.withTransaction {
-        checkNotNull(albumDao.getAlbumById(albumId))
+    override suspend fun syncFolderWallpapers(folderId: String, wallpapers: List<Wallpaper>) = database.withTransaction {
+        // A folder can be removed while its provider scan is in flight.
+        val albumId = folderDao.getFolderById(folderId)?.albumId ?: return@withTransaction
         val scanned = wallpapers.mapTo(HashSet()) { it.uri }
         // An empty scan can be an unavailable provider, so it removes nothing.
         val stale = if (scanned.isEmpty()) emptyList()
@@ -104,8 +101,6 @@ class AlbumRepositoryImpl @Inject constructor(
         wallpapers: List<Wallpaper>,
         onProgress: (Int, Int) -> Unit
     ): Int {
-        // A folder can be removed while its provider scan is in flight.
-        if (folderId != null && folderDao.getFolderById(folderId)?.albumId != albumId) return 0
         val existing = wallpaperDao.getUrisInCollection(albumId, folderId).toHashSet()
         val firstOrder = wallpaperDao.getMaxOrder(albumId) + 1
         val additions = wallpapers.filter { existing.add(it.uri) }
@@ -169,7 +164,7 @@ class AlbumRepositoryImpl @Inject constructor(
         albumDao.deleteAllAlbums()
     }
 
-    override suspend fun pruneMissingEntries(albumId: String): Int {
+    override suspend fun pruneMissingEntries(albumId: String) {
         val missingFolders = folderDao.getFoldersByAlbum(albumId)
             .filter { documents.isMissing(it.uri, isTree = true) }.map { it.id }.toSet()
         val missingImages = mutableListOf<String>()
@@ -181,13 +176,12 @@ class AlbumRepositoryImpl @Inject constructor(
                 .mapTo(missingImages) { it.id }
             afterId = batch.last().id
         }
-        return database.withTransaction {
+        database.withTransaction {
             var removed = missingFolders.sumOf { folderDao.deleteAlbumFolder(albumId, it) }
             missingImages.chunked(WALLPAPER_BATCH_SIZE).forEach {
                 removed += wallpaperDao.deleteAlbumWallpapers(albumId, it)
             }
             if (removed > 0) refreshAlbum(albumId)
-            removed
         }
     }
 

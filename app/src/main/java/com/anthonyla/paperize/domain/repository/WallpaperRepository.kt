@@ -46,5 +46,4 @@ interface WallpaperRepository {
     fun getCurrentWallpaperFlow(albumId: String, screenType: ScreenType): Flow<Wallpaper?>
 
     suspend fun setCurrentWallpaper(albumId: String, screenType: ScreenType, wallpaperId: String)
-
 }

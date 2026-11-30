@@ -185,7 +185,6 @@ abstract class GLWallpaperService : WallpaperService() {
                             Log.w(TAG, "eglSwapBuffers failed")
                         }
                     }
-
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "GL thread error", e)
