@@ -14,14 +14,18 @@ import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.source.WallpaperRenderer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 class AndroidWallpaperRenderer @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) : WallpaperRenderer {
-    override suspend fun render(wallpaper: Wallpaper, screen: ScreenType, settings: ScheduleSettings): Bitmap? {
-        currentCoroutineContext().ensureActive()
+    override suspend fun render(
+        wallpaper: Wallpaper,
+        screen: ScreenType,
+        settings: ScheduleSettings
+    ): Bitmap? = withContext(Dispatchers.IO) {
         // Only HOME or LOCK: the controller splits BOTH and the live engine renders itself.
         val home = screen != ScreenType.LOCK
         val effects = if (home) settings.homeEffects else settings.lockEffects
@@ -30,7 +34,7 @@ class AndroidWallpaperRenderer @Inject constructor(
         val keepOverflow = home && scaling == ScalingType.FILL && settings.homeScrollingEnabled
         val size = getDeviceScreenSize(context)
         var bitmap = retrieveBitmap(context, wallpaper.uri.toUri(), size.width, size.height, scaling,
-            keepOverflow, settings.blurFitBackground) ?: return null
+            keepOverflow, settings.blurFitBackground) ?: return@withContext null
         try {
             val processed = processBitmap(
                 source = bitmap,
@@ -42,8 +46,8 @@ class AndroidWallpaperRenderer @Inject constructor(
             if (processed !== bitmap) bitmap.recycle()
             bitmap = processed
             if (settings.adaptiveBrightness) adaptiveBrightnessAdjustment(context, bitmap)
-            currentCoroutineContext().ensureActive()
-            return bitmap
+            ensureActive()
+            bitmap
         } catch (e: Exception) {
             bitmap.recycle()
             throw e
