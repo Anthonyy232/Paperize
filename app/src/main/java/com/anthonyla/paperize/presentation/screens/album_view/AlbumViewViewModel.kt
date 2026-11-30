@@ -31,10 +31,6 @@ class AlbumViewViewModel @Inject constructor(
     private val coordinator: SettingsCoordinator
 ) : ViewModel() {
 
-    companion object {
-        private const val TAG = "AlbumViewViewModel"
-    }
-
     private val albumId = savedStateHandle.toRoute<AlbumRoute>().albumId
 
     val album: StateFlow<Album?> = albumRepository.getAlbumByIdFlow(albumId)
@@ -152,5 +148,9 @@ class AlbumViewViewModel @Inject constructor(
                     .onFailure { _message.value = R.string.delete_items_failed }
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "AlbumViewViewModel"
     }
 }
