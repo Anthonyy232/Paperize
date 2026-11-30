@@ -19,10 +19,6 @@ class GLPicture(
     val sourceBrightness: Float
 ) {
 
-    private companion object {
-        const val MAX_TILE_SIZE = 4096
-    }
-
     val width = bitmap.width
     val height = bitmap.height
 
@@ -53,10 +49,10 @@ class GLPicture(
                 val top = 1f - (tileY.toFloat() / height) * 2f
 
                 val vertices = floatArrayOf(
-                    left, bottom,   // Bottom-left
-                    right, bottom,  // Bottom-right
-                    left, top,      // Top-left
-                    right, top      // Top-right
+                    left, bottom,
+                    right, bottom,
+                    left, top,
+                    right, top
                 )
 
                 val vertexBuffer = GLGeometry.createFloatBuffer(vertices)
@@ -152,4 +148,8 @@ class GLPicture(
         val vertexBuffer: FloatBuffer,
         val texCoordBuffer: FloatBuffer
     )
+
+    private companion object {
+        const val MAX_TILE_SIZE = 4096
+    }
 }
