@@ -34,11 +34,7 @@ class SettingsCoordinator @Inject constructor(
 
     suspend fun selectAlbum(screen: ScreenType, albumId: String?) = mutex.withLock {
         val mode = settingsRepository.getWallpaperMode()
-        val settings = settingsRepository.updateScheduleSettings {
-            val selected = it.withAlbumId(screen, albumId)
-            if (albumId == null) selected.stoppedIfIdle(mode) else selected
-        }
-        scheduler.updateSchedules(settings, mode)
+        val settings = editAlbums(mode) { it.withAlbumId(screen, albumId) }
         if (albumId != null && settings.isRotating(mode) && mode == WallpaperMode.STATIC) {
             val active = settings.activeScreens(mode)
             WallpaperChangeService.changeWallpaper(context, if (ScreenType.BOTH in active) ScreenType.BOTH else screen)
@@ -46,20 +42,14 @@ class SettingsCoordinator @Inject constructor(
     }
 
     suspend fun deleteAlbum(albumId: String) = mutex.withLock {
-        val mode = settingsRepository.getWallpaperMode()
-        lateinit var previous: ScheduleSettings
-        val settings = settingsRepository.updateScheduleSettings { current ->
-            previous = current
-            val cleared = current.copy(
-                homeAlbumId = current.homeAlbumId.takeUnless { it == albumId },
-                lockAlbumId = current.lockAlbumId.takeUnless { it == albumId },
-                liveAlbumId = current.liveAlbumId.takeUnless { it == albumId }
-            )
-            if (cleared == current) current else cleared.stoppedIfIdle(mode)
-        }
-        if (settings != previous) scheduler.updateSchedules(settings, mode)
+        editAlbums(settingsRepository.getWallpaperMode()) { it.withoutAlbum(albumId) }
         // Unselect first so no reader sees a selected album that no longer exists.
         albumRepository.deleteAlbum(albumId)
+    }
+
+    /** Deselect albums found empty while changing wallpapers. Cancels the calling job if its screen stops rotating. */
+    suspend fun clearEmptyAlbums(albumIds: Set<String>) = mutex.withLock {
+        editAlbums(settingsRepository.getWallpaperMode()) { albumIds.fold(it, ScheduleSettings::withoutAlbum) }
     }
 
     /**
@@ -100,12 +90,9 @@ class SettingsCoordinator @Inject constructor(
 
     /** Stop rotation if the user replaced Paperize's live wallpaper outside the app. */
     suspend fun disableIfLiveWallpaperReplaced() = mutex.withLock {
-        val settings = settingsRepository.getScheduleSettings()
-        if (settingsRepository.getWallpaperMode() == WallpaperMode.LIVE && settings.liveAlbumId != null &&
-            settings.enableChanger && !PaperizeLiveWallpaperService.isActive(context)
-        ) {
-            settingsRepository.updateScheduleSettings { it.copy(liveAlbumId = null, enableChanger = false) }
-            scheduler.cancelAll()
+        val mode = settingsRepository.getWallpaperMode()
+        if (mode == WallpaperMode.LIVE && !PaperizeLiveWallpaperService.isActive(context)) {
+            editAlbums(mode) { if (it.isRotating(mode)) it.withAlbumId(ScreenType.LIVE, null) else it }
         }
     }
 
@@ -121,6 +108,17 @@ class SettingsCoordinator @Inject constructor(
             settingsRepository.updateScheduleSettings { ScheduleSettings() }
             settingsRepository.updateWallpaperMode(mode)
         }
+    }
+
+    /** Stop rotation when the edit leaves nothing to rotate, and reconcile schedules when it changed anything. */
+    private suspend fun editAlbums(mode: WallpaperMode, edit: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {
+        lateinit var previous: ScheduleSettings
+        val settings = settingsRepository.updateScheduleSettings { current ->
+            previous = current
+            edit(current).stoppedIfIdle(mode)
+        }
+        if (settings != previous) scheduler.updateSchedules(settings, mode)
+        return settings
     }
 
     private companion object {

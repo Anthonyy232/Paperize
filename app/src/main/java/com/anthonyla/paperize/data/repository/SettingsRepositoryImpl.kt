@@ -10,7 +10,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.anthonyla.paperize.core.ScalingType
-import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.AppSettings
@@ -133,16 +132,6 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.edit { it.clear() }
     }
 
-    override suspend fun clearEmptyAlbumSelection(albumId: String, screen: ScreenType) {
-        dataStore.edit { prefs ->
-            val targets = albumIdKeys(screen).filter { prefs[it] == albumId }
-            if (targets.isEmpty()) return@edit
-            targets.forEach { prefs.remove(it) }
-            val mode = WallpaperMode.fromString(prefs[WALLPAPER_MODE])
-            prefs[ENABLE_CHANGER] = scheduleSettings(prefs).stoppedIfIdle(mode).enableChanger
-        }
-    }
-
     override suspend fun updateDarkMode(enabled: Boolean) {
         dataStore.edit { it[DARK_MODE] = enabled }
     }
@@ -215,12 +204,5 @@ class SettingsRepositoryImpl @Inject constructor(
 
     private fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
         if (value != null) this[key] = value else remove(key)
-    }
-
-    private fun albumIdKeys(screen: ScreenType) = when (screen) {
-        ScreenType.HOME -> listOf(HOME_ALBUM_ID)
-        ScreenType.LOCK -> listOf(LOCK_ALBUM_ID)
-        ScreenType.BOTH -> listOf(HOME_ALBUM_ID, LOCK_ALBUM_ID)
-        ScreenType.LIVE -> listOf(LIVE_ALBUM_ID)
     }
 }

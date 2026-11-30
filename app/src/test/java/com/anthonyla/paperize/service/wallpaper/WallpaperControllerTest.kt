@@ -6,7 +6,6 @@ import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
-import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.source.WallpaperRenderer
 import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
@@ -28,9 +27,8 @@ class WallpaperControllerTest {
     private val manager = mockk<WallpaperManager>()
     private val repository = mockk<WallpaperRepository>(relaxed = true)
     private val renderer = mockk<WallpaperRenderer>()
-    private val settingsRepository = mockk<SettingsRepository>(relaxed = true)
     private val controller = WallpaperController(
-        manager, ChangeWallpaperUseCase(repository, renderer), settingsRepository, LiveWallpaperReload()
+        manager, ChangeWallpaperUseCase(repository, renderer), LiveWallpaperReload()
     )
     private val settings = ScheduleSettings(homeAlbumId = "album", lockAlbumId = "album")
     private val bitmap = mockk<Bitmap>(relaxed = true)
@@ -96,19 +94,17 @@ class WallpaperControllerTest {
         verify { bitmap.recycle() }
     }
 
-    @Test fun `empty home album still changes lock and clears only the home selection`() = runTest {
+    @Test fun `empty home album still changes lock and reports only the home album`() = runTest {
         val active = settings.copy(lockAlbumId = "lock", enableChanger = true, homeEnabled = true, lockEnabled = true)
         val lock = testWallpaper("lock-image", "lock")
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } returns null
         coEvery { repository.getAndDequeueWallpaper("lock", ScreenType.LOCK) } returns lock
         coEvery { renderer.render(lock, ScreenType.LOCK, active) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, 2) } returns 1
-        assertEquals(WallpaperChangeOutcome(changed = true, emptyAlbum = true), controller.change(ScreenType.BOTH, active))
-        coVerify { settingsRepository.clearEmptyAlbumSelection("album", ScreenType.HOME) }
+        assertEquals(WallpaperChangeOutcome(changed = true, emptyAlbums = setOf("album")), controller.change(ScreenType.BOTH, active))
     }
 
     @Test fun `one change uses only the settings it was given`() = runTest {
-        coEvery { settingsRepository.getScheduleSettings() } returns settings
         val given = settings.copy(shuffleEnabled = true, lockEffects = WallpaperEffects(enableDarken = true))
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } returnsMany listOf(null, image)
         coEvery { renderer.render(image, ScreenType.HOME, given) } returns bitmap

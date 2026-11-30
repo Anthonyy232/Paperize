@@ -86,27 +86,6 @@ class SettingsRepositoryInstrumentedTest {
         }
     }
 
-    @Test fun clearingAnEmptyAlbumPreservesNewSelectionsAndOtherSettings() = runBlocking {
-        val preferences = SettingsRepositoryImpl(ApplicationProvider.getApplicationContext<Context>())
-        val previousSettings = preferences.getScheduleSettings()
-        val previousMode = preferences.getWallpaperMode()
-        try {
-            preferences.updateWallpaperMode(WallpaperMode.STATIC)
-            val settings = ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true,
-                homeAlbumId = "new-home", lockAlbumId = "lock", homeIntervalMinutes = 75)
-            preferences.updateScheduleSettings { settings }
-            preferences.clearEmptyAlbumSelection("old-home", ScreenType.HOME)
-            assertEquals(settings, preferences.getScheduleSettings())
-            preferences.clearEmptyAlbumSelection("new-home", ScreenType.HOME)
-            assertEquals(settings.copy(homeAlbumId = null), preferences.getScheduleSettings())
-            preferences.clearEmptyAlbumSelection("lock", ScreenType.LOCK)
-            assertEquals(settings.copy(homeAlbumId = null, lockAlbumId = null, enableChanger = false), preferences.getScheduleSettings())
-        } finally {
-            preferences.updateScheduleSettings { previousSettings }
-            preferences.updateWallpaperMode(previousMode)
-        }
-    }
-
     @Test fun storeWrittenByEarlierReleasesLoadsTheSameSettings() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         withRawStore(context, {

@@ -89,7 +89,7 @@ class SettingsCoordinatorTest {
         history += initial
         coordinator.disableIfLiveWallpaperReplaced()
         assertEquals(listOf(initial, initial.copy(enableChanger = false, liveAlbumId = null)), history)
-        verify { scheduler.cancelAll() }
+        verify { scheduler.updateSchedules(stored, WallpaperMode.LIVE) }
     }
 
     @Test fun `deleting the selected album clears it before deletion and stops rotation`() = runTest {
@@ -107,6 +107,22 @@ class SettingsCoordinatorTest {
         coordinator.deleteAlbum("a")
         assertTrue(stored.isRotating(mode))
         assertEquals(setOf(ScreenType.LOCK), stored.activeScreens(mode))
+        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
+    }
+
+    @Test fun `an empty album leaves only the screens that still have it`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "new", lockAlbumId = "b", homeIntervalMinutes = 75)
+        val initial = stored
+        coordinator.clearEmptyAlbums(setOf("old"))
+        assertEquals(initial, stored)
+        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any()) }
+
+        coordinator.clearEmptyAlbums(setOf("new"))
+        assertEquals(initial.copy(homeAlbumId = null), stored)
+        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
+
+        coordinator.clearEmptyAlbums(setOf("b"))
+        assertEquals(initial.copy(homeAlbumId = null, lockAlbumId = null, enableChanger = false), stored)
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
