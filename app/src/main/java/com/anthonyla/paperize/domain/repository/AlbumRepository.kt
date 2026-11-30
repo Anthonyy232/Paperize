@@ -26,22 +26,18 @@ interface AlbumRepository {
     suspend fun addWallpapersToAlbum(
         albumId: String,
         wallpapers: List<Wallpaper>,
-        onProgress: (saved: Int, total: Int) -> Unit = { _, _ -> }
+        onProgress: (saved: Int, total: Int) -> Unit
     ): Int
 
     /** Returns false for an existing folder URI. Progress counts images written within the transaction. */
     suspend fun addFolderToAlbum(
         albumId: String,
         folder: Folder,
-        onProgress: (saved: Int, total: Int) -> Unit = { _, _ -> }
+        onProgress: (saved: Int, total: Int) -> Unit
     ): Boolean
 
     /** Makes a folder match a complete scan of it. */
-    suspend fun syncFolderWallpapers(
-        albumId: String,
-        folderId: String,
-        wallpapers: List<Wallpaper>
-    )
+    suspend fun syncFolderWallpapers(folderId: String, wallpapers: List<Wallpaper>)
 
     suspend fun removeWallpapersFromAlbum(albumId: String, wallpaperIds: List<String>)
 
@@ -56,5 +52,5 @@ interface AlbumRepository {
     suspend fun deleteAllAlbums()
 
     /** Removes confirmed missing entries and updates covers in the same transaction. */
-    suspend fun pruneMissingEntries(albumId: String): Int
+    suspend fun pruneMissingEntries(albumId: String)
 }

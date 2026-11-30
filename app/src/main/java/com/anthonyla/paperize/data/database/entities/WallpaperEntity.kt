@@ -33,15 +33,15 @@ data class WallpaperEntity(
 
     val albumId: String,
 
-    val folderId: String? = null,
+    val folderId: String?,
 
     val uri: String,
     val fileName: String,
     val dateModified: Long,
-    val displayOrder: Int = 0,
+    val displayOrder: Int,
     // Legacy: always derived from [folderId] ("DIRECT" or "FOLDER").
-    val sourceType: String = "DIRECT",
-    val addedAt: Long = System.currentTimeMillis(),
+    val sourceType: String,
+    val addedAt: Long,
 
     // Legacy: Paperize only stores images.
     val mediaType: String = "IMAGE",

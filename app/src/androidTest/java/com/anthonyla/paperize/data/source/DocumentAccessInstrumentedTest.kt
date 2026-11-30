@@ -71,7 +71,7 @@ class DocumentAccessInstrumentedTest {
         }
         provider.answer = { cursor }
         try {
-            treeUri.scanFolderImages(context)
+            treeUri.scanFolderImages(context) {}
             fail("Expected incomplete scan failure")
         } catch (_: IOException) { }
         assertTrue(cursor.isClosed)
@@ -90,7 +90,7 @@ class DocumentAccessInstrumentedTest {
                 }
             }
         }
-        val found = treeUri.scanFolderImages(context)
+        val found = treeUri.scanFolderImages(context) {}
         assertEquals(1, found.size)
         assertEquals("photo.PNG", found.single().name)
         assertEquals(42L, found.single().modifiedAt)
@@ -114,7 +114,7 @@ class DocumentAccessInstrumentedTest {
                 else -> directoryCursor()
             }
         }
-        val found = treeUri.scanFolderImages(context)
+        val found = treeUri.scanFolderImages(context) {}
         assertEquals(setOf("photo.jpg", "wall.png"), found.map { it.name }.toSet())
     }
 
@@ -142,7 +142,7 @@ class DocumentAccessInstrumentedTest {
             } else null
         }
         try {
-            treeUri.scanFolderImages(context)
+            treeUri.scanFolderImages(context) {}
             fail("Expected child folder failure")
         } catch (_: IOException) { }
     }
@@ -156,7 +156,7 @@ class DocumentAccessInstrumentedTest {
             check(cancelled.await(5, TimeUnit.SECONDS)) { "Provider query was not cancelled" }
             signal?.throwIfCanceled()
         }
-        val scan = launch(Dispatchers.IO) { treeUri.scanFolderImages(context) }
+        val scan = launch(Dispatchers.IO) { treeUri.scanFolderImages(context) {} }
         assertTrue(started.await(5, TimeUnit.SECONDS))
         scan.cancel()
         scan.join()

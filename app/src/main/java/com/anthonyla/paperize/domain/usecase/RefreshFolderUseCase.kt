@@ -11,8 +11,6 @@ class RefreshFolderUseCase @Inject constructor(
     suspend operator fun invoke(folderId: String) {
         val folder = albumRepository.getFolderSummary(folderId) ?: return
         val source = documents.readFolder(folder.uri)
-        albumRepository.syncFolderWallpapers(
-            folder.albumId, folderId, source.images.map { it.toWallpaper(folder.albumId, folderId) }
-        )
+        albumRepository.syncFolderWallpapers(folderId, source.images.map { it.toWallpaper(folder.albumId, folderId) })
     }
 }
