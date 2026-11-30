@@ -50,7 +50,6 @@ class SettingsCoordinatorTest {
         every { WallpaperChangeService.changeWallpaper(any(), any()) } just Runs
         every { PaperizeLiveWallpaperService.isActive(any()) } returns false
         coEvery { settings.getWallpaperMode() } answers { mode }
-        coEvery { settings.getScheduleSettings() } answers { stored }
         coEvery { settings.updateScheduleSettings(any()) } answers {
             history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
             stored

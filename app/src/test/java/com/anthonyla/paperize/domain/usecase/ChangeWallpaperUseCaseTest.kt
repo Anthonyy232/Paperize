@@ -97,7 +97,9 @@ class ChangeWallpaperUseCaseTest {
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns wallpaper
         coEvery { renderer.render(wallpaper, ScreenType.HOME, any()) } returns null
 
-        assertTrue(runCatching { useCase("album", ScreenType.HOME, ScheduleSettings()) }.exceptionOrNull() is IllegalStateException)
+        val failure = runCatching { useCase("album", ScreenType.HOME, ScheduleSettings()) }.exceptionOrNull()
+        // CancellationException is an IllegalStateException too
+        assertEquals(IllegalStateException::class.java, failure?.javaClass)
         coVerify(exactly = Constants.MAX_WALLPAPER_LOAD_RETRIES) { renderer.render(wallpaper, ScreenType.HOME, any()) }
     }
 
