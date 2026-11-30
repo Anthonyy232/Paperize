@@ -1,7 +1,6 @@
 package com.anthonyla.paperize.presentation.screens.settings
 
 import android.util.Log
-import androidx.lifecycle.ViewModelStore
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -16,7 +15,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.*
-import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -28,7 +26,6 @@ class SettingsViewModelTest {
     private val albums = mockk<AlbumRepository>()
     private val scheduler = mockk<WallpaperScheduler>(relaxed = true)
     private var stored = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "home")
-    private val store = ViewModelStore()
     private lateinit var viewModel: SettingsViewModel
 
     @get:Rule val viewModelRule = ViewModelTestRule()
@@ -41,11 +38,7 @@ class SettingsViewModelTest {
             stored
         }
         viewModel = SettingsViewModel(settings, SettingsCoordinator(mockk(), settings, mockk(), albums, scheduler))
-        store.put("settings", viewModel)
-    }
-
-    @After fun tearDown() {
-        store.clear()
+        viewModelRule.store.put("settings", viewModel)
     }
 
     @Test fun `mode switch waits for deletion and persistence before navigating`() = runTest {

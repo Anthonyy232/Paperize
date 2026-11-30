@@ -2,7 +2,6 @@ package com.anthonyla.paperize.presentation.screens.album_view
 
 import com.anthonyla.paperize.testAlbum
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModelStore
 import androidx.navigation.toRoute
 import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
 import com.anthonyla.paperize.R
@@ -17,7 +16,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.*
-import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -28,7 +26,6 @@ class AlbumViewViewModelTest {
     private val albums = mockk<AlbumRepository>()
     private val imports = mockk<ImportWallpapersUseCase>()
     private val coordinator = mockk<SettingsCoordinator>()
-    private val store = ViewModelStore()
     private lateinit var viewModel: AlbumViewViewModel
 
     @get:Rule val viewModelRule = ViewModelTestRule()
@@ -39,11 +36,7 @@ class AlbumViewViewModelTest {
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<AlbumRoute>() } returns AlbumRoute("album")
         viewModel = AlbumViewViewModel(savedState, albums, imports, coordinator)
-        store.put("album", viewModel)
-    }
-
-    @After fun tearDown() {
-        store.clear()
+        viewModelRule.store.put("album", viewModel)
     }
 
     @Test fun `failed import restores idle and shows a retry message`() = runTest {

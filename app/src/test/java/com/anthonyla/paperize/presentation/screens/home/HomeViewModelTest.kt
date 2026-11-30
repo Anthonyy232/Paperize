@@ -3,7 +3,6 @@ package com.anthonyla.paperize.presentation.screens.home
 import com.anthonyla.paperize.testAlbumSummary
 import com.anthonyla.paperize.testWallpaper
 import android.util.Log
-import androidx.lifecycle.ViewModelStore
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
@@ -27,7 +26,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
-import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -42,7 +40,6 @@ class HomeViewModelTest {
     private val createAlbum = mockk<CreateAlbumUseCase>()
     private val summaries = MutableStateFlow(emptyList<AlbumSummary>())
     private val stored = MutableStateFlow(ScheduleSettings(homeEnabled = true, homeAlbumId = "old"))
-    private val store = ViewModelStore()
     private lateinit var viewModel: HomeViewModel
 
     @get:Rule val viewModelRule = ViewModelTestRule()
@@ -60,11 +57,7 @@ class HomeViewModelTest {
         every { wallpapers.getCurrentWallpaperFlow(any(), any()) } returns flowOf(null)
         val coordinator = SettingsCoordinator(mockk(relaxed = true), settings, wallpapers, albums, scheduler)
         viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, coordinator)
-        store.put("home", viewModel)
-    }
-
-    @After fun tearDown() {
-        store.clear()
+        viewModelRule.store.put("home", viewModel)
     }
 
     @Test fun `back-to-back edits all persist`() = runTest {
@@ -153,7 +146,7 @@ class HomeViewModelTest {
         coEvery { albums.removeWallpaper("shown") } returns shown
         val coordinator = mockk<SettingsCoordinator>(relaxed = true)
         val viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, coordinator)
-        store.put("remove", viewModel)
+        viewModelRule.store.put("remove", viewModel)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentHomeWallpaper.collect() }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentLockWallpaper.collect() }
         runCurrent()
@@ -178,7 +171,7 @@ class HomeViewModelTest {
         coEvery { coordinator.setChangerEnabled(any()) } throws failure
         coEvery { coordinator.updateScheduleSettings(any()) } throws failure
         val viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, coordinator)
-        store.put("failing", viewModel)
+        viewModelRule.store.put("failing", viewModel)
         viewModel.selectAlbum(ScreenType.HOME, null)
         viewModel.setChangerEnabled(true)
         viewModel.updateScheduleSettings { it }
