@@ -12,11 +12,13 @@ import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
+import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.PreparedWallpaper
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.WallpaperRenderer
 import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
 import kotlinx.coroutines.async
@@ -25,7 +27,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -34,7 +41,11 @@ class AlbumRepositoryInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
     private val wallpapers = WallpaperRepositoryImpl(db)
-    private val albums = AlbumRepositoryImpl(com.anthonyla.paperize.data.source.AndroidDocumentSource(context), db)
+    private var missing: (String) -> Boolean = { false }
+    private val documents = object : DocumentSource by AndroidDocumentSource(context) {
+        override suspend fun isMissing(uri: String, isTree: Boolean) = missing(uri)
+    }
+    private val albums = AlbumRepositoryImpl(documents, db)
     private val change = ChangeWallpaperUseCase(wallpapers, object : WallpaperRenderer {
         override suspend fun render(wallpaper: Wallpaper, screen: ScreenType, settings: ScheduleSettings) = null
     })
@@ -299,6 +310,45 @@ class AlbumRepositoryInstrumentedTest {
 
         albums.restoreWallpaper(removed)
         assertEquals(listOf("again"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
+    }
+
+    @Test fun cleanupHandlesDuplicateUrisAndConcurrentReorderingWithoutTouchingOtherAlbums() = runBlocking {
+        val uri = "content://photo"
+        db.albumDao().insertAlbum(AlbumEntity("one", "One", uri, 0L, 0L))
+        db.albumDao().insertAlbum(AlbumEntity("two", "Two", null, 0L, 0L))
+        val image = testWallpaper("first", "one").copy(uri = uri).toEntity()
+        db.wallpaperDao().insertWallpapers((0..504).map { image.copy(id = "missing-$it") })
+        db.wallpaperDao().insertWallpapers(listOf(image.copy(id = "other-album", albumId = "two")))
+        var checked = 0
+        missing = {
+            if (checked++ == 0) {
+                // Move an unread image before the first page while that page is being scanned.
+                db.openHelper.writableDatabase.execSQL("UPDATE wallpapers SET displayOrder = -1 WHERE id = 'missing-99'")
+            }
+            true
+        }
+
+        assertEquals(505, albums.pruneMissingEntries("one"))
+        assertEquals(0, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("one").size)
+        assertNull(db.albumDao().getAlbumById("one")?.coverUri)
+        assertNotNull(db.wallpaperDao().getWallpaperById("other-album"))
+    }
+
+    @Test fun cancelledCleanupDoesNotLeavePartialDeletions() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", "content://1"))
+        db.wallpaperDao().insertWallpapers(listOf("1", "2").map { testWallpaper(it, "album").copy(uri = "content://$it").toEntity() })
+        var checked = 0
+        missing = {
+            if (++checked == 2) throw CancellationException()
+            true
+        }
+
+        try {
+            albums.pruneMissingEntries("album")
+            fail("Expected cancellation")
+        } catch (_: CancellationException) { }
+        assertEquals(2, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
+        assertEquals("content://1", db.albumDao().getAlbumById("album")?.coverUri)
     }
 
     private suspend fun insertOrderedWallpapers(count: Int) {
