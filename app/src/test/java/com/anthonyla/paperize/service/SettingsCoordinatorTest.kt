@@ -41,12 +41,27 @@ class SettingsCoordinatorTest {
     @Test fun `deselecting the last album stops rotation in the same edit`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock")
         coordinator.selectAlbum(ScreenType.LOCK, null)
-        assertTrue(stored.enableChanger)
+        assertTrue(stored.isRotating(mode))
 
         coordinator.selectAlbum(ScreenType.HOME, null)
         assertEquals(ScheduleSettings(homeEnabled = true, lockEnabled = true), stored)
         assertTrue(history.none { it.enableChanger && it.activeScreens(mode).isEmpty() })
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
+    }
+
+    @Test fun `enabling a screen that has no album yet keeps the first screen rotating`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        coordinator.updateScheduleSettings { it.copy(lockEnabled = true) }
+        assertTrue(stored.isRotating(mode))
+        assertEquals(setOf(ScreenType.HOME), stored.activeScreens(mode))
+        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
+    }
+
+    @Test fun `selecting the first of two albums changes only that screen`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true)
+        coordinator.selectAlbum(ScreenType.LOCK, "a")
+        verify(exactly = 1) { WallpaperChangeService.changeWallpaper(any(), any()) }
+        verify { WallpaperChangeService.changeWallpaper(any(), ScreenType.LOCK) }
     }
 
     @Test fun `selecting an album reschedules and changes the screens it now shares`() = runTest {
@@ -79,7 +94,7 @@ class SettingsCoordinatorTest {
     @Test fun `deleting an album one screen uses keeps the other screen rotating`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "b")
         coordinator.deleteAlbum("a")
-        assertTrue(stored.enableChanger)
+        assertTrue(stored.isRotating(mode))
         assertEquals(setOf(ScreenType.LOCK), stored.activeScreens(mode))
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }

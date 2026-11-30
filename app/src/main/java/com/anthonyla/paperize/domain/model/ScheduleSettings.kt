@@ -33,12 +33,6 @@ data class ScheduleSettings(
     val effectiveLockIntervalMinutes: Int
         get() = if (homeEnabled && lockEnabled && separateSchedules) lockIntervalMinutes else homeIntervalMinutes
 
-    fun hasRequiredAlbums(mode: WallpaperMode): Boolean = when (mode) {
-        WallpaperMode.LIVE -> liveAlbumId != null
-        WallpaperMode.STATIC -> (homeEnabled || lockEnabled) &&
-            (!homeEnabled || homeAlbumId != null) && (!lockEnabled || lockAlbumId != null)
-    }
-
     fun activeScreens(mode: WallpaperMode): Set<ScreenType> {
         if (mode == WallpaperMode.LIVE) return if (liveAlbumId != null) setOf(ScreenType.LIVE) else emptySet()
         val home = homeEnabled && homeAlbumId != null
@@ -53,7 +47,7 @@ data class ScheduleSettings(
     fun stoppedIfIdle(mode: WallpaperMode): ScheduleSettings =
         if (activeScreens(mode).isEmpty()) copy(enableChanger = false) else this
 
-    fun isRotating(mode: WallpaperMode): Boolean = enableChanger && hasRequiredAlbums(mode)
+    fun isRotating(mode: WallpaperMode): Boolean = enableChanger && activeScreens(mode).isNotEmpty()
 
     fun albumId(screen: ScreenType): String? = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeAlbumId

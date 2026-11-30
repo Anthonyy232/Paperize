@@ -147,6 +147,25 @@ class WallpaperSchedulerInstrumentedTest {
         assertTrue(lock.id != newLock.id)
     }
 
+    @Test
+    fun losingOneAlbumLeavesTheOtherCountdownUntouched() = runBlocking {
+        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
+        scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
+        awaitEnqueued(Constants.WORK_NAME_HOME)
+        val lock = awaitEnqueued(Constants.WORK_NAME_LOCK)
+
+        val settings = ScheduleSettings(
+            enableChanger = true, homeEnabled = true, lockEnabled = true, lockAlbumId = "lock",
+            homeIntervalMinutes = 90
+        )
+        scheduler.updateSchedules(settings, WallpaperMode.STATIC)
+        awaitCancelled(Constants.WORK_NAME_HOME)
+        awaitEnqueued(Constants.WORK_NAME_REFRESH)
+        val kept = awaitEnqueued(Constants.WORK_NAME_LOCK, minimumGeneration = lock.generation + 1)
+        assertEquals(lock.id, kept.id)
+        assertEquals(lock.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
+    }
+
     private suspend fun awaitCancelled(name: String) = withTimeout(10_000) {
         workManager.getWorkInfosForUniqueWorkFlow(name).first { infos ->
             infos.isNotEmpty() && infos.all { it.state == WorkInfo.State.CANCELLED }

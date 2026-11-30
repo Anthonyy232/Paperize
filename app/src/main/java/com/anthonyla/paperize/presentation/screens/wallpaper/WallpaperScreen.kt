@@ -154,7 +154,7 @@ fun WallpaperScreen(
                     onClick = { albumPickerScreen = ScreenType.LIVE }
                 )
             }
-            if (scheduleSettings.hasRequiredAlbums(wallpaperMode)) {
+            if (hasAlbumSelected) {
                 SettingSwitchItem(
                     title = stringResource(R.string.wallpaper_changer),
                     description = stringResource(R.string.wallpaper_changer_description),

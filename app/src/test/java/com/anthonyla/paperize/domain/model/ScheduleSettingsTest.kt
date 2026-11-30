@@ -1,6 +1,8 @@
 package com.anthonyla.paperize.domain.model
 
 import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.WallpaperMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,6 +42,23 @@ class ScheduleSettingsTest {
         assertTrue(usesVisibleLiveTimer(1))
         assertTrue(usesVisibleLiveTimer(14))
         assertFalse(usesVisibleLiveTimer(15))
+    }
+
+    @Test
+    fun `every enabled screen with an album rotates`() {
+        val bothScreens = ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true)
+        listOf(
+            bothScreens.copy(homeAlbumId = "a") to setOf(ScreenType.HOME),
+            bothScreens.copy(lockAlbumId = "a") to setOf(ScreenType.LOCK),
+            bothScreens.copy(homeAlbumId = "a", lockAlbumId = "b") to setOf(ScreenType.HOME, ScreenType.LOCK),
+            bothScreens.copy(homeAlbumId = "a", lockAlbumId = "a") to setOf(ScreenType.BOTH),
+            bothScreens to emptySet(),
+            bothScreens.copy(homeEnabled = false, homeAlbumId = "a") to emptySet()
+        ).forEach { (settings, screens) ->
+            assertEquals(screens, settings.activeScreens(WallpaperMode.STATIC))
+            assertEquals("$settings", screens.isNotEmpty(), settings.isRotating(WallpaperMode.STATIC))
+            assertFalse(settings.copy(enableChanger = false).isRotating(WallpaperMode.STATIC))
+        }
     }
 
     @Test

@@ -70,8 +70,7 @@ class SettingsCoordinator @Inject constructor(
         val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled) }
         val mode = settingsRepository.getWallpaperMode()
         scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true)
-        enabled && mode == WallpaperMode.LIVE && settings.hasRequiredAlbums(mode) &&
-            !PaperizeLiveWallpaperService.isActive(context)
+        settings.isRotating(mode) && mode == WallpaperMode.LIVE && !PaperizeLiveWallpaperService.isActive(context)
     }
 
     suspend fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) = mutex.withLock {

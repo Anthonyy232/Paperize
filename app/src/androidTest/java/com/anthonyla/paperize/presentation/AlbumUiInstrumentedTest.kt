@@ -130,6 +130,11 @@ class AlbumUiInstrumentedTest {
         }
     }
 
+    @Test fun changerToggleShowsWhenOnlyOneOfTwoScreensHasAnAlbum() {
+        showWallpaperScreen({ ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album") }, {})
+        compose.onNodeWithText(context.getString(R.string.wallpaper_changer)).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun failedAlbumCreationKeepsNameAndAllowsRetryAfterPendingSave() {
         val pending = CompletableDeferred<Int?>()
         var attempts = 0

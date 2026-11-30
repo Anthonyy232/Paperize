@@ -52,9 +52,22 @@ class WallpaperSchedulerTest {
     @After
     fun tearDown() = unmockkAll()
 
-    @Test fun `missing required album cancels every schedule including refresh`() {
+    @Test fun `a screen without an album leaves the other screen on its own schedule`() {
         scheduler.updateSchedules(
-            ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "home"),
+            ScheduleSettings(
+                enableChanger = true, separateSchedules = true, homeEnabled = true, lockEnabled = true, lockAlbumId = "lock",
+                homeIntervalMinutes = 30, lockIntervalMinutes = 90
+            ),
+            WallpaperMode.STATIC
+        )
+        assertEquals(listOf(Constants.WORK_NAME_LOCK, Constants.WORK_NAME_REFRESH), enqueued.map { it.first })
+        assertEquals(TimeUnit.MINUTES.toMillis(90), enqueued.first().third.workSpec.intervalDuration)
+        assertEquals(setOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), cancelled.toSet())
+    }
+
+    @Test fun `no selected album cancels every schedule including refresh`() {
+        scheduler.updateSchedules(
+            ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true),
             WallpaperMode.STATIC
         )
         assertTrue(enqueued.isEmpty())
