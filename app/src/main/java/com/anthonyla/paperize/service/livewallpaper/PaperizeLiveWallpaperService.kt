@@ -105,7 +105,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
-            Log.d(TAG, "Engine created")
 
             setOffsetNotificationsEnabled(true)
 

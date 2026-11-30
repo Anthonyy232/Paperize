@@ -3,7 +3,6 @@ package com.anthonyla.paperize.service.livewallpaper.gl
 import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLUtils
-import android.util.Log
 import com.anthonyla.paperize.service.livewallpaper.renderer.GLGeometry
 import java.nio.FloatBuffer
 import kotlin.math.ceil
@@ -21,7 +20,6 @@ class GLPicture(
 ) {
 
     private companion object {
-        const val TAG = "GLPicture"
         const val MAX_TILE_SIZE = 4096
     }
 
@@ -37,8 +35,6 @@ class GLPicture(
 
         val cols = ceil(width.toFloat() / tileSize).toInt()
         val rows = ceil(height.toFloat() / tileSize).toInt()
-
-        Log.d(TAG, "Creating GLPicture: ${width}x${height}, tiling to ${cols}x${rows} (tile size: $tileSize)")
 
         val partialTiles = ArrayList<Tile>(cols * rows)
         try {
