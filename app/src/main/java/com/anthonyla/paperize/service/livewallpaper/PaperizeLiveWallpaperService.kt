@@ -70,8 +70,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
 
         fun isActive(context: Context): Boolean {
-            // Checking from within the service itself (e.g. preview mode) means it is active.
-            if (context is PaperizeLiveWallpaperService) return true
             return try {
                 WallpaperManager.getInstance(context).wallpaperInfo?.component ==
                     ComponentName(context, PaperizeLiveWallpaperService::class.java)
