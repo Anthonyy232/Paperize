@@ -1,41 +1,56 @@
 package com.anthonyla.paperize.presentation
 
-import com.anthonyla.paperize.testAlbumSummary
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
-import com.anthonyla.paperize.domain.model.AlbumSummary
-import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
-import java.io.File
-import androidx.compose.runtime.mutableIntStateOf
-import com.anthonyla.paperize.core.constants.Constants
-import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeIntervalPicker
-import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertRangeInfoEquals
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
+import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
 import com.anthonyla.paperize.presentation.common.components.SortOption
 import com.anthonyla.paperize.presentation.common.components.WallpaperItem
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import org.junit.Assert.*
+import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
+import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
+import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
+import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
+import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeIntervalPicker
+import com.anthonyla.paperize.testAlbumSummary
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
-import kotlinx.coroutines.CompletableDeferred
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.SemanticsActions
-import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.domain.model.ScheduleSettings
-import com.anthonyla.paperize.domain.model.WallpaperEffects
-import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
 
 class AlbumUiInstrumentedTest {
     @get:Rule val compose = createComposeRule()
@@ -181,6 +196,7 @@ class AlbumUiInstrumentedTest {
         compose.onNodeWithContentDescription("Mountains.jpg")
             .assertIsSelected().assertHasClickAction()
     }
+
     @Test fun albumCoverLoadsThroughCoilAndFallsBackForMissingFiles() {
         val file = File.createTempFile("album-cover", ".png", context.cacheDir)
         val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
@@ -192,7 +208,7 @@ class AlbumUiInstrumentedTest {
             compose.setContent {
                 PaperizeTheme(false, false) {
                     Box(Modifier.size(180.dp)) {
-                        AlbumItem(testAlbumSummary("album").copy(name = "Cover", coverUri = uri.value)) {}
+                        AlbumItem(testAlbumSummary("album", "Cover").copy(coverUri = uri.value)) {}
                     }
                 }
             }
@@ -232,5 +248,4 @@ class AlbumUiInstrumentedTest {
         compose.runOnIdle { assertEquals(1, changes.size) }
         compose.onNodeWithText(context.getString(R.string.hours_txt)).assertTextContains("2")
     }
-
 }

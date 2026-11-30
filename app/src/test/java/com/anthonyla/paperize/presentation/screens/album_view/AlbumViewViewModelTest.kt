@@ -1,24 +1,32 @@
 package com.anthonyla.paperize.presentation.screens.album_view
 
-import com.anthonyla.paperize.testAlbum
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModelStore
 import androidx.navigation.toRoute
-import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.presentation.ViewModelTestRule
+import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
 import com.anthonyla.paperize.service.SettingsCoordinator
-import io.mockk.*
+import com.anthonyla.paperize.testAlbum
+import io.mockk.Runs
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.mockkStatic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.*
-import org.junit.After
-import org.junit.Assert.*
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +36,6 @@ class AlbumViewViewModelTest {
     private val albums = mockk<AlbumRepository>()
     private val imports = mockk<ImportWallpapersUseCase>()
     private val coordinator = mockk<SettingsCoordinator>()
-    private val store = ViewModelStore()
     private lateinit var viewModel: AlbumViewViewModel
 
     @get:Rule val viewModelRule = ViewModelTestRule()
@@ -39,11 +46,7 @@ class AlbumViewViewModelTest {
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<AlbumRoute>() } returns AlbumRoute("album")
         viewModel = AlbumViewViewModel(savedState, albums, imports, coordinator)
-        store.put("album", viewModel)
-    }
-
-    @After fun tearDown() {
-        store.clear()
+        viewModelRule.store.put("album", viewModel)
     }
 
     @Test fun `failed import restores idle and shows a retry message`() = runTest {
@@ -110,5 +113,4 @@ class AlbumViewViewModelTest {
         assertEquals(setOf("folder"), viewModel.selectedFolders.value)
         assertEquals(R.string.delete_items_failed, viewModel.message.value)
     }
-
 }

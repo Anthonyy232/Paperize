@@ -1,16 +1,15 @@
 package com.anthonyla.paperize.domain.usecase
 
 import android.util.Log
-import com.anthonyla.paperize.testWallpaper
 import com.anthonyla.paperize.core.EmptyAlbumException
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.source.WallpaperRenderer
+import com.anthonyla.paperize.testWallpaper
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
@@ -73,10 +72,7 @@ class ChangeWallpaperUseCaseTest {
         coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, capture(restored)) } throws
             IllegalStateException("Restore failed") andThen Unit
 
-        mockkStatic(Log::class) {
-            every { Log.e(any(), any(), any()) } returns 0
-            assertNull(useCase.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
-        }
+        assertNull(useCase.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
 
         assertEquals(images.map { it.id }.reversed(), restored)
     }
@@ -90,7 +86,6 @@ class ChangeWallpaperUseCaseTest {
         coEvery { renderer.render(broken, ScreenType.HOME, any()) } throws error
         coEvery { renderer.render(readable, ScreenType.HOME, any()) } returns mockk()
         mockkStatic(Log::class) {
-            every { Log.e(any(), any(), any()) } returns 0
             assertEquals("readable", useCase("album", ScreenType.HOME, ScheduleSettings()).wallpaper.id)
             verify { Log.e(any(), any(), error) }
         }
@@ -103,6 +98,7 @@ class ChangeWallpaperUseCaseTest {
         coEvery { renderer.render(wallpaper, ScreenType.HOME, any()) } returns null
 
         val failure = runCatching { useCase("album", ScreenType.HOME, ScheduleSettings()) }.exceptionOrNull()
+        // CancellationException is an IllegalStateException too
         assertEquals(IllegalStateException::class.java, failure?.javaClass)
         coVerify(exactly = Constants.MAX_WALLPAPER_LOAD_RETRIES) { renderer.render(wallpaper, ScreenType.HOME, any()) }
     }

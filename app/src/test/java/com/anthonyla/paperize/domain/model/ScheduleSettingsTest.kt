@@ -62,6 +62,18 @@ class ScheduleSettingsTest {
     }
 
     @Test
+    fun `lock uses its own interval only beside home on separate schedules`() {
+        val separate = ScheduleSettings(
+            homeEnabled = true, lockEnabled = true, separateSchedules = true,
+            homeIntervalMinutes = 30, lockIntervalMinutes = 90
+        )
+        assertEquals(90, separate.intervalMinutes(ScreenType.LOCK))
+        assertEquals(30, separate.copy(separateSchedules = false).intervalMinutes(ScreenType.LOCK))
+        assertEquals(30, separate.copy(homeEnabled = false).intervalMinutes(ScreenType.LOCK))
+        assertEquals(30, separate.copy(lockEnabled = false).intervalMinutes(ScreenType.LOCK))
+    }
+
+    @Test
     fun `schedule edits require rescheduling without reapplying display effects`() {
         val current = ScheduleSettings()
         listOf(

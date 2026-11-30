@@ -46,8 +46,10 @@ class WallpaperChangeWorkerTest {
             every { inputData } returns workDataOf(WallpaperChangeWorker.KEY_SCREEN_TYPE to ScreenType.HOME.name)
             every { runAttemptCount } returns attempt
         }
-        return WallpaperChangeWorker(
+        val result = WallpaperChangeWorker(
             mockk(), parameters, controller, settingsRepository, coordinator, WallpaperChangeLock()
         ).doWork()
+        coVerify(exactly = 1) { controller.change(ScreenType.HOME, settings) }
+        return result
     }
 }

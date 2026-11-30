@@ -8,17 +8,34 @@ import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.livewallpaper.PaperizeLiveWallpaperService
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
-import io.mockk.*
+import io.mockk.Runs
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.coVerifyOrder
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkAll
+import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsCoordinatorTest {
     private val settings = mockk<SettingsRepository>()
     private val scheduler = mockk<WallpaperScheduler>(relaxed = true)
@@ -33,8 +50,7 @@ class SettingsCoordinatorTest {
         every { WallpaperChangeService.changeWallpaper(any(), any()) } just Runs
         every { PaperizeLiveWallpaperService.isActive(any()) } returns false
         coEvery { settings.getWallpaperMode() } answers { mode }
-        coEvery { settings.getScheduleSettings() } answers { stored }
-        coEvery { settings.updateScheduleSettings(any<(ScheduleSettings) -> ScheduleSettings>()) } answers {
+        coEvery { settings.updateScheduleSettings(any()) } answers {
             history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
             stored
         }
@@ -70,6 +86,38 @@ class SettingsCoordinatorTest {
         coordinator.selectAlbum(ScreenType.LOCK, "b")
         assertFalse(stored.isRotating(mode))
         verify(exactly = 0) { WallpaperChangeService.changeWallpaper(any(), any()) }
+    }
+
+    @Test fun `turning off one screen clears only its own album`() = runTest {
+        val initial = ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock")
+        history += initial
+        coordinator.updateScheduleSettings { it.copy(homeEnabled = false) }
+        assertEquals(initial.copy(homeEnabled = false, homeAlbumId = null), stored)
+    }
+
+    @Test fun `an edit waits until the one before it is scheduled`() = runTest {
+        val initial = ScheduleSettings(homeEnabled = true, homeAlbumId = "old")
+        history += initial
+        val firstSaved = CompletableDeferred<Unit>()
+        val scheduled = mutableListOf<ScheduleSettings>()
+        coEvery { settings.updateScheduleSettings(any()) } coAnswers {
+            val updated = firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
+            history += updated
+            firstSaved.await()
+            updated
+        }
+        every { scheduler.updateSchedules(any(), any(), any(), any()) } answers { scheduled += firstArg<ScheduleSettings>() }
+        launch { coordinator.reconcileOnOpen() }
+        launch { coordinator.updateScheduleSettings { it.copy(homeIntervalMinutes = 45) } }
+        launch { coordinator.setChangerEnabled(true) }
+        launch { coordinator.selectAlbum(ScreenType.HOME, "new") }
+        runCurrent()
+        assertEquals(listOf(initial, initial), history)
+
+        firstSaved.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(initial.copy(enableChanger = true, homeAlbumId = "new", homeIntervalMinutes = 45), stored)
+        assertEquals(history.drop(1), scheduled)
     }
 
     @Test fun `turning the changer on with nothing to rotate leaves it off`() = runTest {
@@ -186,6 +234,36 @@ class SettingsCoordinatorTest {
         job.join()
         assertNull(stored.homeAlbumId)
         assertTrue(deleted)
+    }
+
+    @Test fun `switching mode stops rotation before deleting and clears the schedule after`() = runTest {
+        val initial = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        history += initial
+        coEvery { albums.deleteAllAlbums() } answers { assertEquals(initial.copy(enableChanger = false), stored) }
+        coEvery { settings.updateWallpaperMode(any()) } just Runs
+        coordinator.resetData(WallpaperMode.LIVE)
+        assertEquals(ScheduleSettings(), stored)
+        coVerifyOrder {
+            scheduler.cancelAll()
+            albums.deleteAllAlbums()
+            settings.updateWallpaperMode(WallpaperMode.LIVE)
+        }
+    }
+
+    @Test fun `failed deletion keeps schedule settings and mode`() = runTest {
+        val initial = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        history += initial
+        coEvery { albums.deleteAllAlbums() } throws IllegalStateException("Database unavailable")
+        assertTrue(runCatching { coordinator.resetData(WallpaperMode.LIVE) }.exceptionOrNull() is IllegalStateException)
+        assertEquals(initial.copy(enableChanger = false), stored)
+        coVerify(exactly = 0) { settings.updateWallpaperMode(any()) }
+    }
+
+    @Test fun `resetting everything clears all settings`() = runTest {
+        history += ScheduleSettings()
+        coEvery { settings.clearAllSettings() } just Runs
+        coordinator.resetData(mode = null)
+        coVerify(exactly = 1) { settings.clearAllSettings() }
     }
 
     @Test fun `leaving mid-reset still finishes it`() = runTest {
