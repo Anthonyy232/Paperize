@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -30,7 +31,7 @@ fun WallpaperModeSelectionScreen(
 ) {
     val isResetting by viewModel.isResetting.collectAsStateWithLifecycle()
     val resetFailed by viewModel.resetFailed.collectAsStateWithLifecycle()
-    var selectedMode by remember { mutableStateOf<WallpaperMode?>(null) }
+    var selectedMode by rememberSaveable { mutableStateOf<WallpaperMode?>(null) }
 
     OnboardingLayout(
         title = stringResource(R.string.choose_wallpaper_mode),

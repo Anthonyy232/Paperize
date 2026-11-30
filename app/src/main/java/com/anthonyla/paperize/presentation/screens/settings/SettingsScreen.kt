@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,8 +66,8 @@ fun SettingsScreen(
     val isResetting by viewModel.isResetting.collectAsStateWithLifecycle()
     val resetFailed by viewModel.resetFailed.collectAsStateWithLifecycle()
     val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
-    var showResetDialog by remember { mutableStateOf(false) }
-    var pendingMode by remember { mutableStateOf<WallpaperMode?>(null) }
+    var showResetDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingMode by rememberSaveable { mutableStateOf<WallpaperMode?>(null) }
     val context = LocalContext.current
     val powerManager = context.getSystemService(PowerManager::class.java)
 

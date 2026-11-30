@@ -4,8 +4,12 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
@@ -17,6 +21,7 @@ import com.anthonyla.paperize.presentation.screens.settings.SettingsScreen
 import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
+import com.anthonyla.paperize.presentation.screens.wallpaper_mode_selection.WallpaperModeSelectionScreen
 import com.anthonyla.paperize.service.SettingsCoordinator
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import java.lang.reflect.Proxy
@@ -69,6 +74,39 @@ class ScreenStateInstrumentedTest {
 
         mode.value = WallpaperMode.STATIC
         node(R.string.set_wallpaper).assertExists()
+    }
+
+    @Test fun settingsDialogsSurviveRecreation() {
+        mode.value = WallpaperMode.STATIC
+        val viewModel = SettingsViewModel(settings, coordinator)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            SettingsScreen(onNavigateBack = {}, onNavigateToPrivacy = {}, viewModel = viewModel)
+        }
+
+        node(R.string.switch_button).performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        node(R.string.switch_mode_dialog_description).assertExists()
+        node(R.string.cancel).performClick()
+
+        node(R.string.reset_all_data).performScrollTo().performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        node(R.string.reset_to_default).assertExists()
+    }
+
+    @Test fun chosenModeSurvivesRecreation() {
+        val viewModel = SettingsViewModel(settings, coordinator)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { WallpaperModeSelectionScreen(onModeSelected = {}, viewModel = viewModel) }
+        val continueButton = hasText(context.getString(R.string.continue_button))
+        fun awaitEntrance() =
+            compose.waitUntil(10_000) { compose.onAllNodes(continueButton).fetchSemanticsNodes().isNotEmpty() }
+
+        awaitEntrance()
+        node(R.string.live_wallpaper_mode).performScrollTo().performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        awaitEntrance()
+        node(R.string.continue_button).assertIsEnabled()
     }
 }
 
