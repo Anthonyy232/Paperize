@@ -77,7 +77,7 @@ class GLPicture(
             }
         } catch (e: Throwable) {
             for (tile in partialTiles) {
-                GLUtil.deleteTexture(tile.textureId)
+                GLES20.glDeleteTextures(1, intArrayOf(tile.textureId), 0)
             }
             throw e
         }
@@ -117,7 +117,7 @@ class GLPicture(
     /** Must be called on the GL thread. */
     fun recycle() {
         for (tile in tiles) {
-            GLUtil.deleteTexture(tile.textureId)
+            GLES20.glDeleteTextures(1, intArrayOf(tile.textureId), 0)
         }
     }
 

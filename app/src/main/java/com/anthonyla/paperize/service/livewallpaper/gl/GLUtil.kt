@@ -73,16 +73,4 @@ object GLUtil {
         GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, maxSize, 0)
         return maxSize[0]
     }
-
-    fun deleteTexture(texture: Int) {
-        if (texture != 0) {
-            GLES20.glDeleteTextures(1, intArrayOf(texture), 0)
-        }
-    }
-
-    fun deleteFramebuffer(framebuffer: Int) {
-        if (framebuffer != 0) {
-            GLES20.glDeleteFramebuffers(1, intArrayOf(framebuffer), 0)
-        }
-    }
 }

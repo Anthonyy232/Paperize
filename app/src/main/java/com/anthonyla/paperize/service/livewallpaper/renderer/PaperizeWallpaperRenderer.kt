@@ -400,10 +400,8 @@ class PaperizeWallpaperRenderer(
     }
 
     private fun deleteBlurResources() {
-        GLUtil.deleteFramebuffer(blurFbo1)
-        GLUtil.deleteFramebuffer(blurFbo2)
-        GLUtil.deleteTexture(blurTexture1)
-        GLUtil.deleteTexture(blurTexture2)
+        GLES20.glDeleteFramebuffers(2, intArrayOf(blurFbo1, blurFbo2), 0)
+        GLES20.glDeleteTextures(2, intArrayOf(blurTexture1, blurTexture2), 0)
 
         blurFbo1 = 0
         blurFbo2 = 0
