@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anthonyla.paperize.core.ScalingType
 import java.io.File
+import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -46,6 +47,27 @@ class WallpaperUtilInstrumentedTest {
             assertEquals(20, static?.height)
             static?.recycle()
         }
+    }
+
+    @Test
+    fun truncatedImagesOpenInBothDecodePaths() {
+        val source = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val random = Random(0)
+        source.setPixels(IntArray(64 * 64) { random.nextInt() }, 0, 64, 0, 0, 64, 64)
+        val image = createPng(source)
+        source.recycle()
+        image.writeBytes(image.readBytes().let { it.copyOf(it.size / 2) })
+        val uri = Uri.fromFile(image)
+
+        val static = retrieveBitmap(context, uri, 64, 64, ScalingType.FILL, false, false)
+        val live = com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader(
+            context.contentResolver, uri, ScalingType.FILL
+        ).load(64, 64)
+
+        assertNotNull(static)
+        assertNotNull(live)
+        static?.recycle()
+        live?.recycle()
     }
 
     @Test

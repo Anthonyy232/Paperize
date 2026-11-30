@@ -70,8 +70,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
 
         fun isActive(context: Context): Boolean {
-            // Checking from within the service itself (e.g. preview mode) means it is active.
-            if (context is PaperizeLiveWallpaperService) return true
             return try {
                 WallpaperManager.getInstance(context).wallpaperInfo?.component ==
                     ComponentName(context, PaperizeLiveWallpaperService::class.java)
@@ -160,7 +158,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             )
         }
 
-        /** Null while no wallpaper is readable. Queue and database errors reach the controller. */
+        /** Null while no wallpaper is readable. */
         private suspend fun openNextWallpaper(): ImageLoader? {
             // In STATIC mode the static wallpaper worker owns HOME/LOCK; the engine stays empty.
             if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return EmptyImageLoader

@@ -1,14 +1,14 @@
 package com.anthonyla.paperize.domain.usecase
 
+import android.graphics.Bitmap
 import android.util.Log
 import com.anthonyla.paperize.core.EmptyAlbumException
-import com.anthonyla.paperize.core.NoValidWallpaperException
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.PreparedWallpaper
+import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
-import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.source.WallpaperRenderer
 import javax.inject.Inject
@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -27,31 +28,25 @@ import kotlinx.coroutines.withContext
  */
 class ChangeWallpaperUseCase @Inject constructor(
     private val wallpaperRepository: WallpaperRepository,
-    private val settingsRepository: SettingsRepository,
     private val renderer: WallpaperRenderer
 ) {
-    suspend operator fun invoke(albumId: String, screenType: ScreenType): PreparedWallpaper {
-        val settings = settingsRepository.getScheduleSettings()
-        return dequeueReadable(albumId, screenType, settings.shuffleEnabled) { candidate ->
-            try {
-                renderer.render(candidate, screenType, settings)?.let { bitmap ->
-                    PreparedWallpaper(bitmap, albumId, screenType, candidate.id, settings.shuffleEnabled)
-                }
-            } catch (e: CancellationException) {
-                // Cancelling preparation must not consume the selected queue item.
-                withContext(NonCancellable) {
-                    try {
-                        wallpaperRepository.restoreWallpaperToQueueFront(albumId, screenType, candidate.id)
-                    } catch (restoreError: Exception) {
-                        Log.e(TAG, "Failed to restore cancelled wallpaper", restoreError)
-                    }
-                }
-                throw e
-            } catch (_: Exception) {
-                null
+    suspend operator fun invoke(albumId: String, screenType: ScreenType, settings: ScheduleSettings): PreparedWallpaper =
+        dequeueReadable(albumId, screenType, settings.shuffleEnabled) { candidate ->
+            render(candidate, screenType, settings)?.let { bitmap ->
+                PreparedWallpaper(bitmap, candidate, screenType, settings.shuffleEnabled)
             }
-        } ?: throw NoValidWallpaperException()
-    }
+        } ?: error("No readable wallpaper in album $albumId")
+
+    /** Null if [wallpaper] cannot be read or processed. */
+    suspend fun render(wallpaper: Wallpaper, screenType: ScreenType, settings: ScheduleSettings): Bitmap? =
+        runCatchingCancellable { renderer.render(wallpaper, screenType, settings) }
+            .onFailure { Log.e(TAG, "Failed to render ${wallpaper.uri}", it) }
+            .getOrNull()
+
+    /** Null if there is no current wallpaper or it cannot be read or processed. */
+    suspend fun renderCurrent(albumId: String, screenType: ScreenType, settings: ScheduleSettings): Bitmap? =
+        wallpaperRepository.getCurrentWallpaperFlow(albumId, screenType).first()
+            ?.let { render(it, screenType, settings) }
 
     /**
      * Dequeue until [open] reads an item. Unreadable items are skipped for this cycle; refresh
@@ -64,21 +59,28 @@ class ChangeWallpaperUseCase @Inject constructor(
         shuffle: Boolean,
         open: suspend (Wallpaper) -> T?
     ): T? {
-        val unreadable = mutableListOf<Wallpaper>()
-        repeat(Constants.MAX_WALLPAPER_LOAD_RETRIES) {
-            currentCoroutineContext().ensureActive()
-            val candidate = dequeueNext(albumId, screenType, shuffle)
-            open(candidate)?.let { return it }
-            unreadable += candidate
+        val dequeued = mutableListOf<Wallpaper>()
+        suspend fun restoreAll() = withContext(NonCancellable) {
+            dequeued.asReversed().forEach { restoreToQueueFront(albumId, screenType, it.id) }
         }
-        unreadable.asReversed().forEach {
-            wallpaperRepository.restoreWallpaperToQueueFront(albumId, screenType, it.id)
+        try {
+            repeat(Constants.MAX_WALLPAPER_LOAD_RETRIES) {
+                currentCoroutineContext().ensureActive()
+                val candidate = dequeueNext(albumId, screenType, shuffle)
+                dequeued += candidate
+                open(candidate)?.let { return it }
+            }
+        } catch (e: CancellationException) {
+            // Cancelling must not consume any item.
+            restoreAll()
+            throw e
         }
+        restoreAll()
         return null
     }
 
     /** Dequeue the next item, rebuilding an empty queue once. Throws [EmptyAlbumException] if none remain. */
-    suspend fun dequeueNext(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper =
+    private suspend fun dequeueNext(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper =
         wallpaperRepository.getAndDequeueWallpaper(albumId, screenType) ?: run {
             wallpaperRepository.ensureWallpaperQueue(albumId, screenType, shuffle)
             wallpaperRepository.getAndDequeueWallpaper(albumId, screenType)
@@ -95,9 +97,9 @@ class ChangeWallpaperUseCase @Inject constructor(
         prepared: PreparedWallpaper,
         screenType: ScreenType
     ) = completeSpecific(
-        albumId = prepared.albumId,
+        albumId = prepared.wallpaper.albumId,
         screenType = screenType,
-        wallpaperId = prepared.wallpaperId,
+        wallpaperId = prepared.wallpaper.id,
         shuffle = prepared.shuffle
     )
 
@@ -134,10 +136,12 @@ class ChangeWallpaperUseCase @Inject constructor(
     }
 
     /** Restore a prepared item after WallpaperManager rejected it. */
-    suspend fun restore(prepared: PreparedWallpaper) {
-        runCatchingCancellable {
-            wallpaperRepository.restoreWallpaperToQueueFront(prepared.albumId, prepared.screenType, prepared.wallpaperId)
-        }.onFailure { Log.e(TAG, "Failed to restore rejected wallpaper to its queue", it) }
+    suspend fun restore(prepared: PreparedWallpaper) =
+        restoreToQueueFront(prepared.wallpaper.albumId, prepared.screenType, prepared.wallpaper.id)
+
+    private suspend fun restoreToQueueFront(albumId: String, screenType: ScreenType, wallpaperId: String) {
+        runCatchingCancellable { wallpaperRepository.restoreWallpaperToQueueFront(albumId, screenType, wallpaperId) }
+            .onFailure { Log.e(TAG, "Failed to restore wallpaper to its queue", it) }
     }
 
     private companion object {

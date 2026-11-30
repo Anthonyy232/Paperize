@@ -86,7 +86,7 @@ class WallpaperChangeService : Service() {
         if (screen == ScreenType.LIVE || mode != WallpaperMode.STATIC) return showError(R.string.static_mode_required)
         val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
         val settings = settingsRepository.getScheduleSettings()
-        wallpaperController.applySpecific(wallpaper.albumId, wallpaper.id, screen, settings, startSequenceHere)
+        wallpaperController.applySpecific(wallpaper, screen, settings, startSequenceHere)
         wallpaperScheduler.resetAfterManualChange(screen, settings, mode)
     }
 
