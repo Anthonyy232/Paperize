@@ -183,7 +183,6 @@
   <string name="import_permission_error">ਇਸ ਚੋਣ ਤੱਕ ਪਹੁੰਚ ਬਰਕਰਾਰ ਨਹੀਂ ਰੱਖੀ ਜਾ ਸਕੀ। ਫਾਈਲਾਂ ਜਾਂ ਫੋਲਡਰ ਨੂੰ ਕਿਸੇ ਪਹੁੰਚਯੋਗ ਥਾਂ ਤੋਂ ਦੁਬਾਰਾ ਚੁਣੋ।</string>
   <string name="import_already_added">ਇਹ ਚੋਣ ਪਹਿਲਾਂ ਹੀ ਐਲਬਮ ਵਿੱਚ ਹੈ।</string>
   <string name="delete_album_failed">ਐਲਬਮ ਮਿਟਾਈ ਨਹੀਂ ਜਾ ਸਕੀ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
-  <string name="deleting_album">ਮਿਟਾਇਆ ਜਾ ਰਿਹਾ ਹੈ…</string>
   <string name="delete_items_failed">ਕੁਝ ਆਈਟਮਾਂ ਹਟਾਈਆਂ ਨਹੀਂ ਜਾ ਸਕੀਆਂ। ਉਹ ਅਜੇ ਵੀ ਚੁਣੀਆਂ ਹੋਈਆਂ ਹਨ ਤਾਂ ਜੋ ਤੁਸੀਂ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰ ਸਕੋ।</string>
   <string name="album_empty_hint">ਆਪਣਾ ਵਾਲਪੇਪਰ ਸੰਗ੍ਰਹਿ ਬਣਾਉਣਾ ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਤਸਵੀਰਾਂ ਜਾਂ ਫੋਲਡਰ ਜੋੜੋ।</string>
   <string name="folder_empty_title">ਅਜੇ ਕੋਈ ਵਾਲਪੇਪਰ ਨਹੀਂ</string>

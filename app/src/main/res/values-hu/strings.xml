@@ -183,7 +183,6 @@
   <string name="import_permission_error">A kijelöléshez való hozzáférést nem sikerült megőrizni. Válassza ki újra a fájlokat vagy a mappát egy elérhető helyről.</string>
   <string name="import_already_added">Ez a kijelölés már szerepel az albumban.</string>
   <string name="delete_album_failed">Az album törlése nem sikerült. Próbálja újra.</string>
-  <string name="deleting_album">Törlés…</string>
   <string name="delete_items_failed">Egyes elemeket nem sikerült eltávolítani. Továbbra is ki vannak jelölve, így újra megpróbálhatja.</string>
   <string name="album_empty_hint">Adjon hozzá képeket vagy egy mappát a háttérkép-gyűjtemény felépítéséhez.</string>
   <string name="folder_empty_title">Még nincsenek háttérképek</string>

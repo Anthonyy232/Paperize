@@ -183,7 +183,6 @@
   <string name="import_permission_error">Não foi possível manter o acesso a esta seleção. Selecione novamente os ficheiros ou a pasta a partir de uma localização acessível.</string>
   <string name="import_already_added">Esta seleção já está no álbum.</string>
   <string name="delete_album_failed">Não foi possível eliminar o álbum. Tente novamente.</string>
-  <string name="deleting_album">A eliminar…</string>
   <string name="delete_items_failed">Não foi possível remover alguns itens. Continuam selecionados para que possa tentar novamente.</string>
   <string name="album_empty_hint">Adicione imagens ou uma pasta para começar a criar a sua coleção de papéis de parede.</string>
   <string name="folder_empty_title">Ainda sem papéis de parede</string>

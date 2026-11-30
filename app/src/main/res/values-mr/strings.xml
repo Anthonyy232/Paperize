@@ -183,7 +183,6 @@
   <string name="import_permission_error">या निवडीचा ॲक्सेस कायम ठेवता आला नाही. ॲक्सेस करता येणाऱ्या ठिकाणाहून फाइल्स किंवा फोल्डर पुन्हा निवडा.</string>
   <string name="import_already_added">ही निवड आधीपासून अल्बममध्ये आहे.</string>
   <string name="delete_album_failed">अल्बम हटवता आला नाही. कृपया पुन्हा प्रयत्न करा.</string>
-  <string name="deleting_album">हटवत आहे…</string>
   <string name="delete_items_failed">काही आयटम काढता आले नाहीत. ते अजूनही निवडलेले आहेत, त्यामुळे तुम्ही पुन्हा प्रयत्न करू शकता.</string>
   <string name="album_empty_hint">तुमचा वॉलपेपर संग्रह तयार करण्यासाठी इमेज किंवा फोल्डर जोडा.</string>
   <string name="folder_empty_title">अजून कोणतेही वॉलपेपर नाहीत</string>

@@ -187,7 +187,6 @@
   <string name="import_permission_error">לא ניתן לשמור גישה לבחירה הזו. יש לבחור שוב את הקבצים או התיקייה ממיקום נגיש.</string>
   <string name="import_already_added">הבחירה הזו כבר נמצאת באלבום.</string>
   <string name="delete_album_failed">לא ניתן למחוק את האלבום. יש לנסות שוב.</string>
-  <string name="deleting_album">מוחק…</string>
   <string name="delete_items_failed">לא ניתן היה להסיר חלק מהפריטים. הם עדיין מסומנים כדי שאפשר יהיה לנסות שוב.</string>
   <string name="album_empty_hint">יש להוסיף תמונות או תיקייה כדי להתחיל לבנות את אוסף הטפטים.</string>
   <string name="folder_empty_title">אין עדיין טפטים</string>

@@ -183,7 +183,6 @@
   <string name="import_permission_error">Toegang tot deze selectie kon niet worden behouden. Selecteer de bestanden of de map opnieuw vanaf een toegankelijke locatie.</string>
   <string name="import_already_added">Deze selectie staat al in het album.</string>
   <string name="delete_album_failed">Het album kon niet worden verwijderd. Probeer het opnieuw.</string>
-  <string name="deleting_album">Verwijderen…</string>
   <string name="delete_items_failed">Sommige items konden niet worden verwijderd. Ze zijn nog geselecteerd, zodat je het opnieuw kunt proberen.</string>
   <string name="album_empty_hint">Voeg afbeeldingen of een map toe om je achtergrondcollectie op te bouwen.</string>
   <string name="folder_empty_title">Nog geen achtergronden</string>

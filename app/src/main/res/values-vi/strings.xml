@@ -179,7 +179,6 @@
   <string name="import_permission_error">Không thể giữ quyền truy cập vào lựa chọn này. Hãy chọn lại tệp hoặc thư mục từ vị trí có thể truy cập.</string>
   <string name="import_already_added">Lựa chọn này đã có trong album.</string>
   <string name="delete_album_failed">Không thể xóa album. Vui lòng thử lại.</string>
-  <string name="deleting_album">Đang xóa…</string>
   <string name="delete_items_failed">Không thể gỡ một số mục. Các mục này vẫn đang được chọn để bạn thử lại.</string>
   <string name="album_empty_hint">Thêm ảnh hoặc thư mục để bắt đầu xây dựng bộ sưu tập hình nền của bạn.</string>
   <string name="folder_empty_title">Chưa có hình nền</string>

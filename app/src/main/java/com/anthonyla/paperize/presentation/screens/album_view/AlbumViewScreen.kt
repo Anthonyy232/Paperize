@@ -37,7 +37,6 @@ import com.anthonyla.paperize.presentation.common.components.wallpaperGridItem
 import com.anthonyla.paperize.presentation.screens.album_view.components.AlbumViewTopBar
 import com.anthonyla.paperize.presentation.screens.album_view.components.FolderItem
 import com.anthonyla.paperize.presentation.screens.album_view.components.ImportProgressDialog
-import kotlinx.coroutines.flow.drop
 
 @Composable
 fun AlbumViewScreen(
@@ -58,13 +57,8 @@ fun AlbumViewScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
     val albumDeleted by viewModel.albumDeleted.collectAsStateWithLifecycle()
-    var showDeleteAlbumDialog by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     SnackbarMessageEffect(message, snackbarHostState, viewModel::dismissMessage)
-    LaunchedEffect(viewModel) {
-        // drop(1): the current value must not close a dialog restored after rotation.
-        viewModel.isDeleting.drop(1).collect { deleting -> if (!deleting) showDeleteAlbumDialog = false }
-    }
     LaunchedEffect(albumDeleted) {
         if (albumDeleted) onBackClick()
     }
@@ -74,6 +68,7 @@ fun AlbumViewScreen(
     val allSelected = selectedCount == totalItemsCount && totalItemsCount > 0
 
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
+    var showDeleteAlbumDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteSelectedDialog by rememberSaveable { mutableStateOf(false) }
     var sortOption by rememberSaveable { mutableStateOf(SortOption.DATE_ADDED_DESC) }
 
@@ -111,7 +106,7 @@ fun AlbumViewScreen(
                 allSelected = allSelected,
                 onBackClick = onBackClick,
                 onSortClick = { showSortSheet = true },
-                onDeleteAlbum = { showDeleteAlbumDialog = true },
+                onDeleteAlbum = { if (!isDeleting) showDeleteAlbumDialog = true },
                 onSelectAll = { if (allSelected) viewModel.clearSelection() else viewModel.selectAll() },
                 onDeleteSelected = { if (!isDeleting) showDeleteSelectedDialog = true },
                 onClearSelection = { viewModel.clearSelection() }
@@ -216,10 +211,11 @@ fun AlbumViewScreen(
         ConfirmDialog(
             title = stringResource(R.string.delete_album_question),
             text = stringResource(R.string.are_you_sure_you_want_to_delete_this),
-            onConfirm = viewModel::deleteAlbum,
-            onDismiss = { showDeleteAlbumDialog = false },
-            confirmLabel = stringResource(if (isDeleting) R.string.deleting_album else R.string.confirm),
-            enabled = !isDeleting
+            onConfirm = {
+                showDeleteAlbumDialog = false
+                viewModel.deleteAlbum()
+            },
+            onDismiss = { showDeleteAlbumDialog = false }
         )
     }
 }

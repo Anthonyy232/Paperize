@@ -179,7 +179,6 @@
   <string name="import_permission_error">無法保留這次選取的存取權限。請從可存取的位置重新選取檔案或資料夾。</string>
   <string name="import_already_added">選取的內容已在此相簿中。</string>
   <string name="delete_album_failed">無法刪除相簿，請再試一次。</string>
-  <string name="deleting_album">正在刪除…</string>
   <string name="delete_items_failed">部分項目無法移除，仍保持選取狀態，請再試一次。</string>
   <string name="album_empty_hint">加入圖片或資料夾，開始建立你的桌布收藏。</string>
   <string name="folder_empty_title">還沒有桌布</string>

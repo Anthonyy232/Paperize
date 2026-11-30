@@ -183,7 +183,6 @@
   <string name="import_permission_error">Det gick inte att behålla åtkomsten till det här urvalet. Välj filerna eller mappen igen från en tillgänglig plats.</string>
   <string name="import_already_added">Det här urvalet finns redan i albumet.</string>
   <string name="delete_album_failed">Det gick inte att ta bort albumet. Försök igen.</string>
-  <string name="deleting_album">Tar bort…</string>
   <string name="delete_items_failed">Vissa objekt kunde inte tas bort. De är fortfarande markerade så att du kan försöka igen.</string>
   <string name="album_empty_hint">Lägg till bilder eller en mapp för att börja bygga din samling av bakgrundsbilder.</string>
   <string name="folder_empty_title">Inga bakgrundsbilder än</string>

@@ -55,27 +55,25 @@ fun AddAlbumDialog(
     )
 }
 
-/** [enabled] false locks the dialog open while the confirmed action runs. */
 @Composable
 fun ConfirmDialog(
     title: String,
     text: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    confirmLabel: String = stringResource(R.string.confirm),
-    enabled: Boolean = true
+    confirmLabel: String = stringResource(R.string.confirm)
 ) {
     AlertDialog(
-        onDismissRequest = { if (enabled) onDismiss() },
+        onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = enabled) {
+            TextButton(onClick = onConfirm) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = enabled) {
+            TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
         }

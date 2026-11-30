@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -15,8 +16,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
+import com.anthonyla.paperize.presentation.screens.album_view.AlbumViewScreen
+import com.anthonyla.paperize.presentation.screens.album_view.AlbumViewViewModel
 import com.anthonyla.paperize.presentation.screens.settings.SettingsScreen
 import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
@@ -24,10 +30,13 @@ import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewV
 import com.anthonyla.paperize.presentation.screens.wallpaper_mode_selection.WallpaperModeSelectionScreen
 import com.anthonyla.paperize.service.SettingsCoordinator
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
+import com.anthonyla.paperize.testAlbum
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
 
@@ -37,9 +46,14 @@ class ScreenStateInstrumentedTest {
     private val mode = MutableStateFlow<WallpaperMode?>(null)
     private val settings = object : SettingsRepository by SettingsRepositoryImpl(context) {
         override fun getWallpaperModeFlow(): Flow<WallpaperMode> = mode.filterNotNull()
+        override suspend fun getWallpaperMode() = WallpaperMode.STATIC
+        override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings) =
+            transform(ScheduleSettings())
     }
+    private val coordinator = coordinator(unused())
 
-    private val coordinator = SettingsCoordinator(context, settings, unused(), unused(), WallpaperScheduler(context))
+    private fun coordinator(albums: AlbumRepository) =
+        SettingsCoordinator(context, settings, unused(), albums, WallpaperScheduler(context))
 
     private fun setContent(content: @Composable () -> Unit) =
         compose.setContent { PaperizeTheme(darkMode = null, dynamicTheming = false, content = content) }
@@ -107,6 +121,33 @@ class ScreenStateInstrumentedTest {
         restoration.emulateSavedInstanceStateRestore()
         awaitEntrance()
         node(R.string.continue_button).assertIsEnabled()
+    }
+
+    @Test fun deleteAlbumClosesOnConfirmAndFailureShowsAMessage() {
+        val deletion = CompletableDeferred<Unit>()
+        val albums = object : AlbumRepository by unused() {
+            override fun getAlbumByIdFlow(albumId: String) = flowOf(testAlbum(albumId, "Trips"))
+            override suspend fun deleteAlbum(albumId: String) = deletion.await()
+        }
+        val viewModel = AlbumViewViewModel(
+            SavedStateHandle(mapOf("albumId" to "album")), albums, ImportWallpapersUseCase(unused(), albums),
+            coordinator(albums)
+        )
+        setContent {
+            AlbumViewScreen(
+                onBackClick = {}, onNavigateToFolder = {}, onNavigateToWallpaperView = {}, viewModel = viewModel
+            )
+        }
+        val deleteButton = compose.onNodeWithContentDescription(context.getString(R.string.delete_album))
+
+        deleteButton.performClick()
+        node(R.string.confirm).performClick()
+        node(R.string.delete_album_question).assertDoesNotExist()
+        deleteButton.performClick()
+        node(R.string.delete_album_question).assertDoesNotExist()
+
+        deletion.completeExceptionally(IllegalStateException())
+        node(R.string.delete_album_failed).assertExists()
     }
 }
 

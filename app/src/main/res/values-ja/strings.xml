@@ -179,7 +179,6 @@
   <string name="import_permission_error">この選択へのアクセスを維持できませんでした。アクセス可能な場所からファイルまたはフォルダを選択し直してください。</string>
   <string name="import_already_added">この選択項目はすでにアルバムに含まれています。</string>
   <string name="delete_album_failed">アルバムを削除できませんでした。もう一度お試しください。</string>
-  <string name="deleting_album">削除しています…</string>
   <string name="delete_items_failed">削除できなかった項目があります。もう一度試せるよう、選択したままにしてあります。</string>
   <string name="album_empty_hint">画像またはフォルダを追加して、壁紙コレクションを作りましょう。</string>
   <string name="folder_empty_title">壁紙はまだありません</string>

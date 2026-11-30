@@ -187,7 +187,6 @@
   <string name="import_permission_error">Приступ овом избору није могао да се задржи. Поново изаберите датотеке или фасциклу са доступне локације.</string>
   <string name="import_already_added">Овај избор је већ у албуму.</string>
   <string name="delete_album_failed">Албум није могуће обрисати. Покушајте поново.</string>
-  <string name="deleting_album">Брише се…</string>
   <string name="delete_items_failed">Неке ставке нису могле да се уклоне. И даље су изабране да бисте могли да покушате поново.</string>
   <string name="album_empty_hint">Додајте слике или фасциклу да почнете да правите колекцију тапета.</string>
   <string name="folder_empty_title">Још нема тапета</string>

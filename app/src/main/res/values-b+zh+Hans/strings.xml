@@ -179,7 +179,6 @@
   <string name="import_permission_error">无法保留访问权限。请从可访问的位置重新选择文件或文件夹。</string>
   <string name="import_already_added">所选内容已在相册中。</string>
   <string name="delete_album_failed">无法删除相册，请重试。</string>
-  <string name="deleting_album">正在删除…</string>
   <string name="delete_items_failed">部分项目无法移除，仍处于选中状态，请重试。</string>
   <string name="album_empty_hint">添加图片或文件夹，开始创建你的壁纸收藏。</string>
   <string name="folder_empty_title">暂无壁纸</string>

@@ -183,7 +183,6 @@
   <string name="import_permission_error">இந்தத் தேர்வுக்கான அணுகலைத் தக்க வைக்க முடியவில்லை. அணுகக்கூடிய இடத்திலிருந்து கோப்புகள் அல்லது கோப்புறையை மீண்டும் தேர்ந்தெடுக்கவும்.</string>
   <string name="import_already_added">இந்தத் தேர்வு ஏற்கனவே ஆல்பத்தில் உள்ளது.</string>
   <string name="delete_album_failed">ஆல்பத்தை நீக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
-  <string name="deleting_album">நீக்கப்படுகிறது…</string>
   <string name="delete_items_failed">சில பொருட்களை நீக்க முடியவில்லை. மீண்டும் முயற்சிக்க அவை தேர்ந்தெடுக்கப்பட்ட நிலையிலேயே உள்ளன.</string>
   <string name="album_empty_hint">உங்கள் வால்பேப்பர் தொகுப்பை உருவாக்கத் தொடங்க படங்கள் அல்லது கோப்புறையைச் சேர்க்கவும்.</string>
   <string name="folder_empty_title">இன்னும் வால்பேப்பர்கள் இல்லை</string>

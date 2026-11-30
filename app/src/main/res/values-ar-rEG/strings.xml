@@ -199,7 +199,6 @@
   <string name="import_permission_error">معرفناش نحافظ على الوصول للاختيار ده. اختار الملفات أو المجلد تاني من مكان تقدر توصله.</string>
   <string name="import_already_added">الاختيار ده موجود في الألبوم بالفعل.</string>
   <string name="delete_album_failed">معرفناش نمسح الألبوم. جرب تاني.</string>
-  <string name="deleting_album">بنمسح…</string>
   <string name="delete_items_failed">فيه عناصر معرفناش نشيلها. لسه محددة عشان تقدر تجرب تاني.</string>
   <string name="album_empty_hint">ضيف صور أو مجلد عشان تبدأ تبني مجموعة الخلفيات بتاعتك.</string>
   <string name="folder_empty_title">لسه مفيش خلفيات</string>
