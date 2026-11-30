@@ -48,7 +48,7 @@ class LiveWallpaperShaderInstrumentedTest {
     private val files = mutableListOf<File>()
     private val uploads = LinkedBlockingQueue<() -> Unit>()
     private var renderRequests = 0
-    private var nowNanos = 0L
+    private var nowNanos = TimeUnit.SECONDS.toNanos(10)
     private val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
         override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
         override fun requestRender() { renderRequests++ }
@@ -143,7 +143,9 @@ class LiveWallpaperShaderInstrumentedTest {
         staleUpload()
         assertEquals(0, renderRequests)
         activeUpload()
+        val requestsBeforeFade = renderRequests
         renderer.onDrawFrame(gl)
+        assertTrue(renderRequests > requestsBeforeFade)
         nowNanos += TimeUnit.MILLISECONDS.toNanos(Constants.CROSSFADE_DURATION_MS.toLong())
         val requestsBeforeFinalFrame = renderRequests
         renderer.onDrawFrame(gl)
