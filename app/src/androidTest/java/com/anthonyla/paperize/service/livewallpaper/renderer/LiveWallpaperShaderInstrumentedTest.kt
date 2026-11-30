@@ -24,8 +24,6 @@ import com.anthonyla.paperize.service.livewallpaper.gl.GLUtil
 import com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser
 import java.io.File
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import javax.microedition.khronos.egl.EGL10
@@ -359,14 +357,21 @@ class LiveWallpaperShaderInstrumentedTest {
         val textureCoordinate = GLES20.glGetAttribLocation(program, "a_texCoord")
         GLES20.glEnableVertexAttribArray(position)
         GLES20.glEnableVertexAttribArray(textureCoordinate)
-        GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, floatBuffer(VERTICES))
+        GLES20.glVertexAttribPointer(
+            position,
+            2,
+            GLES20.GL_FLOAT,
+            false,
+            0,
+            GLGeometry.createFloatBuffer(GLGeometry.VERTICES)
+        )
         GLES20.glVertexAttribPointer(
             textureCoordinate,
             2,
             GLES20.GL_FLOAT,
             false,
             0,
-            floatBuffer(TEXTURE_COORDINATES)
+            GLGeometry.createFloatBuffer(GLGeometry.TEX_COORDS)
         )
     }
 
@@ -387,7 +392,7 @@ class LiveWallpaperShaderInstrumentedTest {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-        if (!bitmap.isRecycled) bitmap.recycle()
+        bitmap.recycle()
         return texture[0]
     }
 
@@ -415,18 +420,7 @@ class LiveWallpaperShaderInstrumentedTest {
             }
         }
 
-    private fun floatBuffer(values: FloatArray): FloatBuffer =
-        ByteBuffer.allocateDirect(values.size * Float.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
-            .apply {
-                put(values)
-                position(0)
-            }
-
     private companion object {
         const val SIZE = 64
-        val VERTICES = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
-        val TEXTURE_COORDINATES = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
     }
 }
