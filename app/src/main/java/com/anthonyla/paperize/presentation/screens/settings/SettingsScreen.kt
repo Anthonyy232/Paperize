@@ -101,16 +101,17 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SettingText(
-                            title = stringResource(wallpaperMode.labelRes),
+                            title = wallpaperMode?.let { stringResource(it.labelRes) }.orEmpty(),
                             description = stringResource(R.string.current_mode),
                             modifier = Modifier.weight(1f)
                         )
                         FilledTonalButton(
-                            enabled = !isResetting,
+                            enabled = wallpaperMode != null && !isResetting,
                             onClick = {
                                 pendingMode = when (wallpaperMode) {
                                     WallpaperMode.STATIC -> WallpaperMode.LIVE
                                     WallpaperMode.LIVE -> WallpaperMode.STATIC
+                                    null -> null
                                 }
                             }
                         ) {

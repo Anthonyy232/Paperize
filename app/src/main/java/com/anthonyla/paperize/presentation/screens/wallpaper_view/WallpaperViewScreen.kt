@@ -118,8 +118,8 @@ fun WallpaperViewScreen(
             BottomAppBar(
                 containerColor = Color.Transparent,
                 actions = {
-                    if (wallpaperMode == WallpaperMode.STATIC) {
-                        Button(
+                    when (wallpaperMode) {
+                        WallpaperMode.STATIC -> Button(
                             onClick = { showApplyDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -127,8 +127,7 @@ fun WallpaperViewScreen(
                         ) {
                             Text(stringResource(R.string.set_wallpaper))
                         }
-                    } else {
-                        Text(
+                        WallpaperMode.LIVE -> Text(
                             text = stringResource(R.string.individual_wallpaper_static_only),
                             color = MaterialTheme.colorScheme.surfaceBright,
                             textAlign = TextAlign.Center,
@@ -136,6 +135,7 @@ fun WallpaperViewScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = AppSpacing.large)
                         )
+                        null -> {}
                     }
                 }
             )

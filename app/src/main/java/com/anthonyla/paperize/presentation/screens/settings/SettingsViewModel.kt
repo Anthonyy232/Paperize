@@ -29,8 +29,8 @@ class SettingsViewModel @Inject constructor(
     val appSettings: StateFlow<AppSettings?> =
         settingsRepository.getAppSettingsFlow().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val wallpaperMode: StateFlow<WallpaperMode> =
-        settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, WallpaperMode.STATIC)
+    val wallpaperMode: StateFlow<WallpaperMode?> =
+        settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
     private val _isResetting = MutableStateFlow(false)
     val isResetting = _isResetting.asStateFlow()
