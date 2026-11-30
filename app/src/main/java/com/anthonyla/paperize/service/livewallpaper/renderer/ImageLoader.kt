@@ -31,6 +31,7 @@ class ContentUriImageLoader(
             )
             decoder.setTargetSize(width, height)
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setOnPartialImageListener { true }
         }
     } catch (e: Exception) {
         Log.e("ContentUriImageLoader", "Failed to load image from $uri", e)
