@@ -7,9 +7,11 @@ import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.mapper.toExcludedEntity
+import com.anthonyla.paperize.data.mapper.toSummary
 import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Folder
+import com.anthonyla.paperize.domain.model.FolderSummary
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.source.DocumentSource
@@ -33,21 +35,27 @@ class AlbumRepositoryImpl @Inject constructor(
         private const val WALLPAPER_BATCH_SIZE = 500
     }
 
-    override fun getAlbumSummaries(): Flow<List<AlbumSummary>> =
-        albumDao.getAlbumSummaries()
+    override fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>> =
+        albumDao.getAlbumSummariesFlow()
 
-    override fun getAlbumById(albumId: String): Flow<Album?> =
-        albumDao.getAlbumWithDetails(albumId).map { it?.toDomainModel() }
+    override fun getAlbumByIdFlow(albumId: String): Flow<Album?> =
+        albumDao.getAlbumWithDetailsFlow(albumId).map { it?.toDomainModel() }
 
-    override fun getFolderById(folderId: String): Flow<Folder?> =
-        folderDao.getFolderWithWallpapers(folderId).map { it?.toDomainModel() }
+    override fun getFolderByIdFlow(folderId: String): Flow<Folder?> =
+        folderDao.getFolderWithWallpapersFlow(folderId).map { it?.toDomainModel() }
+
+    override suspend fun getFolderSummaries(albumId: String): List<FolderSummary> =
+        folderDao.getFoldersByAlbum(albumId).map { it.toSummary() }
+
+    override suspend fun getFolderSummary(folderId: String): FolderSummary? =
+        folderDao.getFolderById(folderId)?.toSummary()
 
     override suspend fun createAlbum(name: String) {
         albumDao.insertAlbum(AlbumEntity(id = generateId(), name = name, coverUri = null))
     }
 
     override suspend fun deleteAlbum(albumId: String) {
-        albumDao.deleteAlbumById(albumId)
+        albumDao.deleteAlbum(albumId)
     }
 
     override suspend fun addWallpapersToAlbum(
@@ -56,7 +64,7 @@ class AlbumRepositoryImpl @Inject constructor(
         onProgress: (saved: Int, total: Int) -> Unit
     ): Int = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
-        insertNewWallpapers(albumId, wallpapers, onProgress).also { if (it > 0) refreshAlbum(albumId) }
+        insertNewWallpapers(albumId, null, wallpapers, onProgress).also { if (it > 0) refreshAlbum(albumId) }
     }
 
     override suspend fun addFolderToAlbum(
@@ -67,7 +75,7 @@ class AlbumRepositoryImpl @Inject constructor(
         checkNotNull(albumDao.getAlbumById(albumId))
         if (folderDao.containsUri(albumId, folder.uri)) return@withTransaction false
         folderDao.insertFolder(folder.toEntity().copy(displayOrder = folderDao.getMaxOrder(albumId) + 1))
-        insertNewWallpapers(albumId, folder.wallpapers, onProgress)
+        insertNewWallpapers(albumId, folder.id, folder.wallpapers, onProgress)
         refreshAlbum(albumId)
         true
     }
@@ -76,43 +84,39 @@ class AlbumRepositoryImpl @Inject constructor(
         albumId: String,
         folderId: String,
         wallpapers: List<Wallpaper>
-    ): Int = database.withTransaction {
+    ) = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
         val scanned = wallpapers.mapTo(HashSet()) { it.uri }
         // An empty scan can be an unavailable provider, so it removes nothing.
         val stale = if (scanned.isEmpty()) emptyList()
             else wallpaperDao.getUrisInCollection(albumId, folderId).filterNot { it in scanned }
-        val excluded = excludedDao.getUris(folderId).toHashSet()
+        val excluded = excludedDao.getExcludedUris(folderId).toHashSet()
         if (scanned.isNotEmpty()) excluded.filterNot { it in scanned }.chunked(WALLPAPER_BATCH_SIZE).forEach {
-            excludedDao.deleteUris(folderId, it)
+            excludedDao.deleteExcludedUris(folderId, it)
         }
         var removed = 0
         stale.chunked(WALLPAPER_BATCH_SIZE).forEach {
             removed += wallpaperDao.deleteFolderWallpapersByUris(albumId, folderId, it)
         }
-        val added = insertNewWallpapers(albumId, wallpapers.filterNot { it.uri in excluded }) { _, _ -> }
+        val added = insertNewWallpapers(albumId, folderId, wallpapers.filterNot { it.uri in excluded }) { _, _ -> }
         if (removed > 0 || added > 0) refreshAlbum(albumId)
-        added
     }
 
     private suspend fun insertNewWallpapers(
         albumId: String,
+        folderId: String?,
         wallpapers: List<Wallpaper>,
         onProgress: (Int, Int) -> Unit
     ): Int {
-        var nextOrder = wallpaperDao.getMaxOrder(albumId) + 1
-        val additions = wallpapers.groupBy { it.folderId }.flatMap { (folderId, images) ->
-            // A folder can be removed while its provider scan is in flight.
-            if (folderId != null && folderDao.getFolderById(folderId)?.albumId != albumId) {
-                emptyList()
-            } else {
-                val existing = wallpaperDao.getUrisInCollection(albumId, folderId).toHashSet()
-                images.filter { existing.add(it.uri) }.map { it.copy(displayOrder = nextOrder++) }
-            }
-        }
+        // A folder can be removed while its provider scan is in flight.
+        if (folderId != null && folderDao.getFolderById(folderId)?.albumId != albumId) return 0
+        val existing = wallpaperDao.getUrisInCollection(albumId, folderId).toHashSet()
+        val firstOrder = wallpaperDao.getMaxOrder(albumId) + 1
+        val additions = wallpapers.filter { existing.add(it.uri) }
+            .mapIndexed { index, wallpaper -> wallpaper.copy(displayOrder = firstOrder + index) }
         if (additions.isEmpty()) return 0
         insertWallpapersChunked(additions, onProgress)
-        queueDao.clearAllQueues(albumId)
+        queueDao.clearAlbumQueues(albumId)
         return additions.size
     }
 
@@ -135,16 +139,15 @@ class AlbumRepositoryImpl @Inject constructor(
         wallpaperIds: List<String>
     ) {
         database.withTransaction {
-            wallpaperIds.chunked(WALLPAPER_BATCH_SIZE).forEach {
-                wallpaperDao.deleteAlbumWallpapers(albumId, it)
-            }
-            refreshAlbum(albumId)
+            val removed = wallpaperIds.chunked(WALLPAPER_BATCH_SIZE)
+                .sumOf { wallpaperDao.deleteAlbumWallpapers(albumId, it) }
+            if (removed > 0) refreshAlbum(albumId)
         }
     }
 
     override suspend fun removeWallpaper(wallpaperId: String): Wallpaper? = database.withTransaction {
         val wallpaper = wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel() ?: return@withTransaction null
-        wallpaper.folderId?.let { excludedDao.insert(wallpaper.toExcludedEntity(it)) }
+        wallpaper.folderId?.let { excludedDao.insertExcludedWallpaper(wallpaper.toExcludedEntity(it)) }
         removeWallpapersFromAlbum(wallpaper.albumId, listOf(wallpaperId))
         wallpaper
     }
@@ -152,18 +155,17 @@ class AlbumRepositoryImpl @Inject constructor(
     override suspend fun restoreWallpaper(wallpaper: Wallpaper) = database.withTransaction {
         val albumId = wallpaper.albumId
         val folderId = wallpaper.folderId
-        if (folderId != null) excludedDao.deleteUris(folderId, listOf(wallpaper.uri))
+        if (folderId != null) excludedDao.deleteExcludedUris(folderId, listOf(wallpaper.uri))
         // The same image can be imported again before an undo.
         if (wallpaper.uri in wallpaperDao.getUrisInCollection(albumId, folderId)) return@withTransaction
         wallpaperDao.insertWallpapers(listOf(wallpaper.toEntity()))
-        queueDao.clearAllQueues(albumId)
+        queueDao.clearAlbumQueues(albumId)
         refreshAlbum(albumId)
     }
 
     override suspend fun removeFolderFromAlbum(albumId: String, folderId: String) {
         database.withTransaction {
-            folderDao.deleteAlbumFolder(albumId, folderId)
-            refreshAlbum(albumId)
+            if (folderDao.deleteAlbumFolder(albumId, folderId) > 0) refreshAlbum(albumId)
         }
     }
 

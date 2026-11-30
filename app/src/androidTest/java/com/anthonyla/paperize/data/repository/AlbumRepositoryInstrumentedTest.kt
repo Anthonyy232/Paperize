@@ -53,7 +53,7 @@ class AlbumRepositoryInstrumentedTest {
             fail("Expected cancellation")
         } catch (_: CancellationException) { }
         assertEquals(0, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
-        assertNull(db.folderDao().getFolderWithWallpapers("folder").first())
+        assertNull(db.folderDao().getFolderWithWallpapersFlow("folder").first())
         assertNull(db.albumDao().getAlbumById("album")?.coverUri)
     }
 
@@ -64,11 +64,20 @@ class AlbumRepositoryInstrumentedTest {
 
         assertEquals(
             listOf(AlbumSummary("new", "New", null, 0), AlbumSummary("old", "Old", null, 2)),
-            albums.getAlbumSummaries().first()
+            albums.getAlbumSummariesFlow().first()
         )
     }
 
-    @Test fun importingImagesUpdatesCoverAndRotationQueueTogether() = runBlocking {
+    @Test fun removingNothingLeavesTheModifiedTimeAlone() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("old", "Old", null, modifiedAt = 1))
+
+        albums.removeWallpapersFromAlbum("old", listOf("gone"))
+        albums.removeFolderFromAlbum("old", "gone")
+
+        assertEquals(1L, db.albumDao().getAlbumById("old")?.modifiedAt)
+    }
+
+    @Test fun refreshingAFolderUpdatesCoverAndRotationQueueTogether() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val first = testWallpaper("first", "album").copy(uri = "content://first")
         db.wallpaperDao().insertWallpapers(listOf(first.toEntity()))
@@ -76,7 +85,7 @@ class AlbumRepositoryInstrumentedTest {
         db.folderDao().insertFolder(testFolder("folder", "album").toEntity())
         val second = first.copy(id = "second", uri = "content://second", folderId = "folder")
 
-        assertEquals(1, albums.addWallpapersToAlbum("album", listOf(second)))
+        albums.syncFolderWallpapers("album", "folder", listOf(second))
         assertTrue(db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME).isEmpty())
         assertEquals(2, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
         assertEquals("content://second", db.folderDao().getFolderById("folder")?.coverUri)
@@ -116,14 +125,23 @@ class AlbumRepositoryInstrumentedTest {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val image = testWallpaper("one", "album").copy(uri = "content://same")
         val first = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image)) }
-        val second = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image.copy(id = "two"))) }
+        val second = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image.copy(id = "two"), image.copy(id = "again"))) }
         assertEquals(1, first.await() + second.await())
         assertEquals(1, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
+    }
 
+    @Test fun refreshAddsAFolderCopyOfADirectImageButNothingToARemovedFolder() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        val image = testWallpaper("direct", "album").copy(uri = "content://same")
+        albums.addWallpapersToAlbum("album", listOf(image))
         db.folderDao().insertFolder(testFolder("folder", "album").toEntity())
-        assertEquals(1, albums.addWallpapersToAlbum("album", listOf(image.copy(id = "folder-image", folderId = "folder"))))
+
+        albums.syncFolderWallpapers("album", "folder", listOf(image.copy(id = "copy", folderId = "folder")))
+        assertEquals(listOf("direct", "copy"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
+
         db.folderDao().deleteAlbumFolder("album", "folder")
-        assertEquals(0, albums.addWallpapersToAlbum("album", listOf(image.copy(id = "stale", folderId = "folder"))))
+        albums.syncFolderWallpapers("album", "folder", listOf(image.copy(id = "stale", folderId = "folder")))
+        assertEquals(listOf("direct"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
     }
 
     @Test fun continuingFromAPickedWallpaperFollowsAlbumOrderAndWraps() = runBlocking {
@@ -210,9 +228,8 @@ class AlbumRepositoryInstrumentedTest {
         albums.addWallpapersToAlbum("album", listOf(testWallpaper("direct", "album").copy(uri = "content://photo-3")))
 
         val scanned = listOf(1, 2, 4, 5, 6).map { testWallpaper("image-$it", "album").copy(folderId = "folder", uri = "content://photo-$it") }
-        val added = albums.syncFolderWallpapers("album", "folder", scanned)
+        albums.syncFolderWallpapers("album", "folder", scanned)
 
-        assertEquals(1, added)
         assertEquals(
             listOf(1, 2, 4, 5, 6).map { "content://photo-$it" }.toSet(),
             db.wallpaperDao().getUrisInCollection("album", "folder").toSet()
@@ -240,7 +257,7 @@ class AlbumRepositoryInstrumentedTest {
             wallpapers = listOf(testWallpaper("image-1", "album").copy(folderId = "folder", uri = "content://photo-1"))
         ))
 
-        assertEquals(0, albums.syncFolderWallpapers("album", "folder", emptyList()))
+        albums.syncFolderWallpapers("album", "folder", emptyList())
         assertEquals(1, db.wallpaperDao().getUrisInCollection("album", "folder").size)
     }
 
@@ -250,14 +267,14 @@ class AlbumRepositoryInstrumentedTest {
         albums.addFolderToAlbum("album", testFolder("folder", "album").copy(wallpapers = images))
         val removed = albums.removeWallpaper("image-2")!!
 
-        assertEquals(0, albums.syncFolderWallpapers("album", "folder", images))
-        val folder = albums.getFolderById("folder").first()!!
+        albums.syncFolderWallpapers("album", "folder", images)
+        val folder = albums.getFolderByIdFlow("folder").first()!!
         assertEquals(setOf("image-1", "image-3"), folder.wallpapers.map { it.id }.toSet())
         assertEquals(listOf(removed), folder.removedWallpapers)
 
         albums.restoreWallpaper(removed)
         assertEquals(listOf("image-1", "image-2", "image-3"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
-        assertTrue(albums.getFolderById("folder").first()!!.removedWallpapers.isEmpty())
+        assertTrue(albums.getFolderByIdFlow("folder").first()!!.removedWallpapers.isEmpty())
     }
 
     @Test fun rescanForgetsRemovedImagesWhoseFilesAreGone() = runBlocking {
@@ -267,9 +284,10 @@ class AlbumRepositoryInstrumentedTest {
         albums.removeWallpaper("image-1")
 
         albums.syncFolderWallpapers("album", "folder", images.drop(1))
-        assertTrue(albums.getFolderById("folder").first()!!.removedWallpapers.isEmpty())
+        assertTrue(albums.getFolderByIdFlow("folder").first()!!.removedWallpapers.isEmpty())
         // The file coming back later is a new image, not a removed one.
-        assertEquals(1, albums.syncFolderWallpapers("album", "folder", images))
+        albums.syncFolderWallpapers("album", "folder", images)
+        assertEquals(2, db.wallpaperDao().getUrisInCollection("album", "folder").size)
     }
 
     @Test fun undoingADirectImageImportedAgainAddsNoDuplicate() = runBlocking {

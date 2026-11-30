@@ -37,7 +37,7 @@ class AlbumViewViewModel @Inject constructor(
 
     private val albumId = savedStateHandle.toRoute<AlbumRoute>().albumId
 
-    val album: StateFlow<Album?> = albumRepository.getAlbumById(albumId)
+    val album: StateFlow<Album?> = albumRepository.getAlbumByIdFlow(albumId)
         .stateWhileSubscribed(viewModelScope, null)
 
     private val _selectedWallpapers = MutableStateFlow<Set<String>>(emptySet())

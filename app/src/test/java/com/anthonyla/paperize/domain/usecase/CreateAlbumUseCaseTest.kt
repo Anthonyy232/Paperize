@@ -13,7 +13,7 @@ class CreateAlbumUseCaseTest {
     private val createAlbum = CreateAlbumUseCase(albums)
 
     @Test fun `a name that differs only by case is rejected without creating an album`() = runTest {
-        every { albums.getAlbumSummaries() } returns flowOf(listOf(testAlbumSummary("nature", "Nature")))
+        every { albums.getAlbumSummariesFlow() } returns flowOf(listOf(testAlbumSummary("nature", "Nature")))
         coEvery { albums.createAlbum("Trips") } just Runs
 
         assertFalse(createAlbum("nature"))

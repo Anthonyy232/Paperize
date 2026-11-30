@@ -72,10 +72,10 @@ interface WallpaperQueueDao {
     suspend fun clearQueue(albumId: String, screenType: ScreenType)
 
     @Query("DELETE FROM wallpaper_queue WHERE albumId = :albumId")
-    suspend fun clearAllQueues(albumId: String)
+    suspend fun clearAlbumQueues(albumId: String)
 
     @Query("DELETE FROM wallpaper_queue")
-    suspend fun deleteAllQueueItems()
+    suspend fun clearAllQueues()
 
     @Transaction
     suspend fun rebuildQueue(

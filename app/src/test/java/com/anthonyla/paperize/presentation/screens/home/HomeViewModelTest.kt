@@ -47,7 +47,7 @@ class HomeViewModelTest {
     @get:Rule val viewModelRule = ViewModelTestRule()
 
     @Before fun setUp() {
-        every { albums.getAlbumSummaries() } returns summaries
+        every { albums.getAlbumSummariesFlow() } returns summaries
         every { settings.getScheduleSettingsFlow() } returns stored
         every { settings.getAppSettingsFlow() } returns flowOf(AppSettings())
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)

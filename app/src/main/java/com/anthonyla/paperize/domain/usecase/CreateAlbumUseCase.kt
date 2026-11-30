@@ -9,7 +9,7 @@ class CreateAlbumUseCase @Inject constructor(
 ) {
     /** Returns false, creating nothing, when an album already has this name ignoring case. */
     suspend operator fun invoke(name: String): Boolean {
-        if (albumRepository.getAlbumSummaries().first().any { it.name.equals(name, ignoreCase = true) }) return false
+        if (albumRepository.getAlbumSummariesFlow().first().any { it.name.equals(name, ignoreCase = true) }) return false
         albumRepository.createAlbum(name)
         return true
     }

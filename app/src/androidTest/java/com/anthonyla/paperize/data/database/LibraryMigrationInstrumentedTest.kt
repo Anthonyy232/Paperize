@@ -34,9 +34,9 @@ class LibraryMigrationInstrumentedTest {
                     assertEquals("content://image", db.folderDao().getFolderById("folder")?.coverUri)
                     assertEquals(listOf("image"), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
                     assertEquals(if (version >= 3) "image" else null, db.wallpaperCurrentDao().getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
-                    assertTrue(db.excludedWallpaperDao().getUris("folder").isEmpty())
+                    assertTrue(db.excludedWallpaperDao().getExcludedUris("folder").isEmpty())
                     db.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
-                    db.albumDao().deleteAlbumById("album")
+                    db.albumDao().deleteAlbum("album")
                     assertNull(db.wallpaperDao().getWallpaperById("image"))
                     assertTrue(db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME).isEmpty())
                 } finally { db.close() }

@@ -25,7 +25,7 @@ interface FolderDao {
 
     @Transaction
     @Query("SELECT * FROM folders WHERE id = :folderId")
-    fun getFolderWithWallpapers(folderId: String): Flow<FolderWithWallpapers?>
+    fun getFolderWithWallpapersFlow(folderId: String): Flow<FolderWithWallpapers?>
 
     @Query("SELECT * FROM folders WHERE id = :folderId")
     suspend fun getFolderById(folderId: String): FolderEntity?
