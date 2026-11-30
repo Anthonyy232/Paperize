@@ -111,7 +111,6 @@ data class ScheduleSettings(
                liveScalingType != other.liveScalingType ||
                adaptiveBrightness != other.adaptiveBrightness
     }
-
 }
 
 /**

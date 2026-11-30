@@ -95,5 +95,4 @@ object GLShaders {
             gl_FragColor = vec4(color.rgb, color.a * u_alpha);
         }
     """
-
 }

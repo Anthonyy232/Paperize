@@ -98,5 +98,4 @@ class WallpaperRepositoryImpl @Inject constructor(
             WallpaperCurrentEntity(albumId = albumId, screenType = screenType, wallpaperId = wallpaperId)
         )
     }
-
 }

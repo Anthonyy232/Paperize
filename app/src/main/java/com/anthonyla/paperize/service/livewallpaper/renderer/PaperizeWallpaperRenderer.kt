@@ -274,7 +274,6 @@ class PaperizeWallpaperRenderer(
             if (currentEffects.enableGrayscale) currentEffects.grayscalePercentage / 100f else 0f
         )
         GLES20.glUniform1f(uAdaptiveBrightnessFactorHandle, adaptiveBrightnessFactor(picture))
-
     }
 
     private fun calculateMvpMatrix(picture: GLPicture, matrix: FloatArray, scalingType: ScalingType, flipY: Boolean) {

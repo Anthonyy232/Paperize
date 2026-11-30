@@ -43,7 +43,6 @@ object BrightnessCalculator {
     }
 
     fun getAdaptiveMultiplier(isDarkMode: Boolean, brightness: Float): Float {
-        // Avoid issues with very dark items or division by zero
         if (brightness < 0.01f) return 1.0f
 
         return when {
