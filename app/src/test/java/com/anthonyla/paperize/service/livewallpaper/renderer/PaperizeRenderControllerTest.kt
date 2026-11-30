@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -15,13 +16,14 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PaperizeRenderControllerTest {
+    private val uploads = mutableListOf<Pair<ImageLoader, Boolean>>()
+
     @Test fun `reload during selection discards the stale loader and selects again`() = runTest {
-        val uploads = mutableListOf<Pair<ImageLoader, Boolean>>()
         val first = CompletableDeferred<ImageLoader>()
         val stale = mockk<ContentUriImageLoader>()
         val current = mockk<ContentUriImageLoader>()
         var selections = 0
-        val controller = PaperizeRenderController({ loader, skip -> uploads.add(loader to skip) }, backgroundScope) {
+        val controller = createController {
             if (selections++ == 0) first.await() else current
         }
         controller.visible = true
@@ -35,10 +37,9 @@ class PaperizeRenderControllerTest {
     }
 
     @Test fun `reloads requested while hidden select once when visible`() = runTest {
-        val uploads = mutableListOf<Pair<ImageLoader, Boolean>>()
         val loader = mockk<ContentUriImageLoader>()
         var selections = 0
-        val controller = PaperizeRenderController({ loader, skip -> uploads.add(loader to skip) }, backgroundScope) {
+        val controller = createController {
             selections++
             loader
         }
@@ -54,10 +55,9 @@ class PaperizeRenderControllerTest {
     }
 
     @Test fun `selection with nothing readable is retried until it succeeds`() = runTest {
-        val uploads = mutableListOf<Pair<ImageLoader, Boolean>>()
         val loader = mockk<ContentUriImageLoader>()
         var selections = 0
-        val controller = PaperizeRenderController({ loader, skip -> uploads.add(loader to skip) }, backgroundScope) {
+        val controller = createController {
             if (selections++ < 2) null else loader
         }
         controller.visible = true
@@ -79,10 +79,9 @@ class PaperizeRenderControllerTest {
     @Test fun `failed selection is retried`() = runTest {
         mockkStatic(Log::class) {
             every { Log.e(any(), any(), any()) } returns 0
-            val uploads = mutableListOf<Pair<ImageLoader, Boolean>>()
             val loader = mockk<ContentUriImageLoader>()
             var selections = 0
-            val controller = PaperizeRenderController({ loader, skip -> uploads.add(loader to skip) }, backgroundScope) {
+            val controller = createController {
                 if (selections++ == 0) error("Database unavailable") else loader
             }
             controller.visible = true
@@ -93,10 +92,9 @@ class PaperizeRenderControllerTest {
     }
 
     @Test fun `retry while hidden waits until visible`() = runTest {
-        val uploads = mutableListOf<Pair<ImageLoader, Boolean>>()
         val loader = mockk<ContentUriImageLoader>()
         var selections = 0
-        val controller = PaperizeRenderController({ loader, skip -> uploads.add(loader to skip) }, backgroundScope) {
+        val controller = createController {
             if (selections++ == 0) null else loader
         }
         controller.visible = true
@@ -110,4 +108,7 @@ class PaperizeRenderControllerTest {
         runCurrent()
         assertEquals(listOf(loader to false), uploads)
     }
+
+    private fun TestScope.createController(openCurrentArtwork: suspend () -> ImageLoader?) =
+        PaperizeRenderController({ loader, skip -> uploads.add(loader to skip) }, backgroundScope, openCurrentArtwork)
 }
