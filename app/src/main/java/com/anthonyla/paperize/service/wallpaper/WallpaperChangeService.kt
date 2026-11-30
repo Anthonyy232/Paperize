@@ -47,7 +47,7 @@ class WallpaperChangeService : Service() {
 
     override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
         ServiceCompat.startForeground(
-            this, Constants.NOTIFICATION_ID, createNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            this, NOTIFICATION_ID, createNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
         val action = intent.action
         val screen = intent.getStringExtra(EXTRA_SCREEN_TYPE)?.let(ScreenType::fromString)
@@ -153,7 +153,8 @@ class WallpaperChangeService : Service() {
         private const val EXTRA_SCREEN_TYPE = "screen_type"
         private const val EXTRA_WALLPAPER_ID = "wallpaper_id"
         private const val EXTRA_START_SEQUENCE = "start_sequence_here"
-        private const val ERROR_NOTIFICATION_ID = Constants.NOTIFICATION_ID + 1
+        private const val NOTIFICATION_ID = 1
+        private const val ERROR_NOTIFICATION_ID = 2
 
         /** Without a [screen], changes every screen the current settings rotate (or the live wallpaper). */
         fun changeWallpaper(context: Context, screen: ScreenType? = null) =

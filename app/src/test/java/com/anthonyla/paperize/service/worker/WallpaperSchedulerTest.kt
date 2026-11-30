@@ -100,7 +100,7 @@ class WallpaperSchedulerTest {
         val names = ScreenType.entries.map { screen ->
             scheduler.scheduleWallpaperChange(screen, 60)
             val (name, _, request) = enqueued.last()
-            assertEquals(screen.name, request.workSpec.input.getString(Constants.EXTRA_SCREEN_TYPE))
+            assertEquals(screen.name, request.workSpec.input.getString(WallpaperChangeWorker.KEY_SCREEN_TYPE))
             name
         }
         assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), names)

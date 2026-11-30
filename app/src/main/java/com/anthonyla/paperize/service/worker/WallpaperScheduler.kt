@@ -36,7 +36,7 @@ class WallpaperScheduler @Inject constructor(
     ) {
         val interval = intervalMinutes.toLong()
         val workRequest = PeriodicWorkRequestBuilder<WallpaperChangeWorker>(interval, TimeUnit.MINUTES)
-            .setInputData(workDataOf(Constants.EXTRA_SCREEN_TYPE to screenType.name))
+            .setInputData(workDataOf(WallpaperChangeWorker.KEY_SCREEN_TYPE to screenType.name))
             .apply {
                 // New periodic work otherwise runs immediately. UPDATE counts this from the original
                 // enqueue and ignores it after the first run, so an unchanged interval keeps its countdown.

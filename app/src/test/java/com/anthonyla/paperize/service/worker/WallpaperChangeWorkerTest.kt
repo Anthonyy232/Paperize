@@ -4,7 +4,6 @@ import androidx.work.ListenableWorker.Result
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.anthonyla.paperize.core.ScreenType
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.SettingsCoordinator
@@ -44,7 +43,7 @@ class WallpaperChangeWorkerTest {
         val settingsRepository = mockk<SettingsRepository> { coEvery { getScheduleSettings() } returns settings }
         val controller = mockk<WallpaperController> { coEvery { change(ScreenType.HOME, settings) } returns outcome }
         val parameters = mockk<WorkerParameters>(relaxed = true) {
-            every { inputData } returns workDataOf(Constants.EXTRA_SCREEN_TYPE to ScreenType.HOME.name)
+            every { inputData } returns workDataOf(WallpaperChangeWorker.KEY_SCREEN_TYPE to ScreenType.HOME.name)
             every { runAttemptCount } returns attempt
         }
         return WallpaperChangeWorker(

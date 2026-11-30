@@ -6,7 +6,6 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.anthonyla.paperize.core.ScreenType
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.SettingsCoordinator
@@ -27,7 +26,7 @@ class WallpaperChangeWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
-        val screenType = ScreenType.fromString(inputData.getString(Constants.EXTRA_SCREEN_TYPE))
+        val screenType = ScreenType.fromString(inputData.getString(KEY_SCREEN_TYPE))
         val retry = runCatchingCancellable {
             wallpaperChangeLock.mutex.withLock {
                 val outcome = wallpaperController.change(screenType, settingsRepository.getScheduleSettings())
@@ -47,8 +46,10 @@ class WallpaperChangeWorker @AssistedInject constructor(
         }
     }
 
-    private companion object {
-        const val TAG = "WallpaperChangeWorker"
-        const val MAX_RETRY_ATTEMPTS = 3
+    companion object {
+        // Stored in scheduled work.
+        const val KEY_SCREEN_TYPE = "screen_type"
+        private const val TAG = "WallpaperChangeWorker"
+        private const val MAX_RETRY_ATTEMPTS = 3
     }
 }
