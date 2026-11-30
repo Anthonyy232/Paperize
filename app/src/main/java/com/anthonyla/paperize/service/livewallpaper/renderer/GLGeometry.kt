@@ -39,11 +39,7 @@ object GLGeometry {
 
         var effectiveScaleX = baseScaleX
         var effectiveScaleY = baseScaleY
-        val intensity = if (parallaxEnabled) {
-            parallaxIntensity.coerceIn(0, 100) / 100f
-        } else {
-            0f
-        }
+        val intensity = if (parallaxEnabled) parallaxIntensity / 100f else 0f
 
         if (intensity > 0f) {
             val currentWidth = imageWidth * effectiveScaleX

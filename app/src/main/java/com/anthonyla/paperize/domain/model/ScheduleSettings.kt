@@ -16,8 +16,7 @@ data class ScheduleSettings(
     val homeIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
     val lockIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
     val liveIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
-    val homeScalingType: ScalingType = ScalingType.FILL,
-    val lockScalingType: ScalingType = ScalingType.FILL,
+    val scalingType: ScalingType = ScalingType.FILL,
     val homeScrollingEnabled: Boolean = false,
     val blurFitBackground: Boolean = false,
     val homeEffects: WallpaperEffects = WallpaperEffects(),
@@ -25,6 +24,10 @@ data class ScheduleSettings(
     val liveAlbumId: String? = null,
     val liveScalingType: ScalingType = ScalingType.FILL,
     val liveEffects: WallpaperEffects = WallpaperEffects(),
+    val liveDoubleTap: Boolean = false,
+    val liveChangeOnScreenOff: Boolean = false,
+    val liveParallax: Boolean = false,
+    val liveParallaxIntensity: Int = Constants.DEFAULT_PARALLAX_INTENSITY,
     val adaptiveBrightness: Boolean = false
 ) {
     val effectiveLockIntervalMinutes: Int
@@ -78,7 +81,8 @@ data class ScheduleSettings(
         liveIntervalMinutes = liveIntervalMinutes.coerceAtLeast(Constants.MIN_LIVE_INTERVAL_MINUTES),
         homeEffects = homeEffects.validate(),
         lockEffects = lockEffects.validate(),
-        liveEffects = liveEffects.validate()
+        liveEffects = liveEffects.validate(),
+        liveParallaxIntensity = liveParallaxIntensity.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE)
     )
 
     fun hasSchedulingChanges(other: ScheduleSettings): Boolean {
@@ -96,8 +100,7 @@ data class ScheduleSettings(
 
     /** Display changes reapply the current wallpaper without rescheduling periodic work. */
     fun hasDisplayChanges(other: ScheduleSettings): Boolean {
-        return homeScalingType != other.homeScalingType ||
-               lockScalingType != other.lockScalingType ||
+        return scalingType != other.scalingType ||
                homeScrollingEnabled != other.homeScrollingEnabled ||
                blurFitBackground != other.blurFitBackground ||
                homeEffects != other.homeEffects ||

@@ -82,7 +82,7 @@ class SettingsCoordinator @Inject constructor(
             edited.copy(
                 homeAlbumId = edited.homeAlbumId.takeIf { edited.homeEnabled },
                 lockAlbumId = edited.lockAlbumId.takeIf { edited.lockEnabled }
-            ).validate()
+            )
         }
         if (previous.shuffleEnabled != updated.shuffleEnabled) {
             // Stale queues only delay the new order until they drain; keep the settings edit.

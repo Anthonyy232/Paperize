@@ -16,7 +16,8 @@ class ScheduleSettingsTest {
             liveIntervalMinutes = 0,
             homeEffects = effects,
             lockEffects = effects,
-            liveEffects = effects
+            liveEffects = effects,
+            liveParallaxIntensity = 101
         )
         val validEffects = effects.copy(darkenPercentage = 100, blurPercentage = 0)
         assertEquals(
@@ -26,7 +27,8 @@ class ScheduleSettingsTest {
                 liveIntervalMinutes = 1,
                 homeEffects = validEffects,
                 lockEffects = validEffects,
-                liveEffects = validEffects
+                liveEffects = validEffects,
+                liveParallaxIntensity = 100
             ),
             settings.validate()
         )
@@ -65,8 +67,7 @@ class ScheduleSettingsTest {
         val current = ScheduleSettings()
         val effects = WallpaperEffects(enableBlur = true)
         listOf(
-            current.copy(homeScalingType = ScalingType.FIT),
-            current.copy(lockScalingType = ScalingType.STRETCH),
+            current.copy(scalingType = ScalingType.FIT),
             current.copy(liveScalingType = ScalingType.NONE),
             current.copy(homeScrollingEnabled = true),
             current.copy(blurFitBackground = true),

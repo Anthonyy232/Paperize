@@ -25,7 +25,7 @@ class AndroidWallpaperRenderer @Inject constructor(
         // Only HOME or LOCK: the controller splits BOTH and the live engine renders itself.
         val home = screen != ScreenType.LOCK
         val effects = if (home) settings.homeEffects else settings.lockEffects
-        val scaling = if (home) settings.homeScalingType else settings.lockScalingType
+        val scaling = settings.scalingType
         // Launcher-managed scrolling needs FILL's overflow; other modes need an exact canvas.
         val keepOverflow = home && scaling == ScalingType.FILL && settings.homeScrollingEnabled
         val size = getDeviceScreenSize(context)
