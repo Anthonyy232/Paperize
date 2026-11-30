@@ -15,8 +15,10 @@ import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Persists wallpaper settings edits and applies their side effects: schedules, queues, and
@@ -42,9 +44,12 @@ class SettingsCoordinator @Inject constructor(
     }
 
     suspend fun deleteAlbum(albumId: String) = mutex.withLock {
-        editAlbums(settingsRepository.getWallpaperMode()) { it.withoutAlbum(albumId) }
-        // Unselect first so no reader sees a selected album that no longer exists.
-        albumRepository.deleteAlbum(albumId)
+        // leaving the screen must not stop it halfway
+        withContext(NonCancellable) {
+            editAlbums(settingsRepository.getWallpaperMode()) { it.withoutAlbum(albumId) }
+            // Unselect first so no reader sees a selected album that no longer exists.
+            albumRepository.deleteAlbum(albumId)
+        }
     }
 
     /** Deselect albums found empty while changing wallpapers. Cancels the calling job if its screen stops rotating. */
@@ -101,15 +106,18 @@ class SettingsCoordinator @Inject constructor(
 
     /** Delete the library and settings; a non-null [mode] keeps appearance settings and switches mode. */
     suspend fun resetData(mode: WallpaperMode?) = mutex.withLock {
-        // Stop both the visible live timer and background jobs before deleting their source.
-        settingsRepository.updateScheduleSettings { it.copy(enableChanger = false) }
-        scheduler.cancelAll()
-        albumRepository.deleteAllAlbums()
-        if (mode == null) {
-            settingsRepository.clearAllSettings()
-        } else {
-            settingsRepository.updateScheduleSettings { ScheduleSettings() }
-            settingsRepository.updateWallpaperMode(mode)
+        // leaving the screen must not stop it halfway
+        withContext(NonCancellable) {
+            // Stop both the visible live timer and background jobs before deleting their source.
+            settingsRepository.updateScheduleSettings { it.copy(enableChanger = false) }
+            scheduler.cancelAll()
+            albumRepository.deleteAllAlbums()
+            if (mode == null) {
+                settingsRepository.clearAllSettings()
+            } else {
+                settingsRepository.updateScheduleSettings { ScheduleSettings() }
+                settingsRepository.updateWallpaperMode(mode)
+            }
         }
     }
 

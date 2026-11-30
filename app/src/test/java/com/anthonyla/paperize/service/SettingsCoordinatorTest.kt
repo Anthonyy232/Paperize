@@ -9,6 +9,10 @@ import com.anthonyla.paperize.service.livewallpaper.PaperizeLiveWallpaperService
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import io.mockk.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.*
@@ -167,5 +171,32 @@ class SettingsCoordinatorTest {
         assertEquals(initial, stored)
         coVerify { albums.deleteAlbum("b") }
         verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any()) }
+    }
+
+    @Test fun `leaving mid-deletion still deletes the album it unselected`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        var deleted = false
+        coEvery { albums.deleteAlbum("a") } coAnswers {
+            currentCoroutineContext().ensureActive()
+            deleted = true
+        }
+        lateinit var job: Job
+        every { scheduler.updateSchedules(any(), any(), any(), any()) } answers { job.cancel() }
+        job = launch { coordinator.deleteAlbum("a") }
+        job.join()
+        assertNull(stored.homeAlbumId)
+        assertTrue(deleted)
+    }
+
+    @Test fun `leaving mid-reset still finishes it`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        coEvery { albums.deleteAllAlbums() } coAnswers { currentCoroutineContext().ensureActive() }
+        coEvery { settings.updateWallpaperMode(WallpaperMode.LIVE) } just Runs
+        lateinit var job: Job
+        every { scheduler.cancelAll() } answers { job.cancel() }
+        job = launch { coordinator.resetData(WallpaperMode.LIVE) }
+        job.join()
+        assertEquals(ScheduleSettings(), stored)
+        coVerify { settings.updateWallpaperMode(WallpaperMode.LIVE) }
     }
 }
