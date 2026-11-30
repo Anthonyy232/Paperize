@@ -77,7 +77,7 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals(1L, db.albumDao().getAlbumById("old")?.modifiedAt)
     }
 
-    @Test fun importingImagesUpdatesCoverAndRotationQueueTogether() = runBlocking {
+    @Test fun refreshingAFolderUpdatesCoverAndRotationQueueTogether() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val first = testWallpaper("first", "album").copy(uri = "content://first")
         db.wallpaperDao().insertWallpapers(listOf(first.toEntity()))
@@ -85,7 +85,7 @@ class AlbumRepositoryInstrumentedTest {
         db.folderDao().insertFolder(testFolder("folder", "album").toEntity())
         val second = first.copy(id = "second", uri = "content://second", folderId = "folder")
 
-        assertEquals(1, albums.addWallpapersToAlbum("album", listOf(second)))
+        albums.syncFolderWallpapers("album", "folder", listOf(second))
         assertTrue(db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME).isEmpty())
         assertEquals(2, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
         assertEquals("content://second", db.folderDao().getFolderById("folder")?.coverUri)
@@ -128,11 +128,20 @@ class AlbumRepositoryInstrumentedTest {
         val second = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image.copy(id = "two"), image.copy(id = "again"))) }
         assertEquals(1, first.await() + second.await())
         assertEquals(1, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
+    }
 
+    @Test fun refreshAddsAFolderCopyOfADirectImageButNothingToARemovedFolder() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        val image = testWallpaper("direct", "album").copy(uri = "content://same")
+        albums.addWallpapersToAlbum("album", listOf(image))
         db.folderDao().insertFolder(testFolder("folder", "album").toEntity())
-        assertEquals(1, albums.addWallpapersToAlbum("album", listOf(image.copy(id = "folder-image", folderId = "folder"))))
+
+        albums.syncFolderWallpapers("album", "folder", listOf(image.copy(id = "copy", folderId = "folder")))
+        assertEquals(listOf("direct", "copy"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
+
         db.folderDao().deleteAlbumFolder("album", "folder")
-        assertEquals(0, albums.addWallpapersToAlbum("album", listOf(image.copy(id = "stale", folderId = "folder"))))
+        albums.syncFolderWallpapers("album", "folder", listOf(image.copy(id = "stale", folderId = "folder")))
+        assertEquals(listOf("direct"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
     }
 
     @Test fun continuingFromAPickedWallpaperFollowsAlbumOrderAndWraps() = runBlocking {

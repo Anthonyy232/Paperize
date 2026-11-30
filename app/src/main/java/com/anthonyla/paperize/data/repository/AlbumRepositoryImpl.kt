@@ -56,7 +56,7 @@ class AlbumRepositoryImpl @Inject constructor(
         onProgress: (saved: Int, total: Int) -> Unit
     ): Int = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
-        insertNewWallpapers(albumId, wallpapers, onProgress).also { if (it > 0) refreshAlbum(albumId) }
+        insertNewWallpapers(albumId, null, wallpapers, onProgress).also { if (it > 0) refreshAlbum(albumId) }
     }
 
     override suspend fun addFolderToAlbum(
@@ -67,7 +67,7 @@ class AlbumRepositoryImpl @Inject constructor(
         checkNotNull(albumDao.getAlbumById(albumId))
         if (folderDao.containsUri(albumId, folder.uri)) return@withTransaction false
         folderDao.insertFolder(folder.toEntity().copy(displayOrder = folderDao.getMaxOrder(albumId) + 1))
-        insertNewWallpapers(albumId, folder.wallpapers, onProgress)
+        insertNewWallpapers(albumId, folder.id, folder.wallpapers, onProgress)
         refreshAlbum(albumId)
         true
     }
@@ -90,26 +90,23 @@ class AlbumRepositoryImpl @Inject constructor(
         stale.chunked(WALLPAPER_BATCH_SIZE).forEach {
             removed += wallpaperDao.deleteFolderWallpapersByUris(albumId, folderId, it)
         }
-        val added = insertNewWallpapers(albumId, wallpapers.filterNot { it.uri in excluded }) { _, _ -> }
+        val added = insertNewWallpapers(albumId, folderId, wallpapers.filterNot { it.uri in excluded }) { _, _ -> }
         if (removed > 0 || added > 0) refreshAlbum(albumId)
         added
     }
 
     private suspend fun insertNewWallpapers(
         albumId: String,
+        folderId: String?,
         wallpapers: List<Wallpaper>,
         onProgress: (Int, Int) -> Unit
     ): Int {
-        var nextOrder = wallpaperDao.getMaxOrder(albumId) + 1
-        val additions = wallpapers.groupBy { it.folderId }.flatMap { (folderId, images) ->
-            // A folder can be removed while its provider scan is in flight.
-            if (folderId != null && folderDao.getFolderById(folderId)?.albumId != albumId) {
-                emptyList()
-            } else {
-                val existing = wallpaperDao.getUrisInCollection(albumId, folderId).toHashSet()
-                images.filter { existing.add(it.uri) }.map { it.copy(displayOrder = nextOrder++) }
-            }
-        }
+        // A folder can be removed while its provider scan is in flight.
+        if (folderId != null && folderDao.getFolderById(folderId)?.albumId != albumId) return 0
+        val existing = wallpaperDao.getUrisInCollection(albumId, folderId).toHashSet()
+        val firstOrder = wallpaperDao.getMaxOrder(albumId) + 1
+        val additions = wallpapers.filter { existing.add(it.uri) }
+            .mapIndexed { index, wallpaper -> wallpaper.copy(displayOrder = firstOrder + index) }
         if (additions.isEmpty()) return 0
         insertWallpapersChunked(additions, onProgress)
         queueDao.clearAllQueues(albumId)
