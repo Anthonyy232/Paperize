@@ -57,13 +57,14 @@ class SettingsCoordinator @Inject constructor(
      * Returns true when live mode is on but Paperize is not the active live wallpaper.
      */
     suspend fun setChangerEnabled(enabled: Boolean): Boolean = mutex.withLock {
-        val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled) }
         val mode = settingsRepository.getWallpaperMode()
+        val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled).stoppedIfIdle(mode) }
         scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true, runNewJobsNow = true)
         settings.isRotating(mode) && mode == WallpaperMode.LIVE && !PaperizeLiveWallpaperService.isActive(context)
     }
 
     suspend fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) = mutex.withLock {
+        val mode = settingsRepository.getWallpaperMode()
         lateinit var previous: ScheduleSettings
         val updated = settingsRepository.updateScheduleSettings { current ->
             previous = current
@@ -71,14 +72,13 @@ class SettingsCoordinator @Inject constructor(
             edited.copy(
                 homeAlbumId = edited.homeAlbumId.takeIf { edited.homeEnabled },
                 lockAlbumId = edited.lockAlbumId.takeIf { edited.lockEnabled }
-            )
+            ).stoppedIfIdle(mode)
         }
         if (previous.shuffleEnabled != updated.shuffleEnabled) {
             // Stale queues only delay the new order until they drain; keep the settings edit.
             runCatchingCancellable { wallpaperRepository.clearAllQueues() }
                 .onFailure { Log.w(TAG, "Could not clear queues after shuffle change", it) }
         }
-        val mode = settingsRepository.getWallpaperMode()
         if (updated.hasSchedulingChanges(previous)) scheduler.updateSchedules(updated, mode)
         if (updated.hasDisplayChanges(previous) && updated.isRotating(mode) && mode == WallpaperMode.STATIC) {
             WallpaperChangeService.reapplyEffects(context)

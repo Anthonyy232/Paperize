@@ -57,6 +57,25 @@ class SettingsCoordinatorTest {
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
+    @Test fun `turning off the only screen with an album stops rotation for good`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
+        coordinator.updateScheduleSettings { it.copy(homeEnabled = false) }
+        assertEquals(ScheduleSettings(lockEnabled = true), stored)
+        verify { scheduler.updateSchedules(stored, mode) }
+
+        coordinator.selectAlbum(ScreenType.LOCK, "b")
+        assertFalse(stored.isRotating(mode))
+        verify(exactly = 0) { WallpaperChangeService.changeWallpaper(any(), any()) }
+    }
+
+    @Test fun `turning the changer on with nothing to rotate leaves it off`() = runTest {
+        history += ScheduleSettings(homeEnabled = true, lockEnabled = true)
+        coordinator.setChangerEnabled(true)
+        assertFalse(stored.enableChanger)
+        coordinator.selectAlbum(ScreenType.HOME, "a")
+        assertFalse(stored.isRotating(mode))
+    }
+
     @Test fun `only turning the changer on runs its new jobs at once`() = runTest {
         history += ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
         coordinator.setChangerEnabled(true)
