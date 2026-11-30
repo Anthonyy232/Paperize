@@ -106,9 +106,24 @@ class SettingsCoordinatorTest {
         mode = WallpaperMode.LIVE
         val initial = ScheduleSettings(enableChanger = true, liveAlbumId = "live")
         history += initial
-        coordinator.disableIfLiveWallpaperReplaced()
+        coordinator.reconcileOnOpen()
         assertEquals(listOf(initial, initial.copy(enableChanger = false, liveAlbumId = null)), history)
-        verify { scheduler.updateSchedules(stored, WallpaperMode.LIVE) }
+        verify { scheduler.updateSchedules(stored, WallpaperMode.LIVE, onlyIfNotScheduled = true) }
+    }
+
+    @Test fun `opening the app schedules missing jobs without changing a wallpaper`() = runTest {
+        val initial = ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
+        history += initial
+        coordinator.reconcileOnOpen()
+        assertEquals(initial, stored)
+        verify { scheduler.updateSchedules(initial, mode, onlyIfNotScheduled = true, runNewJobsNow = false) }
+        verify(exactly = 0) { WallpaperChangeService.changeWallpaper(any(), any()) }
+    }
+
+    @Test fun `opening the app turns off a changer that has nothing to rotate`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true)
+        coordinator.reconcileOnOpen()
+        assertFalse(stored.enableChanger)
     }
 
     @Test fun `deleting the selected album clears it before deletion and stops rotation`() = runTest {

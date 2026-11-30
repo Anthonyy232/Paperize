@@ -88,12 +88,15 @@ class SettingsCoordinator @Inject constructor(
     /** Change [screen], or without one every screen the current settings rotate or the live wallpaper. */
     fun changeWallpaperNow(screen: ScreenType? = null) = WallpaperChangeService.changeWallpaper(context, screen)
 
-    /** Stop rotation if the user replaced Paperize's live wallpaper outside the app. */
-    suspend fun disableIfLiveWallpaperReplaced() = mutex.withLock {
+    /** Drop a live wallpaper the user replaced outside the app, and schedule jobs that should run but are missing. */
+    suspend fun reconcileOnOpen() = mutex.withLock {
         val mode = settingsRepository.getWallpaperMode()
-        if (mode == WallpaperMode.LIVE && !PaperizeLiveWallpaperService.isActive(context)) {
-            editAlbums(mode) { if (it.isRotating(mode)) it.withAlbumId(ScreenType.LIVE, null) else it }
+        val replaced = mode == WallpaperMode.LIVE && !PaperizeLiveWallpaperService.isActive(context)
+        val settings = settingsRepository.updateScheduleSettings {
+            val current = if (replaced && it.isRotating(mode)) it.withAlbumId(ScreenType.LIVE, null) else it
+            current.stoppedIfIdle(mode)
         }
+        scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true)
     }
 
     /** Delete the library and settings; a non-null [mode] keeps appearance settings and switches mode. */
