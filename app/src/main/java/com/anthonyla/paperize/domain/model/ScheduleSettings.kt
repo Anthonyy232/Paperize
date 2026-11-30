@@ -63,6 +63,12 @@ data class ScheduleSettings(
         ScreenType.LIVE -> copy(liveAlbumId = albumId)
     }
 
+    fun withoutAlbum(albumId: String): ScheduleSettings = copy(
+        homeAlbumId = homeAlbumId.takeUnless { it == albumId },
+        lockAlbumId = lockAlbumId.takeUnless { it == albumId },
+        liveAlbumId = liveAlbumId.takeUnless { it == albumId }
+    )
+
     fun intervalMinutes(screen: ScreenType): Int = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeIntervalMinutes
         ScreenType.LOCK -> effectiveLockIntervalMinutes

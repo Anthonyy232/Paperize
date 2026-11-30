@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.domain.repository
 
-import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -24,8 +23,6 @@ interface SettingsRepository {
     suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings
 
     suspend fun clearAllSettings()
-
-    suspend fun clearEmptyAlbumSelection(albumId: String, screen: ScreenType)
 
     suspend fun updateDarkMode(enabled: Boolean)
     suspend fun updateDynamicTheming(enabled: Boolean)

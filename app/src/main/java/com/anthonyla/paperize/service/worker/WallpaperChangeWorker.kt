@@ -9,6 +9,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
+import com.anthonyla.paperize.service.SettingsCoordinator
 import com.anthonyla.paperize.service.WallpaperChangeLock
 import com.anthonyla.paperize.service.wallpaper.WallpaperController
 import dagger.assisted.Assisted
@@ -21,6 +22,7 @@ class WallpaperChangeWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val wallpaperController: WallpaperController,
     private val settingsRepository: SettingsRepository,
+    private val coordinator: SettingsCoordinator,
     private val wallpaperChangeLock: WallpaperChangeLock
 ) : CoroutineWorker(context, workerParams) {
 
@@ -28,7 +30,9 @@ class WallpaperChangeWorker @AssistedInject constructor(
         val screenType = ScreenType.fromString(inputData.getString(Constants.EXTRA_SCREEN_TYPE))
         return runCatchingCancellable {
             wallpaperChangeLock.mutex.withLock {
-                wallpaperController.change(screenType, settingsRepository.getScheduleSettings())
+                val outcome = wallpaperController.change(screenType, settingsRepository.getScheduleSettings())
+                // Last: rescheduling can cancel this worker.
+                if (outcome.emptyAlbums.isNotEmpty()) coordinator.clearEmptyAlbums(outcome.emptyAlbums)
             }
         }.fold(
             onSuccess = { Result.success() },

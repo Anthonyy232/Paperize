@@ -20,6 +20,7 @@ import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.presentation.MainActivity
+import com.anthonyla.paperize.service.SettingsCoordinator
 import com.anthonyla.paperize.service.WallpaperChangeLock
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import dagger.hilt.android.AndroidEntryPoint
@@ -37,6 +38,7 @@ class WallpaperChangeService : Service() {
 
     @Inject lateinit var wallpaperController: WallpaperController
     @Inject lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var coordinator: SettingsCoordinator
     @Inject lateinit var wallpaperChangeLock: WallpaperChangeLock
     @Inject lateinit var wallpaperScheduler: WallpaperScheduler
     @Inject lateinit var wallpaperRepository: WallpaperRepository
@@ -75,8 +77,9 @@ class WallpaperChangeService : Service() {
         for (target in targets) {
             val settings = settingsRepository.getScheduleSettings()
             val outcome = wallpaperController.change(target, settings)
-            if (outcome.emptyAlbum) showEmptyAlbumNotification()
             if (outcome.changed) wallpaperScheduler.resetAfterManualChange(target, settings, mode)
+            // After the reset, which would schedule a deselected screen again.
+            clearEmptyAlbums(outcome)
         }
     }
 
@@ -91,15 +94,17 @@ class WallpaperChangeService : Service() {
 
     private suspend fun reapplyEffects() {
         val mode = settingsRepository.getWallpaperMode()
-        val settings = settingsRepository.getScheduleSettings()
-        for (target in settings.activeScreens(mode)) {
-            if (wallpaperController.reapply(target, settings).emptyAlbum) showEmptyAlbumNotification()
+        for (target in settingsRepository.getScheduleSettings().activeScreens(mode)) {
+            val settings = settingsRepository.getScheduleSettings()
+            clearEmptyAlbums(wallpaperController.reapply(target, settings))
         }
     }
 
     private fun showError(@StringRes message: Int) = showErrorNotification(getString(R.string.app_name), getString(message))
 
-    private fun showEmptyAlbumNotification() {
+    private suspend fun clearEmptyAlbums(outcome: WallpaperChangeOutcome) {
+        if (outcome.emptyAlbums.isEmpty()) return
+        coordinator.clearEmptyAlbums(outcome.emptyAlbums)
         showErrorNotification(
             getString(R.string.no_wallpapers_in_album),
             getString(R.string.wallpaper_changer_disabled_empty_album)

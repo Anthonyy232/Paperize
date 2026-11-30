@@ -8,7 +8,6 @@ import com.anthonyla.paperize.core.util.setBitmapChecked
 import com.anthonyla.paperize.domain.model.PreparedWallpaper
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
-import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
 import com.anthonyla.paperize.service.LiveWallpaperReload
 import kotlinx.coroutines.NonCancellable
@@ -17,13 +16,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-data class WallpaperChangeOutcome(val changed: Boolean = false, val emptyAlbum: Boolean = false)
+data class WallpaperChangeOutcome(val changed: Boolean = false, val emptyAlbums: Set<String> = emptySet())
 
 /** Call while holding WallpaperChangeLock so applying and resetting schedules stay ordered. */
 class WallpaperController @Inject constructor(
     private val wallpaperManager: WallpaperManager,
     private val prepare: ChangeWallpaperUseCase,
-    private val settingsRepository: SettingsRepository,
     private val liveWallpaperReload: LiveWallpaperReload
 ) {
     suspend fun change(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome = when (screen) {
@@ -51,14 +49,15 @@ class WallpaperController @Inject constructor(
         settings: ScheduleSettings
     ): WallpaperChangeOutcome {
         if (albumId == null) return WallpaperChangeOutcome()
-        val prepared = prepareOrDisable(albumId, screen, settings) ?: return WallpaperChangeOutcome(emptyAlbum = true)
+        val prepared = prepareOrNull(albumId, screen, settings)
+            ?: return WallpaperChangeOutcome(emptyAlbums = setOf(albumId))
         applyPrepared(prepared, screen)
         return WallpaperChangeOutcome(changed = true)
     }
 
     private suspend fun changeSynchronized(albumId: String, settings: ScheduleSettings): WallpaperChangeOutcome {
-        val prepared = prepareOrDisable(albumId, ScreenType.BOTH, settings)
-            ?: return WallpaperChangeOutcome(emptyAlbum = true)
+        val prepared = prepareOrNull(albumId, ScreenType.HOME, settings)
+            ?: return WallpaperChangeOutcome(emptyAlbums = setOf(albumId))
         if (settings.sameStaticPresentation()) {
             applyPrepared(prepared, ScreenType.BOTH)
         } else {
@@ -69,17 +68,15 @@ class WallpaperController @Inject constructor(
         return WallpaperChangeOutcome(changed = true)
     }
 
-    private suspend fun prepareOrDisable(
+    /** Null if the album is empty. */
+    private suspend fun prepareOrNull(
         albumId: String,
         screen: ScreenType,
         settings: ScheduleSettings
-    ): PreparedWallpaper? {
-        try {
-            return prepare(albumId, if (screen == ScreenType.BOTH) ScreenType.HOME else screen, settings)
-        } catch (_: EmptyAlbumException) {
-            settingsRepository.clearEmptyAlbumSelection(albumId, screen)
-            return null
-        }
+    ): PreparedWallpaper? = try {
+        prepare(albumId, screen, settings)
+    } catch (_: EmptyAlbumException) {
+        null
     }
 
     private suspend fun applyPrepared(prepared: PreparedWallpaper, screen: ScreenType) {
@@ -149,7 +146,7 @@ class WallpaperController @Inject constructor(
     }
 
     private fun combine(first: WallpaperChangeOutcome, second: WallpaperChangeOutcome) = WallpaperChangeOutcome(
-        changed = first.changed || second.changed, emptyAlbum = first.emptyAlbum || second.emptyAlbum
+        changed = first.changed || second.changed, emptyAlbums = first.emptyAlbums + second.emptyAlbums
     )
 
     private fun ScheduleSettings.sameStaticPresentation() =

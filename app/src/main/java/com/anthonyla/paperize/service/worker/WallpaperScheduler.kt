@@ -31,14 +31,17 @@ class WallpaperScheduler @Inject constructor(
         screenType: ScreenType,
         intervalMinutes: Int,
         resetInterval: Boolean = false,
-        onlyIfNotScheduled: Boolean = false
+        onlyIfNotScheduled: Boolean = false,
+        runNewJobNow: Boolean = false
     ) {
         val interval = intervalMinutes.toLong()
         val workRequest = PeriodicWorkRequestBuilder<WallpaperChangeWorker>(interval, TimeUnit.MINUTES)
             .setInputData(workDataOf(Constants.EXTRA_SCREEN_TYPE to screenType.name))
             .apply {
-                // New periodic work otherwise runs immediately. Unlike an initial delay, this
-                // one-run deadline also survives unrelated UPDATE requests from settings edits.
+                // New periodic work otherwise runs immediately. UPDATE counts this from the original
+                // enqueue and ignores it after the first run, so an unchanged interval keeps its countdown.
+                if (!runNewJobNow) setInitialDelay(interval, TimeUnit.MINUTES)
+                // Unlike the delay, this one-run deadline restarts the countdown of existing work.
                 if (resetInterval) {
                     setNextScheduleTimeOverride(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(interval))
                 }
@@ -57,15 +60,22 @@ class WallpaperScheduler @Inject constructor(
         }
     }
 
-    /** Reconcile all jobs with [settings] after settings edits, album selection and pause/resume. */
-    fun updateSchedules(settings: ScheduleSettings, mode: WallpaperMode, onlyIfNotScheduled: Boolean = false) {
+    /** Reconcile all jobs with [settings]. New jobs wait a full interval unless [runNewJobsNow]. */
+    fun updateSchedules(
+        settings: ScheduleSettings,
+        mode: WallpaperMode,
+        onlyIfNotScheduled: Boolean = false,
+        runNewJobsNow: Boolean = false
+    ) {
         if (!settings.isRotating(mode)) return cancelAll()
         val targets = settings.activeScreens(mode)
         for (screen in ScreenType.entries) {
             val interval = settings.intervalMinutes(screen)
             val handledByEngine = screen == ScreenType.LIVE && usesVisibleLiveTimer(interval)
             if (screen in targets && !handledByEngine) {
-                scheduleWallpaperChange(screen, interval, onlyIfNotScheduled = onlyIfNotScheduled)
+                scheduleWallpaperChange(
+                    screen, interval, onlyIfNotScheduled = onlyIfNotScheduled, runNewJobNow = runNewJobsNow
+                )
             } else {
                 workManager.cancelUniqueWork(workName(screen))
             }

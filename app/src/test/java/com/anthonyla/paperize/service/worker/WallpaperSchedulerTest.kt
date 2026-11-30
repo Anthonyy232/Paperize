@@ -86,6 +86,15 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE), cancelled.toSet())
     }
 
+    @Test fun `a new job waits a full interval unless asked to run now`() {
+        val settings = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a", homeIntervalMinutes = 60)
+        listOf(true to 0L, false to TimeUnit.MINUTES.toMillis(60)).forEach { (runNow, delay) ->
+            enqueued.clear()
+            scheduler.updateSchedules(settings, WallpaperMode.STATIC, onlyIfNotScheduled = true, runNewJobsNow = runNow)
+            assertEquals(delay, enqueued.first().third.workSpec.initialDelay)
+        }
+    }
+
     @Test
     fun `each screen schedules its own job and tells the worker which screen to change`() {
         val names = ScreenType.entries.map { screen ->

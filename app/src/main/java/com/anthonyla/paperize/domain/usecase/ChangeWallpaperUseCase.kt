@@ -66,7 +66,8 @@ class ChangeWallpaperUseCase @Inject constructor(
         try {
             repeat(Constants.MAX_WALLPAPER_LOAD_RETRIES) {
                 currentCoroutineContext().ensureActive()
-                val candidate = dequeueNext(albumId, screenType, shuffle)
+                val candidate = wallpaperRepository.getAndDequeueWallpaper(albumId, screenType, shuffle)
+                    ?: throw EmptyAlbumException()
                 dequeued += candidate
                 open(candidate)?.let { return it }
             }
@@ -78,14 +79,6 @@ class ChangeWallpaperUseCase @Inject constructor(
         restoreAll()
         return null
     }
-
-    /** Dequeue the next item, rebuilding an empty queue once. Throws [EmptyAlbumException] if none remain. */
-    private suspend fun dequeueNext(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper =
-        wallpaperRepository.getAndDequeueWallpaper(albumId, screenType) ?: run {
-            wallpaperRepository.ensureWallpaperQueue(albumId, screenType, shuffle)
-            wallpaperRepository.getAndDequeueWallpaper(albumId, screenType)
-                ?: throw EmptyAlbumException()
-        }
 
     /**
      * Record a successfully applied wallpaper and keep the target screen queue in sync.

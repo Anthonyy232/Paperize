@@ -143,7 +143,7 @@
   <!-- Notification Service -->
   <string name="notification_channel_description">Wallpaper change notifications</string>
   <string name="no_wallpapers_in_album">No wallpapers in album</string>
-  <string name="wallpaper_changer_disabled_empty_album">Wallpaper changer has been disabled because the album is empty.</string>
+  <string name="wallpaper_changer_disabled_empty_album">The album is empty, so its wallpaper rotation stopped.</string>
 
   <!-- Error Messages -->
   <string name="error_no_valid_wallpaper_after_retries">Could not change the wallpaper. Please try again.</string>
