@@ -192,7 +192,7 @@ class AlbumUiInstrumentedTest {
             compose.setContent {
                 PaperizeTheme(false, false) {
                     Box(Modifier.size(180.dp)) {
-                        AlbumItem(testAlbumSummary("album").copy(name = "Cover", coverUri = uri.value)) {}
+                        AlbumItem(testAlbumSummary("album", "Cover").copy(coverUri = uri.value)) {}
                     }
                 }
             }

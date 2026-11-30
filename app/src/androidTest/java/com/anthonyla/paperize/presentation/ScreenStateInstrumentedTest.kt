@@ -126,7 +126,7 @@ class ScreenStateInstrumentedTest {
     @Test fun deleteAlbumClosesOnConfirmAndFailureShowsAMessage() {
         val deletion = CompletableDeferred<Unit>()
         val albums = object : AlbumRepository by unused() {
-            override fun getAlbumByIdFlow(albumId: String) = flowOf(testAlbum(albumId, "Trips"))
+            override fun getAlbumByIdFlow(albumId: String) = flowOf(testAlbum(albumId))
             override suspend fun deleteAlbum(albumId: String) = deletion.await()
         }
         val viewModel = AlbumViewViewModel(
