@@ -6,18 +6,26 @@ import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.datastore.preferences.core.edit
+import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
 import com.anthonyla.paperize.data.repository.dataStore
 import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
+import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
+import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -62,6 +70,91 @@ class SystemBarsInstrumentedTest {
             }
         } finally {
             runBlocking { context.dataStore.edit { it.clear(); it += previous } }
+        }
+    }
+
+    private fun viewModel() = WallpaperViewViewModel(
+        SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
+        context, settings
+    )
+
+    @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {
+        val darkMode = mutableStateOf<Boolean?>(false)
+        val viewerShown = mutableStateOf(false)
+        val viewModel = viewModel()
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                it.setContent {
+                    PaperizeTheme(darkMode.value, false) {
+                        if (viewerShown.value) WallpaperViewScreen(onBackClick = {}, viewModel = viewModel)
+                    }
+                }
+            }
+            fun show(shown: Boolean) = compose.runOnIdle { viewerShown.value = shown }
+            fun setDark(dark: Boolean?) = compose.runOnIdle { darkMode.value = dark }
+
+            assertEquals(true to true, scenario.darkIcons())
+            show(true)
+            assertEquals(false to false, scenario.darkIcons())
+            setDark(true)
+            assertEquals(false to false, scenario.darkIcons())
+            show(false)
+            assertEquals(false to false, scenario.darkIcons())
+
+            show(true)
+            setDark(false)
+            assertEquals(false to false, scenario.darkIcons())
+            show(false)
+            assertEquals(true to true, scenario.darkIcons())
+
+            // Following the system, the theme recomposes on every configuration change.
+            setDark(null)
+            show(true)
+            scenario.changeConfiguration()
+            assertEquals(false to false, scenario.darkIcons())
+            show(false)
+            assertEquals(!systemDark to !systemDark, scenario.darkIcons())
+        }
+    }
+
+    @Test fun overlappingViewersKeepLightIconsAndHandThemBackToTheTheme() {
+        lateinit var nav: NavHostController
+        val viewModel = viewModel()
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                it.setContent {
+                    PaperizeTheme(false, false) {
+                        nav = rememberNavController()
+                        NavHost(nav, startDestination = "album") {
+                            composable("album") {}
+                            composable("viewer") { WallpaperViewScreen(onBackClick = {}, viewModel = viewModel) }
+                        }
+                    }
+                }
+            }
+            fun settle() { compose.mainClock.autoAdvance = true }
+            fun midTransition(change: () -> Unit) {
+                compose.mainClock.autoAdvance = false
+                compose.runOnUiThread(change)
+                compose.mainClock.advanceTimeBy(100)
+            }
+
+            assertEquals(true to true, scenario.darkIcons())
+            midTransition { nav.navigate("viewer") }
+            midTransition { nav.navigate("viewer") }
+            settle()
+            assertEquals(false to false, scenario.darkIcons())
+
+            compose.runOnIdle { nav.popBackStack() }
+            assertEquals(false to false, scenario.darkIcons())
+
+            midTransition { nav.popBackStack() }
+            midTransition { nav.navigate("viewer") }
+            settle()
+            assertEquals(false to false, scenario.darkIcons())
+
+            compose.runOnIdle { nav.popBackStack() }
+            assertEquals(true to true, scenario.darkIcons())
         }
     }
 
