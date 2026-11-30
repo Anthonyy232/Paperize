@@ -199,7 +199,6 @@
   <string name="import_permission_error">تعذر الاحتفاظ بإمكانية الوصول إلى هذا التحديد. حدد الملفات أو المجلد مرة أخرى من موقع يمكن الوصول إليه.</string>
   <string name="import_already_added">هذا التحديد موجود بالفعل في الألبوم.</string>
   <string name="delete_album_failed">تعذر حذف الألبوم. يرجى المحاولة مرة أخرى.</string>
-  <string name="deleting_album">جارٍ الحذف…</string>
   <string name="delete_items_failed">تعذرت إزالة بعض العناصر. لا تزال محددة لتتمكن من المحاولة مرة أخرى.</string>
   <string name="album_empty_hint">أضف صوراً أو مجلداً لبدء بناء مجموعة خلفياتك.</string>
   <string name="folder_empty_title">لا توجد خلفيات بعد</string>

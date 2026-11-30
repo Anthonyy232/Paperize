@@ -179,7 +179,6 @@
   <string name="import_permission_error">선택 항목에 대한 접근 권한을 유지하지 못했어요. 접근할 수 있는 위치에서 파일이나 폴더를 다시 선택해 주세요.</string>
   <string name="import_already_added">이미 앨범에 있는 항목이에요.</string>
   <string name="delete_album_failed">앨범을 삭제하지 못했어요. 다시 시도해 주세요.</string>
-  <string name="deleting_album">삭제 중…</string>
   <string name="delete_items_failed">일부 항목을 제거하지 못했어요. 다시 시도할 수 있도록 선택된 상태로 남겨 두었어요.</string>
   <string name="album_empty_hint">이미지나 폴더를 추가해 배경화면 컬렉션을 만들어 보세요.</string>
   <string name="folder_empty_title">아직 배경화면이 없어요</string>

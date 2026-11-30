@@ -69,14 +69,13 @@ private val homeTabs = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    animate: Boolean,
     onNavigateToSettings: () -> Unit,
     onNavigateToAlbum: (String) -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val scheduleSettings by viewModel.scheduleSettings.collectAsStateWithLifecycle()
-    val animate by viewModel.animate.collectAsStateWithLifecycle()
     val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
     val showLiveWallpaperPrompt by viewModel.showLiveWallpaperPrompt.collectAsStateWithLifecycle()
     val currentHomeWallpaper by viewModel.currentHomeWallpaper.collectAsStateWithLifecycle()
@@ -114,7 +113,7 @@ fun HomeScreen(
             )
         }
     ) { paddingValues ->
-        Column(modifier = modifier.padding(paddingValues).consumeWindowInsets(paddingValues)) {
+        Column(modifier = Modifier.padding(paddingValues).consumeWindowInsets(paddingValues)) {
             PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage
             ) {
@@ -165,7 +164,7 @@ fun HomeScreen(
                     }
                     else -> LibraryScreen(
                         albums = albums,
-                        onViewAlbum = onNavigateToAlbum,
+                        onNavigateToAlbum = onNavigateToAlbum,
                         onCreateAlbum = viewModel::createAlbum
                     )
                 }

@@ -183,7 +183,6 @@
   <string name="import_permission_error">No se pudo mantener el acceso a esta selección. Vuelve a seleccionar los archivos o la carpeta desde una ubicación accesible.</string>
   <string name="import_already_added">Esta selección ya está en el álbum.</string>
   <string name="delete_album_failed">No se pudo eliminar el álbum. Inténtalo de nuevo.</string>
-  <string name="deleting_album">Eliminando…</string>
   <string name="delete_items_failed">No se pudieron quitar algunos elementos. Siguen seleccionados para que puedas intentarlo de nuevo.</string>
   <string name="album_empty_hint">Añade imágenes o una carpeta para empezar a crear tu colección de fondos.</string>
   <string name="folder_empty_title">Aún no hay fondos</string>

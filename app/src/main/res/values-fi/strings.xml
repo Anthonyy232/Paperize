@@ -183,7 +183,6 @@
   <string name="import_permission_error">Pääsyä tähän valintaan ei voitu säilyttää. Valitse tiedostot tai kansio uudelleen sijainnista, johon on pääsy.</string>
   <string name="import_already_added">Tämä valinta on jo albumissa.</string>
   <string name="delete_album_failed">Albumin poistaminen epäonnistui. Yritä uudelleen.</string>
-  <string name="deleting_album">Poistetaan…</string>
   <string name="delete_items_failed">Joitakin kohteita ei voitu poistaa. Ne ovat edelleen valittuina, joten voit yrittää uudelleen.</string>
   <string name="album_empty_hint">Lisää kuvia tai kansio aloittaaksesi taustakuvakokoelman rakentamisen.</string>
   <string name="folder_empty_title">Ei vielä taustakuvia</string>

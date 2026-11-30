@@ -183,7 +183,6 @@
   <string name="import_permission_error">Δεν ήταν δυνατή η διατήρηση της πρόσβασης σε αυτή την επιλογή. Επιλέξτε ξανά τα αρχεία ή τον φάκελο από προσβάσιμη τοποθεσία.</string>
   <string name="import_already_added">Αυτή η επιλογή υπάρχει ήδη στο άλμπουμ.</string>
   <string name="delete_album_failed">Δεν ήταν δυνατή η διαγραφή του άλμπουμ. Δοκιμάστε ξανά.</string>
-  <string name="deleting_album">Διαγραφή…</string>
   <string name="delete_items_failed">Ορισμένα στοιχεία δεν ήταν δυνατό να αφαιρεθούν. Παραμένουν επιλεγμένα ώστε να δοκιμάσετε ξανά.</string>
   <string name="album_empty_hint">Προσθέστε εικόνες ή έναν φάκελο για να ξεκινήσετε τη δημιουργία της συλλογής ταπετσαριών σας.</string>
   <string name="folder_empty_title">Δεν υπάρχουν ακόμη ταπετσαρίες</string>

@@ -183,7 +183,6 @@
   <string name="import_permission_error">Kon nie toegang tot hierdie keuse behou nie. Kies die lêers of vouer weer vanaf \'n toeganklike ligging.</string>
   <string name="import_already_added">Hierdie keuse is reeds in die album.</string>
   <string name="delete_album_failed">Kon nie die album uitvee nie. Probeer asseblief weer.</string>
-  <string name="deleting_album">Vee tans uit…</string>
   <string name="delete_items_failed">Sommige items kon nie verwyder word nie. Hulle is steeds gekies sodat jy weer kan probeer.</string>
   <string name="album_empty_hint">Voeg beelde of \'n vouer by om jou muurpapierversameling te begin bou.</string>
   <string name="folder_empty_title">Nog geen muurpapiere nie</string>

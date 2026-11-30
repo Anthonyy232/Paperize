@@ -183,7 +183,6 @@
   <string name="import_permission_error">Der Zugriff auf diese Auswahl konnte nicht beibehalten werden. Wählen Sie die Dateien oder den Ordner erneut an einem zugänglichen Speicherort aus.</string>
   <string name="import_already_added">Diese Auswahl befindet sich bereits im Album.</string>
   <string name="delete_album_failed">Das Album konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.</string>
-  <string name="deleting_album">Wird gelöscht …</string>
   <string name="delete_items_failed">Einige Elemente konnten nicht entfernt werden. Sie sind weiterhin ausgewählt, damit Sie es erneut versuchen können.</string>
   <string name="album_empty_hint">Fügen Sie Bilder oder einen Ordner hinzu, um Ihre Hintergrundbild-Sammlung aufzubauen.</string>
   <string name="folder_empty_title">Noch keine Hintergrundbilder</string>

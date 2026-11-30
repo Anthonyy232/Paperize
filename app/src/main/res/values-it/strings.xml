@@ -183,7 +183,6 @@
   <string name="import_permission_error">Impossibile mantenere l\'accesso a questa selezione. Seleziona di nuovo i file o la cartella da una posizione accessibile.</string>
   <string name="import_already_added">Questa selezione è già nell\'album.</string>
   <string name="delete_album_failed">Impossibile eliminare l\'album. Riprova.</string>
-  <string name="deleting_album">Eliminazione…</string>
   <string name="delete_items_failed">Alcuni elementi non sono stati rimossi. Restano selezionati per poter riprovare.</string>
   <string name="album_empty_hint">Aggiungi immagini o una cartella per iniziare a creare la tua collezione di sfondi.</string>
   <string name="folder_empty_title">Ancora nessuno sfondo</string>

@@ -191,7 +191,6 @@
   <string name="import_permission_error">Не вдалося зберегти доступ до цього вибору. Виберіть файли або папку знову з доступного розташування.</string>
   <string name="import_already_added">Цей вибір уже є в альбомі.</string>
   <string name="delete_album_failed">Не вдалося видалити альбом. Спробуйте ще раз.</string>
-  <string name="deleting_album">Видалення…</string>
   <string name="delete_items_failed">Не вдалося вилучити деякі елементи. Вони залишаються вибраними, щоб ви могли спробувати ще раз.</string>
   <string name="album_empty_hint">Додайте зображення або папку, щоб почати збирати колекцію шпалер.</string>
   <string name="folder_empty_title">Шпалер ще немає</string>

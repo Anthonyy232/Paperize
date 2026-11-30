@@ -183,7 +183,6 @@
   <string name="import_permission_error">Bu seçime erişim korunamadı. Dosyaları veya klasörü erişilebilir bir konumdan yeniden seçin.</string>
   <string name="import_already_added">Bu seçim zaten albümde.</string>
   <string name="delete_album_failed">Albüm silinemedi. Lütfen tekrar deneyin.</string>
-  <string name="deleting_album">Siliniyor…</string>
   <string name="delete_items_failed">Bazı öğeler kaldırılamadı. Tekrar deneyebilmeniz için hâlâ seçili durumdalar.</string>
   <string name="album_empty_hint">Duvar kağıdı koleksiyonunuzu oluşturmaya başlamak için görsel veya klasör ekleyin.</string>
   <string name="folder_empty_title">Henüz duvar kağıdı yok</string>

@@ -183,7 +183,6 @@
   <string name="import_permission_error">এই নির্বাচনের অ্যাক্সেস ধরে রাখা যায়নি। অ্যাক্সেসযোগ্য কোনো স্থান থেকে ফাইল বা ফোল্ডার আবার নির্বাচন করুন।</string>
   <string name="import_already_added">এই নির্বাচন ইতিমধ্যে অ্যালবামে আছে।</string>
   <string name="delete_album_failed">অ্যালবাম মোছা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
-  <string name="deleting_album">মোছা হচ্ছে…</string>
   <string name="delete_items_failed">কিছু আইটেম সরানো যায়নি। সেগুলো এখনও নির্বাচিত আছে, যাতে আপনি আবার চেষ্টা করতে পারেন।</string>
   <string name="album_empty_hint">আপনার ওয়ালপেপার সংগ্রহ তৈরি শুরু করতে ছবি বা একটি ফোল্ডার যোগ করুন।</string>
   <string name="folder_empty_title">এখনও কোনো ওয়ালপেপার নেই</string>

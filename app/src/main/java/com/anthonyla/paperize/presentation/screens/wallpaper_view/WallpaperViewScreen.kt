@@ -56,8 +56,7 @@ import net.engawapg.lib.zoomable.zoomable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WallpaperViewScreen(
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    onNavigateBack: () -> Unit,
     viewModel: WallpaperViewViewModel = hiltViewModel()
 ) {
     val zoomState = rememberZoomState()
@@ -81,17 +80,19 @@ fun WallpaperViewScreen(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
+            // scrim is black in both themes
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
+                    containerColor = Color.Transparent,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White
                 ),
                 title = {
                     if (zoomState.scale <= 1.01f) {
                         Text(
                             text = viewModel.wallpaperName,
-                            color = MaterialTheme.colorScheme.surfaceBright,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -100,15 +101,14 @@ fun WallpaperViewScreen(
                 },
                 navigationIcon = {
                     IconButton(
-                        onClick = onBackClick,
+                        onClick = onNavigateBack,
                         modifier = Modifier
                             .padding(AppSpacing.large)
                             .requiredSize(24.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = MaterialTheme.colorScheme.surfaceBright
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }
@@ -117,9 +117,10 @@ fun WallpaperViewScreen(
         bottomBar = {
             BottomAppBar(
                 containerColor = Color.Transparent,
+                contentColor = Color.White,
                 actions = {
-                    if (wallpaperMode == WallpaperMode.STATIC) {
-                        Button(
+                    when (wallpaperMode) {
+                        WallpaperMode.STATIC -> Button(
                             onClick = { showApplyDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -127,15 +128,14 @@ fun WallpaperViewScreen(
                         ) {
                             Text(stringResource(R.string.set_wallpaper))
                         }
-                    } else {
-                        Text(
+                        WallpaperMode.LIVE -> Text(
                             text = stringResource(R.string.individual_wallpaper_static_only),
-                            color = MaterialTheme.colorScheme.surfaceBright,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = AppSpacing.large)
                         )
+                        null -> {}
                     }
                 }
             )

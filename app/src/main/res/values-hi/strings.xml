@@ -183,7 +183,6 @@
   <string name="import_permission_error">इस चयन की पहुँच बरकरार नहीं रखी जा सकी। फ़ाइलें या फ़ोल्डर किसी सुलभ स्थान से दोबारा चुनें।</string>
   <string name="import_already_added">यह चयन पहले से एल्बम में है।</string>
   <string name="delete_album_failed">एल्बम हटाया नहीं जा सका। कृपया पुनः प्रयास करें।</string>
-  <string name="deleting_album">हटाया जा रहा है…</string>
   <string name="delete_items_failed">कुछ आइटम हटाए नहीं जा सके। वे अब भी चयनित हैं ताकि आप फिर से प्रयास कर सकें।</string>
   <string name="album_empty_hint">अपना वॉलपेपर संग्रह बनाना शुरू करने के लिए चित्र या कोई फ़ोल्डर जोड़ें।</string>
   <string name="folder_empty_title">अभी कोई वॉलपेपर नहीं</string>

@@ -191,7 +191,6 @@
   <string name="import_permission_error">Не удалось сохранить доступ к выбранному. Выберите файлы или папку снова в доступном месте.</string>
   <string name="import_already_added">Это уже есть в альбоме.</string>
   <string name="delete_album_failed">Не удалось удалить альбом. Попробуйте ещё раз.</string>
-  <string name="deleting_album">Удаление…</string>
   <string name="delete_items_failed">Не удалось убрать некоторые элементы. Они остаются выбранными, чтобы вы могли повторить попытку.</string>
   <string name="album_empty_hint">Добавьте изображения или папку, чтобы начать собирать коллекцию обоев.</string>
   <string name="folder_empty_title">Обоев пока нет</string>

@@ -46,9 +46,8 @@ private const val REMOVED_ALPHA = 0.5f
 
 @Composable
 fun FolderViewScreen(
-    onBackClick: () -> Unit,
+    onNavigateBack: () -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: FolderViewViewModel = hiltViewModel()
 ) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()
@@ -72,7 +71,7 @@ fun FolderViewScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            BackTopAppBar(title = folder?.displayName ?: "", onBack = onBackClick) {
+            BackTopAppBar(title = folder?.displayName ?: "", onNavigateBack = onNavigateBack) {
                 IconButton(onClick = viewModel::refresh, enabled = !isRefreshing) {
                     Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.refresh_folder))
                 }
@@ -82,7 +81,7 @@ fun FolderViewScreen(
             }
         }
     ) { paddingValues ->
-        Box(modifier = modifier.fillMaxSize().padding(paddingValues)) {
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (folder != null && wallpapers.isEmpty() && removedWallpapers.isEmpty()) {
                 EmptyCollection(
                     title = stringResource(R.string.folder_empty_title),

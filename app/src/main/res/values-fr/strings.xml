@@ -183,7 +183,6 @@
   <string name="import_permission_error">Impossible de conserver l’accès à cette sélection. Sélectionnez à nouveau les fichiers ou le dossier depuis un emplacement accessible.</string>
   <string name="import_already_added">Cette sélection figure déjà dans l’album.</string>
   <string name="delete_album_failed">Impossible de supprimer l’album. Veuillez réessayer.</string>
-  <string name="deleting_album">Suppression…</string>
   <string name="delete_items_failed">Certains éléments n’ont pas pu être retirés. Ils restent sélectionnés pour que vous puissiez réessayer.</string>
   <string name="album_empty_hint">Ajoutez des images ou un dossier pour commencer à constituer votre collection de fonds d’écran.</string>
   <string name="folder_empty_title">Aucun fond d’écran pour l’instant</string>

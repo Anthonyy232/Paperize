@@ -43,7 +43,6 @@ fun OnboardingLayout(
     title: String,
     iconContent: @Composable () -> Unit,
     content: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
     actions: @Composable () -> Unit
 ) {
     var visible by remember { mutableStateOf(false) }
@@ -54,7 +53,7 @@ fun OnboardingLayout(
         visible = true
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         val minContentHeight = maxHeight - (AppSpacing.extraLarge * 2)
         Column(
             modifier = Modifier

@@ -183,7 +183,6 @@
   <string name="import_permission_error">اس انتخاب تک رسائی برقرار نہیں رکھی جا سکی۔ قابل رسائی مقام سے فائلیں یا فولڈر دوبارہ منتخب کریں۔</string>
   <string name="import_already_added">یہ انتخاب پہلے سے البم میں موجود ہے۔</string>
   <string name="delete_album_failed">البم حذف نہیں کیا جا سکا۔ براہ کرم دوبارہ کوشش کریں۔</string>
-  <string name="deleting_album">حذف ہو رہا ہے…</string>
   <string name="delete_items_failed">کچھ آئٹمز ہٹائے نہیں جا سکے۔ وہ اب بھی منتخب ہیں تاکہ آپ دوبارہ کوشش کر سکیں۔</string>
   <string name="album_empty_hint">اپنے وال پیپر کلیکشن کی تعمیر شروع کرنے کے لیے تصاویر یا فولڈر شامل کریں۔</string>
   <string name="folder_empty_title">ابھی تک کوئی وال پیپر نہیں</string>

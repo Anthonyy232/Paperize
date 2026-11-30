@@ -24,7 +24,7 @@ fun AlbumViewTopBar(
     isSelectionMode: Boolean,
     selectedCount: Int,
     allSelected: Boolean,
-    onBackClick: () -> Unit,
+    onNavigateBack: () -> Unit,
     onSortClick: () -> Unit,
     onDeleteAlbum: () -> Unit,
     onSelectAll: () -> Unit,
@@ -64,7 +64,7 @@ fun AlbumViewTopBar(
             }
         )
     } else {
-        BackTopAppBar(title = title, onBack = onBackClick) {
+        BackTopAppBar(title = title, onNavigateBack = onNavigateBack) {
             IconButton(onClick = onSortClick) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Sort,

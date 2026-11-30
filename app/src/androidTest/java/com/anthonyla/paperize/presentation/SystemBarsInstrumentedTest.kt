@@ -86,7 +86,7 @@ class SystemBarsInstrumentedTest {
             scenario.onActivity {
                 it.setContent {
                     PaperizeTheme(darkMode.value, false) {
-                        if (viewerShown.value) WallpaperViewScreen(onBackClick = {}, viewModel = viewModel)
+                        if (viewerShown.value) WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel)
                     }
                 }
             }
@@ -127,7 +127,7 @@ class SystemBarsInstrumentedTest {
                         nav = rememberNavController()
                         NavHost(nav, startDestination = "album") {
                             composable("album") {}
-                            composable("viewer") { WallpaperViewScreen(onBackClick = {}, viewModel = viewModel) }
+                            composable("viewer") { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
                         }
                     }
                 }

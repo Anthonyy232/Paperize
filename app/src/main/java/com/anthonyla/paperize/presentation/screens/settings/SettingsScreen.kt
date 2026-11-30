@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.presentation.common.components.BackTopAppBar
 import com.anthonyla.paperize.presentation.common.components.ConfirmDialog
 import com.anthonyla.paperize.presentation.common.components.SettingSwitchItem
@@ -56,15 +58,15 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
+    val loadedSettings by viewModel.appSettings.collectAsStateWithLifecycle()
+    val appSettings = loadedSettings ?: AppSettings()
     val isResetting by viewModel.isResetting.collectAsStateWithLifecycle()
     val resetFailed by viewModel.resetFailed.collectAsStateWithLifecycle()
     val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
-    var showResetDialog by remember { mutableStateOf(false) }
-    var pendingMode by remember { mutableStateOf<WallpaperMode?>(null) }
+    var showResetDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingMode by rememberSaveable { mutableStateOf<WallpaperMode?>(null) }
     val context = LocalContext.current
     val powerManager = context.getSystemService(PowerManager::class.java)
 
@@ -78,11 +80,11 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            BackTopAppBar(title = stringResource(R.string.settings_screen), onBack = onNavigateBack)
+            BackTopAppBar(title = stringResource(R.string.settings_screen), onNavigateBack = onNavigateBack)
         }
     ) { paddingValues ->
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
@@ -99,16 +101,17 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SettingText(
-                            title = stringResource(wallpaperMode.labelRes),
+                            title = wallpaperMode?.let { stringResource(it.labelRes) }.orEmpty(),
                             description = stringResource(R.string.current_mode),
                             modifier = Modifier.weight(1f)
                         )
                         FilledTonalButton(
-                            enabled = !isResetting,
+                            enabled = wallpaperMode != null && !isResetting,
                             onClick = {
                                 pendingMode = when (wallpaperMode) {
                                     WallpaperMode.STATIC -> WallpaperMode.LIVE
                                     WallpaperMode.LIVE -> WallpaperMode.STATIC
+                                    null -> null
                                 }
                             }
                         ) {
@@ -127,19 +130,19 @@ fun SettingsScreen(
                 SettingSwitchItem(
                     title = stringResource(R.string.dark_mode),
                     description = stringResource(R.string.easier_on_the_eyes),
-                    checked = appSettings?.darkMode ?: isSystemInDarkTheme(),
+                    checked = appSettings.darkMode ?: isSystemInDarkTheme(),
                     onCheckedChange = { viewModel.updateDarkMode(it) }
                 )
                 SettingSwitchItem(
                     title = stringResource(R.string.dynamic_theming),
                     description = stringResource(R.string.material_you),
-                    checked = appSettings?.dynamicTheming ?: false,
+                    checked = appSettings.dynamicTheming,
                     onCheckedChange = { viewModel.updateDynamicTheming(it) }
                 )
                 SettingSwitchItem(
                     title = stringResource(R.string.animation),
                     description = stringResource(R.string.increase_visual_appeal),
-                    checked = appSettings?.animate ?: true,
+                    checked = appSettings.animate,
                     onCheckedChange = { viewModel.updateAnimate(it) }
                 )
             }

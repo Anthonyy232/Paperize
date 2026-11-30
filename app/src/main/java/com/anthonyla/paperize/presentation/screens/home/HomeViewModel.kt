@@ -13,6 +13,7 @@ import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.usecase.CreateAlbumUseCase
+import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import com.anthonyla.paperize.service.SettingsCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -45,16 +45,13 @@ class HomeViewModel @Inject constructor(
     val scheduleSettings: StateFlow<ScheduleSettings> =
         settingsRepository.getScheduleSettingsFlow().stateWhileSubscribed(viewModelScope, ScheduleSettings())
 
-    val animate: StateFlow<Boolean> =
-        settingsRepository.getAppSettingsFlow().map { it.animate }.stateWhileSubscribed(viewModelScope, true)
-
     val wallpaperMode: StateFlow<WallpaperMode?> =
         settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
     /**
      * Wallpaper Paperize last applied for the home / lock screen, for the in-app preview.
      * Reading the source URI (rather than WallpaperManager.getDrawable) avoids the storage permission
-     * the preview would otherwise need. Falls back to the BOTH-mode record when home/lock are synced.
+     * the preview would otherwise need.
      */
     val currentHomeWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.HOME) { it.homeAlbumId }
 
@@ -72,7 +69,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         // Launched in order so later edits queue behind this check in the coordinator.
-        viewModelScope.launch { coordinator.reconcileOnOpen() }
+        launchWrite { coordinator.reconcileOnOpen() }
     }
 
     fun dismissLiveWallpaperPrompt() {
@@ -85,19 +82,17 @@ class HomeViewModel @Inject constructor(
         onFailure = { R.string.album_create_failed }
     )
 
-    fun selectAlbum(screen: ScreenType, album: AlbumSummary?) {
-        viewModelScope.launch { coordinator.selectAlbum(screen, album?.id) }
-    }
+    fun selectAlbum(screen: ScreenType, album: AlbumSummary?) =
+        launchWrite { coordinator.selectAlbum(screen, album?.id) }
 
     fun setChangerEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        launchWrite {
             if (coordinator.setChangerEnabled(enabled)) _showLiveWallpaperPrompt.value = true
         }
     }
 
-    fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) {
-        viewModelScope.launch { coordinator.updateScheduleSettings(edit) }
-    }
+    fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) =
+        launchWrite { coordinator.updateScheduleSettings(edit) }
 
     fun changeWallpaperNow() = coordinator.changeWallpaperNow()
 
@@ -138,10 +133,8 @@ class HomeViewModel @Inject constructor(
             .flatMapLatest { id -> if (id == null) flowOf(null) else currentWallpaperFlow(id, screen) }
             .stateWhileSubscribed(viewModelScope, null)
 
-    private fun currentWallpaperFlow(albumId: String, screen: ScreenType): Flow<Wallpaper?> = combine(
-        wallpaperRepository.getCurrentWallpaperFlow(albumId, screen),
-        wallpaperRepository.getCurrentWallpaperFlow(albumId, ScreenType.BOTH)
-    ) { specific, both -> specific ?: both }
-        // Removing the shown image drops its record until the replacement is applied.
-        .scan(null as Wallpaper?) { last, current -> current ?: last }
+    private fun currentWallpaperFlow(albumId: String, screen: ScreenType): Flow<Wallpaper?> =
+        wallpaperRepository.getCurrentWallpaperFlow(albumId, screen)
+            // Removing the shown image drops its record until the replacement is applied.
+            .scan(null as Wallpaper?) { last, current -> current ?: last }
 }

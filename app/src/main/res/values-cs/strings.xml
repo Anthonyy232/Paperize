@@ -191,7 +191,6 @@
   <string name="import_permission_error">Přístup k tomuto výběru se nepodařilo zachovat. Vyberte soubory nebo složku znovu z dostupného umístění.</string>
   <string name="import_already_added">Tento výběr už v albu je.</string>
   <string name="delete_album_failed">Album se nepodařilo smazat. Zkuste to prosím znovu.</string>
-  <string name="deleting_album">Mazání…</string>
   <string name="delete_items_failed">Některé položky se nepodařilo odebrat. Zůstávají vybrané, abyste to mohli zkusit znovu.</string>
   <string name="album_empty_hint">Přidejte obrázky nebo složku a začněte budovat svou sbírku tapet.</string>
   <string name="folder_empty_title">Zatím žádné tapety</string>
