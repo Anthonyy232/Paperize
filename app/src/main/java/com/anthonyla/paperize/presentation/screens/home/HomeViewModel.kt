@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -52,7 +51,7 @@ class HomeViewModel @Inject constructor(
     /**
      * Wallpaper Paperize last applied for the home / lock screen, for the in-app preview.
      * Reading the source URI (rather than WallpaperManager.getDrawable) avoids the storage permission
-     * the preview would otherwise need. Falls back to the BOTH-mode record when home/lock are synced.
+     * the preview would otherwise need.
      */
     val currentHomeWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.HOME) { it.homeAlbumId }
 
@@ -134,10 +133,8 @@ class HomeViewModel @Inject constructor(
             .flatMapLatest { id -> if (id == null) flowOf(null) else currentWallpaperFlow(id, screen) }
             .stateWhileSubscribed(viewModelScope, null)
 
-    private fun currentWallpaperFlow(albumId: String, screen: ScreenType): Flow<Wallpaper?> = combine(
-        wallpaperRepository.getCurrentWallpaperFlow(albumId, screen),
-        wallpaperRepository.getCurrentWallpaperFlow(albumId, ScreenType.BOTH)
-    ) { specific, both -> specific ?: both }
-        // Removing the shown image drops its record until the replacement is applied.
-        .scan(null as Wallpaper?) { last, current -> current ?: last }
+    private fun currentWallpaperFlow(albumId: String, screen: ScreenType): Flow<Wallpaper?> =
+        wallpaperRepository.getCurrentWallpaperFlow(albumId, screen)
+            // Removing the shown image drops its record until the replacement is applied.
+            .scan(null as Wallpaper?) { last, current -> current ?: last }
 }

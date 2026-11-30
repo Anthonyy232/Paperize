@@ -112,12 +112,10 @@ class HomeViewModelTest {
         stored.value = stored.value.copy(homeEffects = stored.value.homeEffects.copy(blurPercentage = 60))
         runCurrent()
         verify(exactly = 1) { wallpapers.getCurrentWallpaperFlow("old", ScreenType.HOME) }
-        verify(exactly = 1) { wallpapers.getCurrentWallpaperFlow("old", ScreenType.BOTH) }
 
         stored.value = stored.value.copy(homeAlbumId = "new")
         runCurrent()
         verify(exactly = 1) { wallpapers.getCurrentWallpaperFlow("new", ScreenType.HOME) }
-        verify(exactly = 1) { wallpapers.getCurrentWallpaperFlow("new", ScreenType.BOTH) }
     }
 
     @Test fun `preview keeps the removed wallpaper until its replacement is applied`() = runTest {
