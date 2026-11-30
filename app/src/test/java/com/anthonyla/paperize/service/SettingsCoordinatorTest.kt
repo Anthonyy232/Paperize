@@ -150,6 +150,21 @@ class SettingsCoordinatorTest {
         verify(exactly = 1) { scheduler.resetAfterManualChange(any(), any(), any()) }
     }
 
+    @Test fun `leaving mid-edit still stops the jobs it turned off`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        lateinit var job: Job
+        coEvery { settings.updateScheduleSettings(any()) } coAnswers {
+            history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
+            job.cancel()
+            currentCoroutineContext().ensureActive()
+            stored
+        }
+        job = launch { coordinator.setChangerEnabled(false) }
+        job.join()
+        assertFalse(stored.enableChanger)
+        verify { scheduler.updateSchedules(stored, mode, onlyIfNotScheduled = true, runNewJobsNow = true) }
+    }
+
     @Test fun `turning the changer on with nothing to rotate leaves it off`() = runTest {
         history += ScheduleSettings(homeEnabled = true, lockEnabled = true)
         coordinator.setChangerEnabled(true)
