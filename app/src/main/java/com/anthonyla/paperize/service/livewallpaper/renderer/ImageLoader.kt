@@ -20,7 +20,7 @@ object EmptyImageLoader : ImageLoader {
 class ContentUriImageLoader(
     private val contentResolver: ContentResolver,
     private val uri: Uri,
-    private val scalingType: ScalingType = ScalingType.FILL
+    private val scalingType: ScalingType
 ) : ImageLoader {
     override fun load(targetWidth: Int, targetHeight: Int): Bitmap? = try {
         val source = ImageDecoder.createSource(contentResolver, uri)

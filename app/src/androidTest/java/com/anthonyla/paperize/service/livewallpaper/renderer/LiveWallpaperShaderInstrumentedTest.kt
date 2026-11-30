@@ -121,7 +121,7 @@ class LiveWallpaperShaderInstrumentedTest {
             val bitmap = solidBitmap(Color.WHITE)
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
-            val loader = ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(file))
+            val loader = ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(file), com.anthonyla.paperize.core.ScalingType.FILL)
             renderer.onSurfaceCreated(gl, config)
             renderer.onSurfaceChanged(gl, SIZE, SIZE)
             renderer.queueWallpaper(loader)
@@ -147,7 +147,7 @@ class LiveWallpaperShaderInstrumentedTest {
             val red = solidBitmap(Color.RED)
             replacement.outputStream().use { red.compress(Bitmap.CompressFormat.PNG, 100, it) }
             red.recycle()
-            renderer.queueWallpaper(ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(replacement)))
+            renderer.queueWallpaper(ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(replacement), com.anthonyla.paperize.core.ScalingType.FILL))
             val uploadBeforeResize = checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS))
             renderer.onSurfaceChanged(gl, SIZE, SIZE - 2)
             uploadBeforeResize()
@@ -319,7 +319,7 @@ class LiveWallpaperShaderInstrumentedTest {
             renderer.onSurfaceChanged(gl, SIZE, SIZE)
             renderer.updateEffects(com.anthonyla.paperize.domain.model.WallpaperEffects(enableBlur = true, blurPercentage = 100))
             renderer.queueWallpaper(
-                ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(file)),
+                ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(file), com.anthonyla.paperize.core.ScalingType.FILL),
                 skipCrossfade = true
             )
             checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS)).invoke()
