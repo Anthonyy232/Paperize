@@ -36,7 +36,7 @@ interface AlbumRepository {
         onProgress: (saved: Int, total: Int) -> Unit
     ): Boolean
 
-    /** Makes a folder match a complete scan of it. */
+    /** Makes a folder match a complete scan of it. An empty scan only removes images confirmed missing. */
     suspend fun syncFolderWallpapers(folderId: String, wallpapers: List<Wallpaper>)
 
     suspend fun removeWallpapersFromAlbum(albumId: String, wallpaperIds: List<String>)
@@ -51,6 +51,6 @@ interface AlbumRepository {
 
     suspend fun deleteAllAlbums()
 
-    /** Removes confirmed missing entries and updates covers in the same transaction. */
+    /** Removes folders and direct images confirmed missing and updates covers in the same transaction. */
     suspend fun pruneMissingEntries(albumId: String)
 }

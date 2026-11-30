@@ -14,14 +14,11 @@ interface WallpaperDao {
     @Query("SELECT uri FROM wallpapers WHERE albumId = :albumId AND folderId IS :folderId")
     suspend fun getUrisInCollection(albumId: String, folderId: String?): List<String>
 
-    @Query("DELETE FROM wallpapers WHERE albumId = :albumId AND folderId = :folderId AND uri IN (:uris)")
-    suspend fun deleteFolderWallpapersByUris(albumId: String, folderId: String, uris: List<String>): Int
+    @Query("DELETE FROM wallpapers WHERE albumId = :albumId AND folderId IS :folderId AND uri IN (:uris)")
+    suspend fun deleteUrisInCollection(albumId: String, folderId: String?, uris: List<String>): Int
 
     @Query("SELECT COALESCE(MAX(displayOrder), -1) FROM wallpapers WHERE albumId = :albumId")
     suspend fun getMaxOrder(albumId: String): Int
-
-    @Query("SELECT * FROM wallpapers WHERE albumId = :albumId AND (:afterId IS NULL OR id > :afterId) ORDER BY id LIMIT :limit")
-    suspend fun getWallpapersByAlbumPage(albumId: String, limit: Int, afterId: String?): List<WallpaperEntity>
 
     @Query("SELECT uri FROM wallpapers WHERE albumId = :albumId ORDER BY folderId IS NOT NULL, displayOrder, id LIMIT 1")
     suspend fun getAlbumCoverUri(albumId: String): String?

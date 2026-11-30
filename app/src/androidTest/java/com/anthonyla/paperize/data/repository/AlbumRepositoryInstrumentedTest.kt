@@ -267,12 +267,60 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals("content://photo-3" to "content://photo-3", covers())
     }
 
-    @Test fun syncFolderWallpapersKeepsRowsWhenScanIsEmpty() = runBlocking {
+    @Test fun anEmptyFolderScanRemovesOnlyImagesConfirmedMissing() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-        addFolder(listOf(testWallpaper("image-1", "album", uri = "content://photo-1", folderId = "folder")))
+        addFolder((1..2).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") })
+        addImages(listOf(testWallpaper("direct", "album", uri = "content://photo-1")))
 
         albums.syncFolderWallpapers("folder", emptyList())
-        assertEquals(1, db.wallpaperDao().getUrisInCollection("album", "folder").size)
+        assertEquals(2, db.wallpaperDao().getUrisInCollection("album", "folder").size)
+
+        missing = { it == "content://photo-1" }
+        albums.syncFolderWallpapers("folder", emptyList())
+        assertEquals(listOf("content://photo-2"), db.wallpaperDao().getUrisInCollection("album", "folder"))
+        assertEquals("content://photo-2", db.folderDao().getFolderById("folder")?.coverUri)
+        assertEquals(listOf("content://photo-1"), db.wallpaperDao().getUrisInCollection("album", null))
+
+        missing = { it == "content://photo-2" }
+        albums.syncFolderWallpapers("folder", emptyList())
+        assertTrue(db.wallpaperDao().getUrisInCollection("album", "folder").isEmpty())
+        assertNull(db.folderDao().getFolderById("folder")?.coverUri)
+    }
+
+    @Test fun cancellingAnEmptyFolderCheckRemovesNothing() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        addFolder((1..2).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") })
+        cancelSecondMissingCheck()
+
+        assertTrue(runCatching { albums.syncFolderWallpapers("folder", emptyList()) }.exceptionOrNull() is CancellationException)
+        assertEquals(2, db.wallpaperDao().getUrisInCollection("album", "folder").size)
+    }
+
+    @Test fun refreshChecksDirectImagesOneByOneButNotThoseOfAReadableFolder() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        val images = (1..3).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") }
+        addFolder(images)
+        addImages((1..2).map { testWallpaper("direct-$it", "album", uri = "content://direct-$it") })
+        val checked = mutableListOf<String>()
+        missing = {
+            checked += it
+            it == "content://direct-1"
+        }
+
+        albums.pruneMissingEntries("album")
+        albums.syncFolderWallpapers("folder", images.drop(1))
+        assertEquals(listOf(testFolder().uri, "content://direct-1", "content://direct-2"), checked.sorted())
+        assertEquals(listOf("image-2", "image-3", "direct-2"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
+    }
+
+    @Test fun pruningRemovesAMissingFolderWithItsImages() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        addFolder(listOf(testWallpaper("image", "album", uri = "content://photo", folderId = "folder")))
+        missing = { it == testFolder().uri }
+
+        albums.pruneMissingEntries("album")
+        assertNull(db.folderDao().getFolderById("folder"))
+        assertTrue(db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").isEmpty())
     }
 
     @Test fun removedFolderImageStaysOutOfRescansUntilRestoredInPlace() = runBlocking {
@@ -315,21 +363,14 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals(listOf("again"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
     }
 
-    @Test fun cleanupHandlesDuplicateUrisAndConcurrentReorderingWithoutTouchingOtherAlbums() = runBlocking {
+    @Test fun cleanupHandlesManyImagesAndDuplicateUrisWithoutTouchingOtherAlbums() = runBlocking {
         val uri = "content://photo"
         db.albumDao().insertAlbum(AlbumEntity("one", "One", uri, 0L, 0L))
         db.albumDao().insertAlbum(AlbumEntity("two", "Two", null, 0L, 0L))
         val image = testWallpaper("first", "one", uri = uri).toEntity()
-        db.wallpaperDao().insertWallpapers((0..504).map { image.copy(id = "missing-$it") })
-        db.wallpaperDao().insertWallpapers(listOf(image.copy(id = "other-album", albumId = "two")))
-        var checked = 0
-        missing = {
-            if (checked++ == 0) {
-                // Move an unread image before the first page while that page is being scanned.
-                db.openHelper.writableDatabase.execSQL("UPDATE wallpapers SET displayOrder = -1 WHERE id = 'missing-99'")
-            }
-            true
-        }
+        db.wallpaperDao().insertWallpapers((1..501).map { image.copy(id = "missing-$it", uri = "$uri-$it") })
+        db.wallpaperDao().insertWallpapers(listOf(image, image.copy(id = "duplicate"), image.copy(id = "other-album", albumId = "two")))
+        missing = { true }
 
         albums.pruneMissingEntries("one")
         assertEquals(0, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("one").size)
@@ -340,15 +381,19 @@ class AlbumRepositoryInstrumentedTest {
     @Test fun cancelledCleanupDoesNotLeavePartialDeletions() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", "content://1"))
         db.wallpaperDao().insertWallpapers(listOf("1", "2").map { testWallpaper(it, "album", uri = "content://$it").toEntity() })
+        cancelSecondMissingCheck()
+
+        assertTrue(runCatching { albums.pruneMissingEntries("album") }.exceptionOrNull() is CancellationException)
+        assertEquals(2, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
+        assertEquals("content://1", db.albumDao().getAlbumById("album")?.coverUri)
+    }
+
+    private fun cancelSecondMissingCheck() {
         var checked = 0
         missing = {
             if (++checked == 2) throw CancellationException()
             true
         }
-
-        assertTrue(runCatching { albums.pruneMissingEntries("album") }.exceptionOrNull() is CancellationException)
-        assertEquals(2, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
-        assertEquals("content://1", db.albumDao().getAlbumById("album")?.coverUri)
     }
 
     private suspend fun addImages(images: List<Wallpaper>) = albums.addWallpapersToAlbum("album", images) { _, _ -> }
