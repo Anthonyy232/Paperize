@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.presentation.screens.wallpaper_view
 
+import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,13 +34,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.anthonyla.paperize.R
@@ -61,6 +65,20 @@ fun WallpaperViewScreen(
     val shuffleEnabled by viewModel.shuffleEnabled.collectAsStateWithLifecycle()
     var showApplyDialog by rememberSaveable { mutableStateOf(false) }
     var continueFromHere by rememberSaveable { mutableStateOf(false) }
+
+    // black in both themes; keyed on the colours because a theme change resets the icons
+    // resumed only: two viewers can be composed during a transition
+    val view = LocalView.current
+    LifecycleResumeEffect(view, MaterialTheme.colorScheme) {
+        val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        val themeLightBars = controller.isAppearanceLightStatusBars
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+        onPauseOrDispose {
+            controller.isAppearanceLightStatusBars = themeLightBars
+            controller.isAppearanceLightNavigationBars = themeLightBars
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
