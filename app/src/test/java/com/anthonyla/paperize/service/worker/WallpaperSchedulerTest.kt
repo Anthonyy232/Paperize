@@ -3,7 +3,6 @@
 package com.anthonyla.paperize.service.worker
 
 import android.content.Context
-import android.util.Log
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.Operation
 import androidx.work.PeriodicWorkRequest
@@ -15,7 +14,6 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
-import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -35,9 +33,7 @@ class WallpaperSchedulerTest {
     @Before
     fun setUp() {
         mockkObject(WorkManager.Companion)
-        mockkStatic(Log::class)
         every { WorkManager.getInstance(context) } returns workManager
-        every { Log.d(any(), any()) } returns 0
         every { workManager.enqueueUniquePeriodicWork(any(), any(), any()) } answers {
             enqueued += Triple(firstArg(), secondArg(), thirdArg())
             operation
