@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,26 +43,42 @@ class ChangeWallpaperUseCaseTest {
     }
 
     @Test
-    fun `cancelled rendering restores the dequeued item without retrying`() = runTest {
-        val wallpaper = testWallpaper("image", "album")
+    fun `cancelling restores the whole queue in its original order`() = runTest {
         val rendering = CompletableDeferred<Unit>()
-        var restored = false
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } returns wallpaper
-        coEvery { renderer.render(wallpaper, ScreenType.HOME, any()) } coAnswers {
+        val images = List(4) { testWallpaper("$it", "album") }
+        val queue = ArrayDeque(images)
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } answers { queue.removeFirst() }
+        coEvery { renderer.render(any(), ScreenType.HOME, any()) } returns null
+        coEvery { renderer.render(images[2], ScreenType.HOME, any()) } coAnswers {
             rendering.complete(Unit)
             awaitCancellation()
         }
-        coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, "image") } coAnswers {
+        coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, any()) } coAnswers {
             yield()
-            restored = true
+            queue.addFirst(images[thirdArg<String>().toInt()])
         }
 
         val change = launch { useCase("album", ScreenType.HOME, ScheduleSettings()) }
         rendering.await()
         change.cancelAndJoin()
 
-        assertTrue(restored)
-        coVerify(exactly = 1) { repository.getAndDequeueWallpaper("album", ScreenType.HOME) }
+        assertEquals(images, queue)
+    }
+
+    @Test
+    fun `failing to restore one unreadable item does not lose the others`() = runTest {
+        val images = List(Constants.MAX_WALLPAPER_LOAD_RETRIES) { testWallpaper("$it", "album") }
+        val restored = mutableListOf<String>()
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } returnsMany images
+        coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, capture(restored)) } throws
+            IllegalStateException("Restore failed") andThen Unit
+
+        mockkStatic(Log::class) {
+            every { Log.e(any(), any(), any()) } returns 0
+            assertNull(useCase.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
+        }
+
+        assertEquals(images.map { it.id }.reversed(), restored)
     }
 
     @Test

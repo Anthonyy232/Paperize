@@ -158,7 +158,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             )
         }
 
-        /** Null while no wallpaper is readable. Queue and database errors reach the controller. */
+        /** Null while no wallpaper is readable. */
         private suspend fun openNextWallpaper(): ImageLoader? {
             // In STATIC mode the static wallpaper worker owns HOME/LOCK; the engine stays empty.
             if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return EmptyImageLoader

@@ -309,7 +309,7 @@ class AlbumRepositoryInstrumentedTest {
     }
 
     private suspend fun dequeue(shuffle: Boolean) =
-        change.dequeueNext("album", ScreenType.HOME, shuffle)
+        checkNotNull(change.dequeueReadable("album", ScreenType.HOME, shuffle) { it })
 
     private fun prepared(wallpaper: Wallpaper, shuffle: Boolean) =
         PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, ScreenType.HOME, shuffle)
