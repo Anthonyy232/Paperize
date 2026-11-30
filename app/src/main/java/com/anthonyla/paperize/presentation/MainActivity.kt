@@ -11,9 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.anthonyla.paperize.presentation.common.navigation.HomeRoute
 import com.anthonyla.paperize.presentation.common.navigation.NavigationGraph
-import com.anthonyla.paperize.presentation.common.navigation.StartupRoute
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -42,7 +40,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     currentSettings?.let { settings ->
                         NavigationGraph(
-                            startDestination = if (settings.firstLaunch) StartupRoute else HomeRoute,
+                            firstLaunch = settings.firstLaunch,
                             animate = settings.animate,
                             onFirstLaunchComplete = settingsViewModel::completeFirstLaunch
                         )
