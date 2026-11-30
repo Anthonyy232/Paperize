@@ -55,22 +55,19 @@ fun getDeviceScreenSize(context: Context): Size {
     // over currentWindowMetrics so a scheduled change while a landscape game is foregrounded
     // cannot permanently rotate and over-crop the wallpaper bitmap.
     val displayManager = context.getSystemService(DisplayManager::class.java)
-    val builtInDisplays = displayManager
-        ?.getDisplays(BUILT_IN_DISPLAY_CATEGORY)
-        .orEmpty()
+    val builtInDisplays = displayManager.getDisplays(BUILT_IN_DISPLAY_CATEGORY)
     val candidateDisplays = if (builtInDisplays.isNotEmpty()) {
         // Android 17+ returns all built-in panels, including currently inactive panels.
         builtInDisplays.asSequence()
     } else {
         // Compatibility fallback for releases where the built-in category is unknown.
         // Exclude presentation and app-owned virtual displays.
-        displayManager?.displays
-            ?.asSequence()
-            ?.filter { display ->
+        displayManager.displays
+            .asSequence()
+            .filter { display ->
                 display.flags and Display.FLAG_PRESENTATION == 0 &&
                     display.flags and Display.FLAG_PRIVATE == 0
             }
-            .orEmpty()
     }
     val supportedModes = candidateDisplays
         .flatMap { display ->
