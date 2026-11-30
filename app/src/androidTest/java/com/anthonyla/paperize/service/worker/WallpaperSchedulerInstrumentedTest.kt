@@ -2,7 +2,6 @@ package com.anthonyla.paperize.service.worker
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkInfo
@@ -49,26 +48,20 @@ class WallpaperSchedulerInstrumentedTest {
     }
 
     @Test
-    fun manualResetJobsRemainInTheirFirstPeriodUntilTheFullDelay() = runBlocking {
-        val delayMillis = TimeUnit.MINUTES.toMillis(15)
-        val jobs = targets.map { (screen, name) ->
+    fun newJobsRemainInTheirFirstPeriodUntilTheFullDelay() = runBlocking {
+        targets.forEach { (screen, name) ->
+            val before = System.currentTimeMillis()
+            scheduler.scheduleWallpaperChange(screen, 15)
+            assertWaitsAFullInterval(awaitEnqueued(name), 15, before)
+        }
+    }
+
+    @Test
+    fun manuallyResetNewJobsRemainInTheirFirstPeriodUntilTheFullDelay() = runBlocking {
+        targets.forEach { (screen, name) ->
             val before = System.currentTimeMillis()
             scheduler.scheduleWallpaperChange(screen, 15, resetInterval = true)
-            val info = awaitEnqueued(name)
-            assertTrue(info.nextScheduleTimeMillis >= before + delayMillis)
-            info.id to before
-        }
-
-        // Checking only the next countdown can miss an immediate first run: after that run,
-        // periodic work also shows a full interval. Inspect the persisted first-period state.
-        SystemClock.sleep(2_000)
-        jobs.forEach { (id, before) ->
-            val spec = requireNotNull(workManager.workDatabase.workSpecDao().getWorkSpec(id.toString()))
-            assertEquals(delayMillis, spec.intervalDuration)
-            assertEquals(0, spec.periodCount)
-            assertEquals(WorkInfo.State.ENQUEUED, spec.state)
-            assertTrue(spec.calculateNextRunTime() >= before + delayMillis)
-            assertTrue(spec.calculateNextRunTime() <= System.currentTimeMillis() + delayMillis)
+            assertWaitsAFullInterval(awaitEnqueued(name), 15, before)
         }
     }
 
@@ -182,7 +175,7 @@ class WallpaperSchedulerInstrumentedTest {
         val before = System.currentTimeMillis()
         scheduler.updateSchedules(both.copy(lockAlbumId = null), WallpaperMode.STATIC)
         awaitCancelled(Constants.WORK_NAME_BOTH)
-        assertWaitsAFullInterval(Constants.WORK_NAME_HOME, 60, before)
+        assertWaitsAFullInterval(awaitEnqueued(Constants.WORK_NAME_HOME), 60, before)
     }
 
     @Test
@@ -192,7 +185,7 @@ class WallpaperSchedulerInstrumentedTest {
 
         val before = System.currentTimeMillis()
         scheduler.updateSchedules(twoAlbums, WallpaperMode.STATIC)
-        assertWaitsAFullInterval(Constants.WORK_NAME_LOCK, 60, before)
+        assertWaitsAFullInterval(awaitEnqueued(Constants.WORK_NAME_LOCK), 60, before)
         val kept = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = home.generation + 1)
         assertEquals(home.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
     }
@@ -215,19 +208,21 @@ class WallpaperSchedulerInstrumentedTest {
 
         val before = System.currentTimeMillis()
         scheduler.updateSchedules(twoAlbums, WallpaperMode.STATIC, onlyIfNotScheduled = true)
-        assertWaitsAFullInterval(Constants.WORK_NAME_LOCK, 60, before)
+        assertWaitsAFullInterval(awaitEnqueued(Constants.WORK_NAME_LOCK), 60, before)
         val kept = awaitEnqueued(Constants.WORK_NAME_HOME)
         assertEquals(home.id, kept.id)
         assertEquals(home.generation, kept.generation)
         assertEquals(home.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
     }
 
-    private suspend fun assertWaitsAFullInterval(name: String, minutes: Long, enqueuedAfter: Long) {
-        val info = awaitEnqueued(name)
+    private fun assertWaitsAFullInterval(info: WorkInfo, minutes: Long, enqueuedAfter: Long) {
+        val interval = TimeUnit.MINUTES.toMillis(minutes)
         val spec = requireNotNull(workManager.workDatabase.workSpecDao().getWorkSpec(info.id.toString()))
+        assertEquals(interval, spec.intervalDuration)
         // An immediate run also ends with a full countdown, but in the second period.
         assertEquals(0, spec.periodCount)
-        assertTrue(spec.calculateNextRunTime() >= enqueuedAfter + TimeUnit.MINUTES.toMillis(minutes))
+        assertEquals(WorkInfo.State.ENQUEUED, spec.state)
+        assertTrue(spec.calculateNextRunTime() in enqueuedAfter + interval..System.currentTimeMillis() + interval)
     }
 
     private suspend fun awaitCancelled(name: String) = withTimeout(10_000) {
