@@ -63,13 +63,13 @@ class SettingsCoordinator @Inject constructor(
     }
 
     /**
-     * Pause or resume rotation. Resuming keeps any countdown that is still scheduled.
+     * Pause or resume rotation. Resuming changes the wallpaper at once, or keeps any countdown that is still scheduled.
      * Returns true when live mode is on but Paperize is not the active live wallpaper.
      */
     suspend fun setChangerEnabled(enabled: Boolean): Boolean = mutex.withLock {
         val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled) }
         val mode = settingsRepository.getWallpaperMode()
-        scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true)
+        scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true, runNewJobsNow = true)
         settings.isRotating(mode) && mode == WallpaperMode.LIVE && !PaperizeLiveWallpaperService.isActive(context)
     }
 

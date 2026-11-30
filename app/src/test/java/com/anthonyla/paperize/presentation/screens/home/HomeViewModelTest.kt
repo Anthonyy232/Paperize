@@ -93,7 +93,7 @@ class HomeViewModelTest {
             if (stored.value.homeIntervalMinutes == 45 && !stored.value.enableChanger) firstSchedule.await()
             WallpaperMode.STATIC
         }
-        every { scheduler.updateSchedules(any(), any(), any()) } answers { scheduled.add(firstArg<ScheduleSettings>().enableChanger) }
+        every { scheduler.updateSchedules(any(), any(), any(), any()) } answers { scheduled.add(firstArg<ScheduleSettings>().enableChanger) }
         viewModel.updateScheduleSettings { it.copy(homeIntervalMinutes = 45) }
         runCurrent()
         viewModel.setChangerEnabled(true)

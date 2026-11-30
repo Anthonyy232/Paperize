@@ -57,6 +57,17 @@ class SettingsCoordinatorTest {
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
+    @Test fun `only turning the changer on runs its new jobs at once`() = runTest {
+        history += ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
+        coordinator.setChangerEnabled(true)
+        verify { scheduler.updateSchedules(stored, mode, onlyIfNotScheduled = true, runNewJobsNow = true) }
+
+        coordinator.selectAlbum(ScreenType.LOCK, "b")
+        coordinator.updateScheduleSettings { it.copy(separateSchedules = true) }
+        coordinator.selectAlbum(ScreenType.HOME, null)
+        verify(exactly = 1) { scheduler.updateSchedules(any(), any(), any(), runNewJobsNow = true) }
+    }
+
     @Test fun `selecting the first of two albums changes only that screen`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true)
         coordinator.selectAlbum(ScreenType.LOCK, "a")
@@ -105,6 +116,6 @@ class SettingsCoordinatorTest {
         coordinator.deleteAlbum("b")
         assertEquals(initial, stored)
         coVerify { albums.deleteAlbum("b") }
-        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any()) }
+        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any()) }
     }
 }
