@@ -53,7 +53,7 @@ class AlbumRepositoryInstrumentedTest {
             fail("Expected cancellation")
         } catch (_: CancellationException) { }
         assertEquals(0, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
-        assertNull(db.folderDao().getFolderWithWallpapers("folder").first())
+        assertNull(db.folderDao().getFolderWithWallpapersFlow("folder").first())
         assertNull(db.albumDao().getAlbumById("album")?.coverUri)
     }
 
@@ -64,7 +64,7 @@ class AlbumRepositoryInstrumentedTest {
 
         assertEquals(
             listOf(AlbumSummary("new", "New", null, 0), AlbumSummary("old", "Old", null, 2)),
-            albums.getAlbumSummaries().first()
+            albums.getAlbumSummariesFlow().first()
         )
     }
 
@@ -268,13 +268,13 @@ class AlbumRepositoryInstrumentedTest {
         val removed = albums.removeWallpaper("image-2")!!
 
         albums.syncFolderWallpapers("album", "folder", images)
-        val folder = albums.getFolderById("folder").first()!!
+        val folder = albums.getFolderByIdFlow("folder").first()!!
         assertEquals(setOf("image-1", "image-3"), folder.wallpapers.map { it.id }.toSet())
         assertEquals(listOf(removed), folder.removedWallpapers)
 
         albums.restoreWallpaper(removed)
         assertEquals(listOf("image-1", "image-2", "image-3"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
-        assertTrue(albums.getFolderById("folder").first()!!.removedWallpapers.isEmpty())
+        assertTrue(albums.getFolderByIdFlow("folder").first()!!.removedWallpapers.isEmpty())
     }
 
     @Test fun rescanForgetsRemovedImagesWhoseFilesAreGone() = runBlocking {
@@ -284,7 +284,7 @@ class AlbumRepositoryInstrumentedTest {
         albums.removeWallpaper("image-1")
 
         albums.syncFolderWallpapers("album", "folder", images.drop(1))
-        assertTrue(albums.getFolderById("folder").first()!!.removedWallpapers.isEmpty())
+        assertTrue(albums.getFolderByIdFlow("folder").first()!!.removedWallpapers.isEmpty())
         // The file coming back later is a new image, not a removed one.
         albums.syncFolderWallpapers("album", "folder", images)
         assertEquals(2, db.wallpaperDao().getUrisInCollection("album", "folder").size)

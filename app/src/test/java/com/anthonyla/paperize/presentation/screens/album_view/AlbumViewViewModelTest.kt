@@ -34,7 +34,7 @@ class AlbumViewViewModelTest {
     @get:Rule val viewModelRule = ViewModelTestRule()
 
     @Before fun setUp() {
-        every { albums.getAlbumById("album") } returns flowOf(testAlbum("album"))
+        every { albums.getAlbumByIdFlow("album") } returns flowOf(testAlbum("album"))
         val savedState = SavedStateHandle()
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<AlbumRoute>() } returns AlbumRoute("album")

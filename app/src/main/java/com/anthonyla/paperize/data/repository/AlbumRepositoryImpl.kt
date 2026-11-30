@@ -35,14 +35,14 @@ class AlbumRepositoryImpl @Inject constructor(
         private const val WALLPAPER_BATCH_SIZE = 500
     }
 
-    override fun getAlbumSummaries(): Flow<List<AlbumSummary>> =
-        albumDao.getAlbumSummaries()
+    override fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>> =
+        albumDao.getAlbumSummariesFlow()
 
-    override fun getAlbumById(albumId: String): Flow<Album?> =
-        albumDao.getAlbumWithDetails(albumId).map { it?.toDomainModel() }
+    override fun getAlbumByIdFlow(albumId: String): Flow<Album?> =
+        albumDao.getAlbumWithDetailsFlow(albumId).map { it?.toDomainModel() }
 
-    override fun getFolderById(folderId: String): Flow<Folder?> =
-        folderDao.getFolderWithWallpapers(folderId).map { it?.toDomainModel() }
+    override fun getFolderByIdFlow(folderId: String): Flow<Folder?> =
+        folderDao.getFolderWithWallpapersFlow(folderId).map { it?.toDomainModel() }
 
     override suspend fun getFolderSummaries(albumId: String): List<FolderSummary> =
         folderDao.getFoldersByAlbum(albumId).map { it.toSummary() }
@@ -55,7 +55,7 @@ class AlbumRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteAlbum(albumId: String) {
-        albumDao.deleteAlbumById(albumId)
+        albumDao.deleteAlbum(albumId)
     }
 
     override suspend fun addWallpapersToAlbum(
@@ -90,9 +90,9 @@ class AlbumRepositoryImpl @Inject constructor(
         // An empty scan can be an unavailable provider, so it removes nothing.
         val stale = if (scanned.isEmpty()) emptyList()
             else wallpaperDao.getUrisInCollection(albumId, folderId).filterNot { it in scanned }
-        val excluded = excludedDao.getUris(folderId).toHashSet()
+        val excluded = excludedDao.getExcludedUris(folderId).toHashSet()
         if (scanned.isNotEmpty()) excluded.filterNot { it in scanned }.chunked(WALLPAPER_BATCH_SIZE).forEach {
-            excludedDao.deleteUris(folderId, it)
+            excludedDao.deleteExcludedUris(folderId, it)
         }
         var removed = 0
         stale.chunked(WALLPAPER_BATCH_SIZE).forEach {
@@ -116,7 +116,7 @@ class AlbumRepositoryImpl @Inject constructor(
             .mapIndexed { index, wallpaper -> wallpaper.copy(displayOrder = firstOrder + index) }
         if (additions.isEmpty()) return 0
         insertWallpapersChunked(additions, onProgress)
-        queueDao.clearAllQueues(albumId)
+        queueDao.clearAlbumQueues(albumId)
         return additions.size
     }
 
@@ -147,7 +147,7 @@ class AlbumRepositoryImpl @Inject constructor(
 
     override suspend fun removeWallpaper(wallpaperId: String): Wallpaper? = database.withTransaction {
         val wallpaper = wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel() ?: return@withTransaction null
-        wallpaper.folderId?.let { excludedDao.insert(wallpaper.toExcludedEntity(it)) }
+        wallpaper.folderId?.let { excludedDao.insertExcludedWallpaper(wallpaper.toExcludedEntity(it)) }
         removeWallpapersFromAlbum(wallpaper.albumId, listOf(wallpaperId))
         wallpaper
     }
@@ -155,11 +155,11 @@ class AlbumRepositoryImpl @Inject constructor(
     override suspend fun restoreWallpaper(wallpaper: Wallpaper) = database.withTransaction {
         val albumId = wallpaper.albumId
         val folderId = wallpaper.folderId
-        if (folderId != null) excludedDao.deleteUris(folderId, listOf(wallpaper.uri))
+        if (folderId != null) excludedDao.deleteExcludedUris(folderId, listOf(wallpaper.uri))
         // The same image can be imported again before an undo.
         if (wallpaper.uri in wallpaperDao.getUrisInCollection(albumId, folderId)) return@withTransaction
         wallpaperDao.insertWallpapers(listOf(wallpaper.toEntity()))
-        queueDao.clearAllQueues(albumId)
+        queueDao.clearAlbumQueues(albumId)
         refreshAlbum(albumId)
     }
 

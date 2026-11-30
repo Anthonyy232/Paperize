@@ -17,11 +17,11 @@ interface AlbumDao {
         FROM albums a
         ORDER BY a.modifiedAt DESC
     """)
-    fun getAlbumSummaries(): Flow<List<AlbumSummary>>
+    fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>>
 
     @Transaction
     @Query("SELECT * FROM albums WHERE id = :albumId")
-    fun getAlbumWithDetails(albumId: String): Flow<AlbumWithDetails?>
+    fun getAlbumWithDetailsFlow(albumId: String): Flow<AlbumWithDetails?>
 
     @Query("SELECT * FROM albums WHERE id = :albumId")
     suspend fun getAlbumById(albumId: String): AlbumEntity?
@@ -30,7 +30,7 @@ interface AlbumDao {
     suspend fun insertAlbum(album: AlbumEntity)
 
     @Query("DELETE FROM albums WHERE id = :albumId")
-    suspend fun deleteAlbumById(albumId: String)
+    suspend fun deleteAlbum(albumId: String)
 
     @Query("UPDATE albums SET coverUri = :coverUri, modifiedAt = :modifiedAt WHERE id = :albumId")
     suspend fun updateAlbumCover(albumId: String, coverUri: String?, modifiedAt: Long)

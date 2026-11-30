@@ -84,7 +84,7 @@ class WallpaperRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearAllQueues() {
-        wallpaperQueueDao.deleteAllQueueItems()
+        wallpaperQueueDao.clearAllQueues()
     }
 
     override fun getCurrentWallpaperFlow(albumId: String, screenType: ScreenType): Flow<Wallpaper?> =

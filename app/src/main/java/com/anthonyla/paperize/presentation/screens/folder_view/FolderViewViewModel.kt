@@ -29,7 +29,7 @@ class FolderViewViewModel @Inject constructor(
 
     private val folderId = savedStateHandle.toRoute<FolderRoute>().folderId
 
-    val folder: StateFlow<Folder?> = albumRepository.getFolderById(folderId)
+    val folder: StateFlow<Folder?> = albumRepository.getFolderByIdFlow(folderId)
         .stateWhileSubscribed(viewModelScope, null)
 
     private val _isRefreshing = MutableStateFlow(false)

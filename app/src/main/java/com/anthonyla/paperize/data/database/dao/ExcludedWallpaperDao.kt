@@ -9,11 +9,11 @@ import com.anthonyla.paperize.data.database.entities.ExcludedWallpaperEntity
 @Dao
 interface ExcludedWallpaperDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(entity: ExcludedWallpaperEntity)
+    suspend fun insertExcludedWallpaper(entity: ExcludedWallpaperEntity)
 
     @Query("SELECT uri FROM excluded_wallpapers WHERE folderId = :folderId")
-    suspend fun getUris(folderId: String): List<String>
+    suspend fun getExcludedUris(folderId: String): List<String>
 
     @Query("DELETE FROM excluded_wallpapers WHERE folderId = :folderId AND uri IN (:uris)")
-    suspend fun deleteUris(folderId: String, uris: List<String>)
+    suspend fun deleteExcludedUris(folderId: String, uris: List<String>)
 }

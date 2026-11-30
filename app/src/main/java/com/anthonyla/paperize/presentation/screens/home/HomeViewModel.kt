@@ -40,7 +40,7 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     val albums: StateFlow<List<AlbumSummary>> =
-        albumRepository.getAlbumSummaries().stateWhileSubscribed(viewModelScope, emptyList())
+        albumRepository.getAlbumSummariesFlow().stateWhileSubscribed(viewModelScope, emptyList())
 
     val scheduleSettings: StateFlow<ScheduleSettings> =
         settingsRepository.getScheduleSettingsFlow().stateWhileSubscribed(viewModelScope, ScheduleSettings())

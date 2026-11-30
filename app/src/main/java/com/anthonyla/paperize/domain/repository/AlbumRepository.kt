@@ -8,11 +8,11 @@ import com.anthonyla.paperize.domain.model.FolderSummary
 import kotlinx.coroutines.flow.Flow
 
 interface AlbumRepository {
-    fun getAlbumSummaries(): Flow<List<AlbumSummary>>
+    fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>>
 
-    fun getAlbumById(albumId: String): Flow<Album?>
+    fun getAlbumByIdFlow(albumId: String): Flow<Album?>
 
-    fun getFolderById(folderId: String): Flow<Folder?>
+    fun getFolderByIdFlow(folderId: String): Flow<Folder?>
 
     suspend fun getFolderSummaries(albumId: String): List<FolderSummary>
 

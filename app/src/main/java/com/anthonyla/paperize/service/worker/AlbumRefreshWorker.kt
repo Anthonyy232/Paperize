@@ -22,7 +22,7 @@ class AlbumRefreshWorker @AssistedInject constructor(
 
     /** Prune missing items and pick up new folder files. One failing album or folder does not stop the rest. */
     override suspend fun doWork(): Result {
-        albumRepository.getAlbumSummaries().first().forEach { album ->
+        albumRepository.getAlbumSummariesFlow().first().forEach { album ->
             runCatchingCancellable { albumRepository.pruneMissingEntries(album.id) }
                 .onFailure { Log.e(TAG, "Error validating album '${album.name}'", it) }
 
