@@ -1,7 +1,9 @@
 package com.anthonyla.paperize.presentation.common
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,3 +27,16 @@ fun ViewModel.launchBusy(busy: MutableStateFlow<Boolean>, block: suspend () -> U
         }
     }
 }
+
+/** Runs a settings [write], logging one that storage refuses. */
+fun ViewModel.launchWrite(write: suspend () -> Unit) {
+    viewModelScope.launch {
+        try {
+            write()
+        } catch (e: IOException) {
+            Log.e(TAG, "Could not save settings", e)
+        }
+    }
+}
+
+private const val TAG = "ViewModel"

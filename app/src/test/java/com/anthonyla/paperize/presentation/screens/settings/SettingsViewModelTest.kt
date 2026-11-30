@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.presentation.screens.settings
 
+import android.util.Log
 import androidx.lifecycle.ViewModelStore
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
@@ -10,6 +11,7 @@ import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.service.SettingsCoordinator
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import io.mockk.*
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -84,5 +86,24 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertFalse(viewModel.resetFailed.value)
         coVerify(exactly = 1) { settings.clearAllSettings() }
+    }
+
+    @Test fun `a failed write is logged and the next one still runs`() = runTest {
+        val failure = IOException("Disk full")
+        coEvery { settings.updateDarkMode(any()) } throws failure
+        coEvery { settings.updateDynamicTheming(any()) } throws failure
+        coEvery { settings.updateAnimate(any()) } throws failure
+        coEvery { settings.completeFirstLaunch() } throws failure
+        viewModel.updateDarkMode(true)
+        viewModel.updateDynamicTheming(true)
+        viewModel.updateAnimate(false)
+        viewModel.completeFirstLaunch()
+        advanceUntilIdle()
+        verify(exactly = 4) { Log.e(any(), any(), failure) }
+
+        coEvery { settings.updateDarkMode(any()) } just Runs
+        viewModel.updateDarkMode(false)
+        advanceUntilIdle()
+        coVerify { settings.updateDarkMode(false) }
     }
 }

@@ -13,6 +13,7 @@ import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.usecase.CreateAlbumUseCase
+import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import com.anthonyla.paperize.service.SettingsCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -69,7 +70,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         // Launched in order so later edits queue behind this check in the coordinator.
-        viewModelScope.launch { coordinator.reconcileOnOpen() }
+        launchWrite { coordinator.reconcileOnOpen() }
     }
 
     fun dismissLiveWallpaperPrompt() {
@@ -82,19 +83,17 @@ class HomeViewModel @Inject constructor(
         onFailure = { R.string.album_create_failed }
     )
 
-    fun selectAlbum(screen: ScreenType, album: AlbumSummary?) {
-        viewModelScope.launch { coordinator.selectAlbum(screen, album?.id) }
-    }
+    fun selectAlbum(screen: ScreenType, album: AlbumSummary?) =
+        launchWrite { coordinator.selectAlbum(screen, album?.id) }
 
     fun setChangerEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        launchWrite {
             if (coordinator.setChangerEnabled(enabled)) _showLiveWallpaperPrompt.value = true
         }
     }
 
-    fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) {
-        viewModelScope.launch { coordinator.updateScheduleSettings(edit) }
-    }
+    fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) =
+        launchWrite { coordinator.updateScheduleSettings(edit) }
 
     fun changeWallpaperNow() = coordinator.changeWallpaperNow()
 

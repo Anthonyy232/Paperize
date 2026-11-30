@@ -8,6 +8,7 @@ import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.presentation.common.launchBusy
+import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import com.anthonyla.paperize.service.SettingsCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -37,21 +37,13 @@ class SettingsViewModel @Inject constructor(
     private val _resetFailed = MutableStateFlow(false)
     val resetFailed = _resetFailed.asStateFlow()
 
-    fun updateDarkMode(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.updateDarkMode(enabled) }
-    }
+    fun updateDarkMode(enabled: Boolean) = launchWrite { settingsRepository.updateDarkMode(enabled) }
 
-    fun updateDynamicTheming(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.updateDynamicTheming(enabled) }
-    }
+    fun updateDynamicTheming(enabled: Boolean) = launchWrite { settingsRepository.updateDynamicTheming(enabled) }
 
-    fun updateAnimate(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.updateAnimate(enabled) }
-    }
+    fun updateAnimate(enabled: Boolean) = launchWrite { settingsRepository.updateAnimate(enabled) }
 
-    fun completeFirstLaunch() {
-        viewModelScope.launch { settingsRepository.completeFirstLaunch() }
-    }
+    fun completeFirstLaunch() = launchWrite { settingsRepository.completeFirstLaunch() }
 
     fun switchWallpaperMode(newMode: WallpaperMode, onSuccess: () -> Unit = {}) = resetData(newMode, onSuccess)
 

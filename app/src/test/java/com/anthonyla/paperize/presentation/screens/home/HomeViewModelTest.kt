@@ -2,6 +2,7 @@ package com.anthonyla.paperize.presentation.screens.home
 
 import com.anthonyla.paperize.testAlbumSummary
 import com.anthonyla.paperize.testWallpaper
+import android.util.Log
 import androidx.lifecycle.ViewModelStore
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
@@ -18,6 +19,7 @@ import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.service.SettingsCoordinator
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import io.mockk.*
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -168,5 +170,27 @@ class HomeViewModelTest {
         viewModel.removeCurrentWallpaper(shown)
         advanceUntilIdle()
         verify { coordinator.changeWallpaperNow(ScreenType.BOTH) }
+    }
+
+    @Test fun `a failed write is logged and the next one still runs`() = runTest {
+        val failure = IOException("Disk full")
+        val coordinator = mockk<SettingsCoordinator>()
+        coEvery { coordinator.reconcileOnOpen() } throws failure
+        coEvery { coordinator.selectAlbum(any(), any()) } throws failure
+        coEvery { coordinator.setChangerEnabled(any()) } throws failure
+        coEvery { coordinator.updateScheduleSettings(any()) } throws failure
+        val viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, coordinator)
+        store.put("failing", viewModel)
+        viewModel.selectAlbum(ScreenType.HOME, null)
+        viewModel.setChangerEnabled(true)
+        viewModel.updateScheduleSettings { it }
+        advanceUntilIdle()
+        verify(exactly = 4) { Log.e(any(), any(), failure) }
+        assertFalse(viewModel.showLiveWallpaperPrompt.value)
+
+        coEvery { coordinator.setChangerEnabled(any()) } returns true
+        viewModel.setChangerEnabled(true)
+        advanceUntilIdle()
+        assertTrue(viewModel.showLiveWallpaperPrompt.value)
     }
 }
