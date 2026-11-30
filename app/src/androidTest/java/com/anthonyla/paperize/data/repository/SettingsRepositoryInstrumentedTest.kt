@@ -1,9 +1,7 @@
 package com.anthonyla.paperize.data.repository
 
 import android.content.Context
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
@@ -12,6 +10,7 @@ import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -20,10 +19,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettingsRepositoryInstrumentedTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val preferences = SettingsRepositoryImpl(context)
+
     @Test fun concurrentScheduleEditsReadTheLatestValueWithoutLosingSelections() = runBlocking {
-        val preferences = SettingsRepositoryImpl(ApplicationProvider.getApplicationContext<Context>())
-        val previousSettings = preferences.getScheduleSettings()
-        try {
+        withRawStore(context) {
             val initial = ScheduleSettings(homeAlbumId = "home", homeIntervalMinutes = 30)
             preferences.updateScheduleSettings { initial }
             coroutineScope {
@@ -37,17 +37,13 @@ class SettingsRepositoryInstrumentedTest {
                 launch { preferences.updateScheduleSettings { it.withAlbumId(ScreenType.HOME, "new-home") } }
             }
             assertEquals(initial.copy(homeAlbumId = "new-home", homeIntervalMinutes = 50), preferences.getScheduleSettings())
-        } finally {
-            preferences.updateScheduleSettings { previousSettings }
         }
     }
 
     @Test fun resettingSchedulesPreservesAppearanceAndWallpaperMode() = runBlocking {
-        val preferences = SettingsRepositoryImpl(ApplicationProvider.getApplicationContext<Context>())
-        val previousSettings = preferences.getScheduleSettings()
-        val previousMode = preferences.getWallpaperMode()
-        val appearance = preferences.getAppSettingsFlow().first()
-        try {
+        withRawStore(context) {
+            preferences.updateDarkMode(true)
+            val appearance = preferences.getAppSettingsFlow().first()
             preferences.updateWallpaperMode(WallpaperMode.LIVE)
             val effects = WallpaperEffects(
                 enableBlur = true, blurPercentage = 30, enableDarken = true, darkenPercentage = 20,
@@ -80,14 +76,10 @@ class SettingsRepositoryInstrumentedTest {
             assertEquals(ScheduleSettings(), preferences.getScheduleSettings())
             assertEquals(appearance, preferences.getAppSettingsFlow().first())
             assertEquals(WallpaperMode.LIVE, preferences.getWallpaperMode())
-        } finally {
-            preferences.updateScheduleSettings { previousSettings }
-            preferences.updateWallpaperMode(previousMode)
         }
     }
 
     @Test fun storeWrittenByEarlierReleasesLoadsTheSameSettings() = runBlocking {
-        val context = ApplicationProvider.getApplicationContext<Context>()
         withRawStore(context, {
             this[booleanPreferencesKey("enable_changer")] = true
             this[booleanPreferencesKey("separate_schedules")] = true
@@ -139,13 +131,12 @@ class SettingsRepositoryInstrumentedTest {
                     liveEffects = effects(30),
                     liveDoubleTap = true, liveChangeOnScreenOff = false, liveParallax = true, liveParallaxIntensity = 35
                 ),
-                SettingsRepositoryImpl(context).getScheduleSettings()
+                preferences.getScheduleSettings()
             )
         }
     }
 
     @Test fun outOfRangeStoredValuesLoadClamped() = runBlocking {
-        val context = ApplicationProvider.getApplicationContext<Context>()
         withRawStore(context, {
             this[intPreferencesKey("home_interval_minutes")] = 5
             this[intPreferencesKey("lock_interval_minutes")] = 0
@@ -163,19 +154,8 @@ class SettingsRepositoryInstrumentedTest {
                     liveEffects = WallpaperEffects(vignettePercentage = 100),
                     liveParallaxIntensity = 100
                 ),
-                SettingsRepositoryImpl(context).getScheduleSettings()
+                preferences.getScheduleSettings()
             )
-        }
-    }
-
-    /** Replaces the whole store with [write], runs [check], then restores what was there. */
-    private suspend fun withRawStore(context: Context, write: MutablePreferences.() -> Unit, check: suspend () -> Unit) {
-        val previous = context.dataStore.data.first()
-        try {
-            context.dataStore.edit { it.clear(); it.write() }
-            check()
-        } finally {
-            context.dataStore.edit { it.clear(); it += previous }
         }
     }
 }

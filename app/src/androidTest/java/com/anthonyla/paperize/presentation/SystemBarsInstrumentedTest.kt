@@ -12,7 +12,6 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -21,12 +20,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
-import com.anthonyla.paperize.data.repository.dataStore
 import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
-import kotlinx.coroutines.flow.first
+import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,19 +55,16 @@ class SystemBarsInstrumentedTest {
         )
     }
 
-    @Test fun iconsFollowTheAppThemeAfterAConfigurationChange() {
-        val previous = runBlocking { context.dataStore.data.first() }
+    @Test fun iconsFollowTheAppThemeAfterAConfigurationChange() = runBlocking {
         val appDark = !systemDark
-        runBlocking { settings.updateDarkMode(appDark) }
-        try {
+        withRawStore(context) {
+            settings.updateDarkMode(appDark)
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 compose.waitUntil(10_000) { scenario.darkIcons() == (!appDark to !appDark) }
                 scenario.changeConfiguration()
                 assertEquals(!appDark to !appDark, scenario.darkIcons())
                 scenario.onActivity { assertTrue(it.window.isNavigationBarContrastEnforced) }
             }
-        } finally {
-            runBlocking { context.dataStore.edit { it.clear(); it += previous } }
         }
     }
 
