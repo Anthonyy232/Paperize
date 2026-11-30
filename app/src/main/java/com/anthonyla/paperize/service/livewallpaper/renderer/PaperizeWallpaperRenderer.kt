@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.core.util.BrightnessCalculator
 import com.anthonyla.paperize.core.util.createBlurredBackdrop
 import com.anthonyla.paperize.core.util.getAdaptiveBrightnessMultiplier
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.CancellationException
 import java.nio.FloatBuffer
 import java.util.concurrent.atomic.AtomicLong
 import android.opengl.Matrix
@@ -421,41 +421,31 @@ class PaperizeWallpaperRenderer(
         currentLoadJob?.cancel()
 
         currentLoadJob = loadingScope.launch {
-            try {
+            runCatchingCancellable {
                 val (width, height) = surfaceSize.filterNotNull().first()
+                val bitmap = imageLoader.load(width, height) ?: return@launch
+                if (!isActive) {
+                    bitmap.recycle()
+                    return@launch
+                }
 
-                val bitmap = imageLoader.load(width, height)
+                val sourceBrightness = BrightnessCalculator.calculateBitmapBrightness(bitmap)
+                // Can throw on an image without a colour space or a failed copy.
+                val backdrop = createBlurredBackdrop(bitmap)
 
-                if (bitmap != null) {
-                    if (!isActive) {
-                        bitmap.recycle()
-                        return@launch
-                    }
-
-                    val sourceBrightness =
-                        BrightnessCalculator.calculateBitmapBrightness(bitmap)
-                    val backdrop = createBlurredBackdrop(bitmap)
-
-                    val queued = callbacks.queueEventOnGlThread {
-                        if (loadGeneration.get() == generation) {
-                            uploadBitmap(bitmap, backdrop, sourceBrightness, skipCrossfade)
-                        } else {
-                            bitmap.recycle()
-                            backdrop.recycle()
-                        }
-                    }
-                    if (!queued) {
+                val queued = callbacks.queueEventOnGlThread {
+                    if (loadGeneration.get() == generation) {
+                        uploadBitmap(bitmap, backdrop, sourceBrightness, skipCrossfade)
+                    } else {
                         bitmap.recycle()
                         backdrop.recycle()
                     }
-                } else {
-                    Log.w(TAG, "Failed to load wallpaper (null bitmap)")
                 }
-            } catch (e: CancellationException) {
-                Log.d(TAG, "Wallpaper loading cancelled")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error loading wallpaper", e)
-            }
+                if (!queued) {
+                    bitmap.recycle()
+                    backdrop.recycle()
+                }
+            }.onFailure { Log.e(TAG, "Error loading wallpaper", it) }
         }
     }
 
