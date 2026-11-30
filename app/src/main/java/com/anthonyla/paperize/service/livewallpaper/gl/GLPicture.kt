@@ -19,10 +19,6 @@ class GLPicture(
     val sourceBrightness: Float
 ) {
 
-    private companion object {
-        const val MAX_TILE_SIZE = 4096
-    }
-
     val width = bitmap.width
     val height = bitmap.height
 
@@ -53,10 +49,10 @@ class GLPicture(
                 val top = 1f - (tileY.toFloat() / height) * 2f
 
                 val vertices = floatArrayOf(
-                    left, bottom,   // Bottom-left
-                    right, bottom,  // Bottom-right
-                    left, top,      // Top-left
-                    right, top      // Top-right
+                    left, bottom,
+                    right, bottom,
+                    left, top,
+                    right, top
                 )
 
                 val vertexBuffer = GLGeometry.createFloatBuffer(vertices)
@@ -77,7 +73,7 @@ class GLPicture(
             }
         } catch (e: Throwable) {
             for (tile in partialTiles) {
-                GLUtil.deleteTexture(tile.textureId)
+                GLES20.glDeleteTextures(1, intArrayOf(tile.textureId), 0)
             }
             throw e
         }
@@ -117,7 +113,7 @@ class GLPicture(
     /** Must be called on the GL thread. */
     fun recycle() {
         for (tile in tiles) {
-            GLUtil.deleteTexture(tile.textureId)
+            GLES20.glDeleteTextures(1, intArrayOf(tile.textureId), 0)
         }
     }
 
@@ -126,9 +122,7 @@ class GLPicture(
         GLES20.glGenTextures(1, textureIds, 0)
         val textureId = textureIds[0]
 
-        if (textureId == 0) {
-            throw RuntimeException("Failed to generate texture ID")
-        }
+        check(textureId != 0) { "Failed to generate texture ID" }
 
         try {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
@@ -154,4 +148,8 @@ class GLPicture(
         val vertexBuffer: FloatBuffer,
         val texCoordBuffer: FloatBuffer
     )
+
+    private companion object {
+        const val MAX_TILE_SIZE = 4096
+    }
 }

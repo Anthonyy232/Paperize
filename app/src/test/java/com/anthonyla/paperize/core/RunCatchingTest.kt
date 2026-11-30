@@ -1,11 +1,14 @@
 package com.anthonyla.paperize.core
 
 import kotlinx.coroutines.CancellationException
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class RunCatchingTest {
-    @Test(expected = CancellationException::class)
+    @Test
     fun `cancellation propagates instead of becoming a failure`() {
-        runCatchingCancellable { throw CancellationException() }
+        assertThrows(CancellationException::class.java) {
+            runCatchingCancellable { throw CancellationException() }
+        }
     }
 }

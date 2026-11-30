@@ -33,7 +33,8 @@ import javax.microedition.khronos.opengles.GL10
 /** Settings setters may be called from any thread; GL work runs on the engine's GL thread. */
 class PaperizeWallpaperRenderer(
     private val context: Context,
-    private val callbacks: Callbacks
+    private val callbacks: Callbacks,
+    private val nanoTime: () -> Long = System::nanoTime
 ) : GLSurfaceView.Renderer {
 
     interface Callbacks {
@@ -164,7 +165,7 @@ class PaperizeWallpaperRenderer(
         val blurRadius = if (currentEffects.enableBlur) liveBlurRadius(currentEffects.blurPercentage) else 0f
 
         val crossfadeProgress = if (next != null) {
-            val elapsedMs = (System.nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
+            val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
             (elapsedMs / Constants.CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
         } else {
             0f
@@ -387,9 +388,7 @@ class PaperizeWallpaperRenderer(
             )
 
             val status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)
-            if (status != GLES20.GL_FRAMEBUFFER_COMPLETE) {
-                throw RuntimeException("Framebuffer not complete: $status")
-            }
+            check(status == GLES20.GL_FRAMEBUFFER_COMPLETE) { "Framebuffer not complete: $status" }
 
             return Pair(fboId, textureId)
         } catch (e: Throwable) {
@@ -402,10 +401,8 @@ class PaperizeWallpaperRenderer(
     }
 
     private fun deleteBlurResources() {
-        GLUtil.deleteFramebuffer(blurFbo1)
-        GLUtil.deleteFramebuffer(blurFbo2)
-        GLUtil.deleteTexture(blurTexture1)
-        GLUtil.deleteTexture(blurTexture2)
+        GLES20.glDeleteFramebuffers(2, intArrayOf(blurFbo1, blurFbo2), 0)
+        GLES20.glDeleteTextures(2, intArrayOf(blurTexture1, blurTexture2), 0)
 
         blurFbo1 = 0
         blurFbo2 = 0
@@ -474,7 +471,7 @@ class PaperizeWallpaperRenderer(
                 nextLayer?.recycle()
                 nextLayer = layer
 
-                crossfadeStartTimeNanos = System.nanoTime()
+                crossfadeStartTimeNanos = nanoTime()
             }
 
             callbacks.requestRender()
