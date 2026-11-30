@@ -45,9 +45,6 @@ class HomeViewModel @Inject constructor(
     val scheduleSettings: StateFlow<ScheduleSettings> =
         settingsRepository.getScheduleSettingsFlow().stateWhileSubscribed(viewModelScope, ScheduleSettings())
 
-    val animate: StateFlow<Boolean> =
-        settingsRepository.getAppSettingsFlow().map { it.animate }.stateWhileSubscribed(viewModelScope, true)
-
     val wallpaperMode: StateFlow<WallpaperMode?> =
         settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 

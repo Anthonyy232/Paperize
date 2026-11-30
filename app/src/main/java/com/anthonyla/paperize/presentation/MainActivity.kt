@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.presentation.common.navigation.NavigationGraph
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
@@ -29,10 +30,11 @@ class MainActivity : ComponentActivity() {
             val settingsViewModel: SettingsViewModel = hiltViewModel()
 
             val currentSettings by settingsViewModel.appSettings.collectAsStateWithLifecycle()
+            val themeSettings = currentSettings ?: AppSettings()
 
             PaperizeTheme(
-                darkMode = currentSettings?.darkMode,
-                dynamicTheming = currentSettings?.dynamicTheming ?: false
+                darkMode = themeSettings.darkMode,
+                dynamicTheming = themeSettings.dynamicTheming
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

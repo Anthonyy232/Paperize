@@ -107,6 +107,7 @@ fun NavigationGraph(
 
         composable<HomeRoute> {
             HomeScreen(
+                animate = animate,
                 onNavigateToSettings = {
                     navController.navigate(SettingsRoute)
                 },

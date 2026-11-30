@@ -8,7 +8,6 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.model.AlbumSummary
-import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.AlbumRepository
@@ -49,7 +48,6 @@ class HomeViewModelTest {
     @Before fun setUp() {
         every { albums.getAlbumSummariesFlow() } returns summaries
         every { settings.getScheduleSettingsFlow() } returns stored
-        every { settings.getAppSettingsFlow() } returns flowOf(AppSettings())
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
         coEvery { settings.getWallpaperMode() } returns WallpaperMode.STATIC
         coEvery { settings.getScheduleSettings() } answers { stored.value }

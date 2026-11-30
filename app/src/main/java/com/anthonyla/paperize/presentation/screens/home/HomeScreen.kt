@@ -69,6 +69,7 @@ private val homeTabs = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    animate: Boolean,
     onNavigateToSettings: () -> Unit,
     onNavigateToAlbum: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -76,7 +77,6 @@ fun HomeScreen(
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val scheduleSettings by viewModel.scheduleSettings.collectAsStateWithLifecycle()
-    val animate by viewModel.animate.collectAsStateWithLifecycle()
     val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
     val showLiveWallpaperPrompt by viewModel.showLiveWallpaperPrompt.collectAsStateWithLifecycle()
     val currentHomeWallpaper by viewModel.currentHomeWallpaper.collectAsStateWithLifecycle()

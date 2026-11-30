@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.presentation.common.components.BackTopAppBar
 import com.anthonyla.paperize.presentation.common.components.ConfirmDialog
 import com.anthonyla.paperize.presentation.common.components.SettingSwitchItem
@@ -59,7 +60,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
+    val loadedSettings by viewModel.appSettings.collectAsStateWithLifecycle()
+    val appSettings = loadedSettings ?: AppSettings()
     val isResetting by viewModel.isResetting.collectAsStateWithLifecycle()
     val resetFailed by viewModel.resetFailed.collectAsStateWithLifecycle()
     val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
@@ -127,19 +129,19 @@ fun SettingsScreen(
                 SettingSwitchItem(
                     title = stringResource(R.string.dark_mode),
                     description = stringResource(R.string.easier_on_the_eyes),
-                    checked = appSettings?.darkMode ?: isSystemInDarkTheme(),
+                    checked = appSettings.darkMode ?: isSystemInDarkTheme(),
                     onCheckedChange = { viewModel.updateDarkMode(it) }
                 )
                 SettingSwitchItem(
                     title = stringResource(R.string.dynamic_theming),
                     description = stringResource(R.string.material_you),
-                    checked = appSettings?.dynamicTheming ?: false,
+                    checked = appSettings.dynamicTheming,
                     onCheckedChange = { viewModel.updateDynamicTheming(it) }
                 )
                 SettingSwitchItem(
                     title = stringResource(R.string.animation),
                     description = stringResource(R.string.increase_visual_appeal),
-                    checked = appSettings?.animate ?: true,
+                    checked = appSettings.animate,
                     onCheckedChange = { viewModel.updateAnimate(it) }
                 )
             }
