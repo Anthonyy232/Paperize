@@ -58,7 +58,6 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val loadedSettings by viewModel.appSettings.collectAsStateWithLifecycle()
@@ -85,7 +84,7 @@ fun SettingsScreen(
         }
     ) { paddingValues ->
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState())

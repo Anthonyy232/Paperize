@@ -19,8 +19,7 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
 @Composable
 fun PrivacyScreen(
-    onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier
+    onNavigateBack: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -28,7 +27,7 @@ fun PrivacyScreen(
         }
     ) { paddingValues ->
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(AppSpacing.large)

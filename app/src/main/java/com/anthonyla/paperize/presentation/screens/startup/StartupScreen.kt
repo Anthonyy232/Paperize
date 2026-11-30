@@ -31,8 +31,7 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 @Composable
 fun StartupScreen(
     onAgree: () -> Unit,
-    onNavigateToPrivacy: () -> Unit,
-    modifier: Modifier = Modifier
+    onNavigateToPrivacy: () -> Unit
 ) {
     val resources = LocalResources.current
     val appIcon = remember(resources) {
@@ -43,7 +42,6 @@ fun StartupScreen(
 
     OnboardingLayout(
         title = stringResource(R.string.app_name),
-        modifier = modifier,
         iconContent = {
             Image(
                 bitmap = appIcon,

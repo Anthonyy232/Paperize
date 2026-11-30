@@ -57,7 +57,6 @@ import net.engawapg.lib.zoomable.zoomable
 @Composable
 fun WallpaperViewScreen(
     onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: WallpaperViewViewModel = hiltViewModel()
 ) {
     val zoomState = rememberZoomState()
@@ -81,7 +80,7 @@ fun WallpaperViewScreen(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             // scrim is black in both themes
             TopAppBar(

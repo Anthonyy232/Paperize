@@ -21,6 +21,7 @@ import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
 import com.anthonyla.paperize.presentation.common.components.SortOption
 import com.anthonyla.paperize.presentation.common.components.WallpaperItem
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -190,7 +191,9 @@ class AlbumUiInstrumentedTest {
         try {
             compose.setContent {
                 PaperizeTheme(false, false) {
-                    AlbumItem(testAlbumSummary("album").copy(name = "Cover", coverUri = uri.value), {}, Modifier.size(180.dp))
+                    Box(Modifier.size(180.dp)) {
+                        AlbumItem(testAlbumSummary("album").copy(name = "Cover", coverUri = uri.value)) {}
+                    }
                 }
             }
             fun centerColor(): Int {

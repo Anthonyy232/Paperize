@@ -72,7 +72,6 @@ fun HomeScreen(
     animate: Boolean,
     onNavigateToSettings: () -> Unit,
     onNavigateToAlbum: (String) -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
@@ -114,7 +113,7 @@ fun HomeScreen(
             )
         }
     ) { paddingValues ->
-        Column(modifier = modifier.padding(paddingValues).consumeWindowInsets(paddingValues)) {
+        Column(modifier = Modifier.padding(paddingValues).consumeWindowInsets(paddingValues)) {
             PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage
             ) {

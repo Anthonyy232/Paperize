@@ -72,8 +72,7 @@ fun WallpaperScreen(
     onChangeWallpaperNow: () -> Unit,
     homeWallpaper: Wallpaper?,
     lockWallpaper: Wallpaper?,
-    onRemoveWallpaper: (Wallpaper) -> Unit,
-    modifier: Modifier = Modifier
+    onRemoveWallpaper: (Wallpaper) -> Unit
 ) {
     var albumPickerScreen by rememberSaveable { mutableStateOf<ScreenType?>(null) }
     var showEmptyAlbumWarning by rememberSaveable { mutableStateOf(false) }
@@ -110,7 +109,7 @@ fun WallpaperScreen(
     val hasAlbumSelected = scheduleSettings.activeScreens(wallpaperMode).isNotEmpty()
 
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(AppSpacing.medium),

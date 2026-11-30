@@ -42,7 +42,6 @@ import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
 @Composable
 fun WallpaperModeSelectionScreen(
     onModeSelected: () -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val isResetting by viewModel.isResetting.collectAsStateWithLifecycle()
@@ -51,7 +50,6 @@ fun WallpaperModeSelectionScreen(
 
     OnboardingLayout(
         title = stringResource(R.string.choose_wallpaper_mode),
-        modifier = modifier,
         iconContent = {
             Icon(
                 imageVector = Icons.Default.Wallpaper,

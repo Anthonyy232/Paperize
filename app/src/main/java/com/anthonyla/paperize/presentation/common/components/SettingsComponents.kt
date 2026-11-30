@@ -22,11 +22,10 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 /** Related [SettingsRow]s drawn as one rounded block, split by hairline gaps instead of nested cards. */
 @Composable
 fun SettingsGroup(
-    modifier: Modifier = Modifier,
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         if (title != null) {
             Text(
                 text = title,

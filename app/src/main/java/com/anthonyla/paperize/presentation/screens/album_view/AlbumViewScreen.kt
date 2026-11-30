@@ -43,7 +43,6 @@ fun AlbumViewScreen(
     onNavigateBack: () -> Unit,
     onNavigateToFolder: (String) -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: AlbumViewViewModel = hiltViewModel()
 ) {
     val album by viewModel.album.collectAsStateWithLifecycle()
@@ -126,7 +125,7 @@ fun AlbumViewScreen(
             EmptyCollection(
                 title = stringResource(R.string.folder_empty_title),
                 hint = stringResource(R.string.album_empty_hint),
-                modifier = modifier.padding(paddingValues)
+                modifier = Modifier.padding(paddingValues)
             ) {
                 FilledTonalButton(onClick = { imagePickerLauncher.launch(arrayOf("image/*")) }) {
                     Text(stringResource(R.string.add_wallpapers))
@@ -137,7 +136,7 @@ fun AlbumViewScreen(
             }
             return@Scaffold
         }
-        WallpaperGrid(modifier = modifier.padding(paddingValues)) {
+        WallpaperGrid(modifier = Modifier.padding(paddingValues)) {
             items(
                 items = sortedFolders,
                 key = { folder -> "folder-${folder.id}" }

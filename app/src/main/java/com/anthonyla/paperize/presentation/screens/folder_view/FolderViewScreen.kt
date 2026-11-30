@@ -48,7 +48,6 @@ private const val REMOVED_ALPHA = 0.5f
 fun FolderViewScreen(
     onNavigateBack: () -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
-    modifier: Modifier = Modifier,
     viewModel: FolderViewViewModel = hiltViewModel()
 ) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()
@@ -82,7 +81,7 @@ fun FolderViewScreen(
             }
         }
     ) { paddingValues ->
-        Box(modifier = modifier.fillMaxSize().padding(paddingValues)) {
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (folder != null && wallpapers.isEmpty() && removedWallpapers.isEmpty()) {
                 EmptyCollection(
                     title = stringResource(R.string.folder_empty_title),

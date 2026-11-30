@@ -23,8 +23,7 @@ import com.anthonyla.paperize.presentation.common.theme.AppIconSizes
 
 @Composable
 fun NotificationPermissionScreen(
-    onContinue: () -> Unit,
-    modifier: Modifier = Modifier
+    onContinue: () -> Unit
 ) {
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -36,7 +35,6 @@ fun NotificationPermissionScreen(
 
     OnboardingLayout(
         title = stringResource(R.string.notification_permission_title),
-        modifier = modifier,
         iconContent = {
             Icon(
                 imageVector = Icons.Default.Notifications,
