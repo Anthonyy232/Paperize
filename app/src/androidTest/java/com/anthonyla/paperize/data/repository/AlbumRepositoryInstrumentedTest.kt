@@ -35,7 +35,7 @@ class AlbumRepositoryInstrumentedTest {
     private val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
     private val wallpapers = WallpaperRepositoryImpl(db)
     private val albums = AlbumRepositoryImpl(com.anthonyla.paperize.data.source.AndroidDocumentSource(context), db)
-    private val change = ChangeWallpaperUseCase(wallpapers, SettingsRepositoryImpl(context), object : WallpaperRenderer {
+    private val change = ChangeWallpaperUseCase(wallpapers, object : WallpaperRenderer {
         override suspend fun render(wallpaper: Wallpaper, screen: ScreenType, settings: ScheduleSettings) = null
     })
 
@@ -146,7 +146,7 @@ class AlbumRepositoryInstrumentedTest {
 
     @Test fun continuingFromAPickedWallpaperFollowsAlbumOrderAndWraps() = runBlocking {
         insertOrderedWallpapers(5)
-        suspend fun next() = change.dequeueNext("album", ScreenType.HOME, shuffle = false).id
+        suspend fun next() = dequeue(shuffle = false).id
 
         change.completeSpecific("album", ScreenType.HOME, "3", shuffle = false, startSequenceHere = true)
         assertEquals("3", wallpapers.getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
@@ -159,10 +159,10 @@ class AlbumRepositoryInstrumentedTest {
     @Test fun restoredQueueItemsAreDequeuedNextInTheirOriginalOrder() = runBlocking {
         val count = Constants.MAX_WALLPAPER_LOAD_RETRIES + 2
         insertOrderedWallpapers(count)
-        suspend fun next() = change.dequeueNext("album", ScreenType.HOME, shuffle = false).id
+        suspend fun next() = dequeue(shuffle = false).id
 
         assertEquals("1", next())
-        change.restore(prepared("1", shuffle = false))
+        change.restore(prepared(testWallpaper("1", "album"), shuffle = false))
         assertEquals("1", next())
 
         assertNull(change.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
@@ -173,9 +173,9 @@ class AlbumRepositoryInstrumentedTest {
         insertOrderedWallpapers(3)
         suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
         suspend fun applyHome(vararg screens: ScreenType): String {
-            val applied = prepared(change.dequeueNext("album", ScreenType.HOME, shuffle = false).id, shuffle = false)
+            val applied = prepared(dequeue(shuffle = false), shuffle = false)
             screens.forEach { change.complete(applied, it) }
-            return applied.wallpaperId
+            return applied.wallpaper.id
         }
 
         assertEquals("1", applyHome(ScreenType.HOME, ScreenType.LOCK))
@@ -193,14 +193,14 @@ class AlbumRepositoryInstrumentedTest {
         suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
 
         repeat(12) {
-            val applied = prepared(change.dequeueNext("album", ScreenType.HOME, shuffle = true).id, shuffle = true)
+            val applied = prepared(dequeue(shuffle = true), shuffle = true)
             change.complete(applied, ScreenType.HOME)
             change.complete(applied, ScreenType.LOCK)
             val home = queue(ScreenType.HOME)
-            assertFalse(applied.wallpaperId in home)
-            assertFalse(applied.wallpaperId in queue(ScreenType.LOCK))
+            assertFalse(applied.wallpaper.id in home)
+            assertFalse(applied.wallpaper.id in queue(ScreenType.LOCK))
             // Both queues are built on the first change, and HOME again when it runs out on the 8th.
-            if (it == 0 || it == 7) assertEquals(all - applied.wallpaperId, home.toSet())
+            if (it == 0 || it == 7) assertEquals(all - applied.wallpaper.id, home.toSet())
         }
     }
 
@@ -308,6 +308,9 @@ class AlbumRepositoryInstrumentedTest {
         })
     }
 
-    private fun prepared(wallpaperId: String, shuffle: Boolean) =
-        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), "album", ScreenType.HOME, wallpaperId, shuffle)
+    private suspend fun dequeue(shuffle: Boolean) =
+        change.dequeueNext("album", ScreenType.HOME, shuffle)
+
+    private fun prepared(wallpaper: Wallpaper, shuffle: Boolean) =
+        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, ScreenType.HOME, shuffle)
 }
