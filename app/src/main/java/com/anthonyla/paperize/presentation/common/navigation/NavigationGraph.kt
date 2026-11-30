@@ -1,15 +1,18 @@
 package com.anthonyla.paperize.presentation.common.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.anthonyla.paperize.core.util.PermissionUtil
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.presentation.common.navigation.util.enterTransitionBackward
 import com.anthonyla.paperize.presentation.common.navigation.util.enterTransitionForward
@@ -71,7 +74,10 @@ fun NavigationGraph(
         composable<WallpaperModeSelectionRoute> {
             WallpaperModeSelectionScreen(
                 onModeSelected = {
-                    if (!PermissionUtil.hasNotificationPermission(context)) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
                         navController.navigate(NotificationRoute) {
                             popUpTo<WallpaperModeSelectionRoute> { inclusive = true }
                         }
