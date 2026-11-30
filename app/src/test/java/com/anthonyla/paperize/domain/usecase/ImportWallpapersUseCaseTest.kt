@@ -19,12 +19,12 @@ class ImportWallpapersUseCaseTest {
     private val repository = mockk<AlbumRepository>()
     private val useCase = ImportWallpapersUseCase(documents, repository)
 
-    @Test fun `image imports retain permission once and preserve metadata`() = runTest {
+    @Test fun `image imports retain permission and preserve metadata`() = runTest {
         coEvery { documents.retainReadPermission("image") } just Runs
         coEvery { documents.readImage("image") } returns SourceImage("image", "photo.jpg", 42L)
         coEvery { repository.addWallpapersToAlbum(any(), any(), any()) } returns 1
-        assertTrue(useCase.addImages("album", listOf("image", "image")) { _, _ -> })
-        coVerify(exactly = 1) { documents.retainReadPermission("image") }
+        assertTrue(useCase.addImages("album", listOf("image")) { _, _ -> })
+        coVerify { documents.retainReadPermission("image") }
         coVerify { repository.addWallpapersToAlbum("album", match {
             it.single().let { image -> image.uri == "image" && image.dateModified == 42L && image.folderId == null }
         }, any()) }

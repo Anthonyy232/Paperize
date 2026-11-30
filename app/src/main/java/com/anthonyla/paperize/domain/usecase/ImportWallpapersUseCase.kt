@@ -14,7 +14,7 @@ class ImportWallpapersUseCase @Inject constructor(
     private val albumRepository: AlbumRepository
 ) {
     suspend fun addImages(albumId: String, uris: List<String>, onSaving: (Int, Int) -> Unit): Boolean {
-        val images = uris.distinct().map { uri ->
+        val images = uris.map { uri ->
             documents.retainReadPermission(uri)
             documents.readImage(uri).toWallpaper(albumId)
         }

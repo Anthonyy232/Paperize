@@ -125,7 +125,7 @@ class AlbumRepositoryInstrumentedTest {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val image = testWallpaper("one", "album").copy(uri = "content://same")
         val first = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image)) }
-        val second = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image.copy(id = "two"))) }
+        val second = async(Dispatchers.IO) { albums.addWallpapersToAlbum("album", listOf(image.copy(id = "two"), image.copy(id = "again"))) }
         assertEquals(1, first.await() + second.await())
         assertEquals(1, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
 
