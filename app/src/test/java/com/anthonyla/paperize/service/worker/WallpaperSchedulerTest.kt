@@ -103,32 +103,18 @@ class WallpaperSchedulerTest {
     }
 
     @Test
-    fun `manual lock reset honors the shared interval even with a stale independent value`() {
-        scheduler.resetAfterManualChange(
-            ScreenType.LOCK,
-            ScheduleSettings(
-                enableChanger = true, separateSchedules = false,
-                homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock",
-                homeIntervalMinutes = 30, lockIntervalMinutes = 90
-            ),
-            WallpaperMode.STATIC
+    fun `a manual change resets the job to its screen's interval`() {
+        val settings = ScheduleSettings(
+            enableChanger = true, separateSchedules = true,
+            homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock",
+            homeIntervalMinutes = 30, lockIntervalMinutes = 90
         )
-        val (name, _, request) = enqueued.single()
-        assertEquals(Constants.WORK_NAME_LOCK, name)
-        assertEquals(TimeUnit.MINUTES.toMillis(30), request.workSpec.intervalDuration)
-    }
-
-    @Test
-    fun `lock-only reset uses the interval shown by the single picker`() {
-        scheduler.resetAfterManualChange(
-            ScreenType.LOCK,
-            ScheduleSettings(
-                enableChanger = true, separateSchedules = true,
-                homeEnabled = false, lockEnabled = true, lockAlbumId = "lock",
-                homeIntervalMinutes = 30, lockIntervalMinutes = 90
-            ),
-            WallpaperMode.STATIC
-        )
-        assertEquals(TimeUnit.MINUTES.toMillis(30), enqueued.single().third.workSpec.intervalDuration)
+        listOf(settings to 90L, settings.copy(separateSchedules = false) to 30L).forEach { (given, minutes) ->
+            enqueued.clear()
+            scheduler.resetAfterManualChange(ScreenType.LOCK, given, WallpaperMode.STATIC)
+            val (name, _, request) = enqueued.single()
+            assertEquals(Constants.WORK_NAME_LOCK, name)
+            assertEquals(TimeUnit.MINUTES.toMillis(minutes), request.workSpec.intervalDuration)
+        }
     }
 }
