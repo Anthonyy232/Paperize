@@ -6,7 +6,6 @@ import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.SourceImage
-import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 class ImportWallpapersUseCase @Inject constructor(
@@ -29,7 +28,7 @@ class ImportWallpapersUseCase @Inject constructor(
     ): Boolean {
         documents.retainReadPermission(uri)
         // Avoid rescanning an existing folder; insertion still checks duplicates atomically.
-        if (albumRepository.getAlbumById(albumId).first()?.folders.orEmpty().any { it.uri == uri }) return false
+        if (albumRepository.getFolderSummaries(albumId).any { it.uri == uri }) return false
         val source = documents.readFolder(uri, onScanning)
         val folderId = generateId()
         val folder = Folder(

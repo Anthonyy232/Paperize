@@ -228,9 +228,8 @@ class AlbumRepositoryInstrumentedTest {
         albums.addWallpapersToAlbum("album", listOf(testWallpaper("direct", "album").copy(uri = "content://photo-3")))
 
         val scanned = listOf(1, 2, 4, 5, 6).map { testWallpaper("image-$it", "album").copy(folderId = "folder", uri = "content://photo-$it") }
-        val added = albums.syncFolderWallpapers("album", "folder", scanned)
+        albums.syncFolderWallpapers("album", "folder", scanned)
 
-        assertEquals(1, added)
         assertEquals(
             listOf(1, 2, 4, 5, 6).map { "content://photo-$it" }.toSet(),
             db.wallpaperDao().getUrisInCollection("album", "folder").toSet()
@@ -258,7 +257,7 @@ class AlbumRepositoryInstrumentedTest {
             wallpapers = listOf(testWallpaper("image-1", "album").copy(folderId = "folder", uri = "content://photo-1"))
         ))
 
-        assertEquals(0, albums.syncFolderWallpapers("album", "folder", emptyList()))
+        albums.syncFolderWallpapers("album", "folder", emptyList())
         assertEquals(1, db.wallpaperDao().getUrisInCollection("album", "folder").size)
     }
 
@@ -268,7 +267,7 @@ class AlbumRepositoryInstrumentedTest {
         albums.addFolderToAlbum("album", testFolder("folder", "album").copy(wallpapers = images))
         val removed = albums.removeWallpaper("image-2")!!
 
-        assertEquals(0, albums.syncFolderWallpapers("album", "folder", images))
+        albums.syncFolderWallpapers("album", "folder", images)
         val folder = albums.getFolderById("folder").first()!!
         assertEquals(setOf("image-1", "image-3"), folder.wallpapers.map { it.id }.toSet())
         assertEquals(listOf(removed), folder.removedWallpapers)
@@ -287,7 +286,8 @@ class AlbumRepositoryInstrumentedTest {
         albums.syncFolderWallpapers("album", "folder", images.drop(1))
         assertTrue(albums.getFolderById("folder").first()!!.removedWallpapers.isEmpty())
         // The file coming back later is a new image, not a removed one.
-        assertEquals(1, albums.syncFolderWallpapers("album", "folder", images))
+        albums.syncFolderWallpapers("album", "folder", images)
+        assertEquals(2, db.wallpaperDao().getUrisInCollection("album", "folder").size)
     }
 
     @Test fun undoingADirectImageImportedAgainAddsNoDuplicate() = runBlocking {

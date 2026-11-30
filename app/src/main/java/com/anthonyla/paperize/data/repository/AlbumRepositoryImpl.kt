@@ -7,9 +7,11 @@ import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.mapper.toExcludedEntity
+import com.anthonyla.paperize.data.mapper.toSummary
 import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Folder
+import com.anthonyla.paperize.domain.model.FolderSummary
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.source.DocumentSource
@@ -41,6 +43,12 @@ class AlbumRepositoryImpl @Inject constructor(
 
     override fun getFolderById(folderId: String): Flow<Folder?> =
         folderDao.getFolderWithWallpapers(folderId).map { it?.toDomainModel() }
+
+    override suspend fun getFolderSummaries(albumId: String): List<FolderSummary> =
+        folderDao.getFoldersByAlbum(albumId).map { it.toSummary() }
+
+    override suspend fun getFolderSummary(folderId: String): FolderSummary? =
+        folderDao.getFolderById(folderId)?.toSummary()
 
     override suspend fun createAlbum(name: String) {
         albumDao.insertAlbum(AlbumEntity(id = generateId(), name = name, coverUri = null))
@@ -76,7 +84,7 @@ class AlbumRepositoryImpl @Inject constructor(
         albumId: String,
         folderId: String,
         wallpapers: List<Wallpaper>
-    ): Int = database.withTransaction {
+    ) = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
         val scanned = wallpapers.mapTo(HashSet()) { it.uri }
         // An empty scan can be an unavailable provider, so it removes nothing.
@@ -92,7 +100,6 @@ class AlbumRepositoryImpl @Inject constructor(
         }
         val added = insertNewWallpapers(albumId, folderId, wallpapers.filterNot { it.uri in excluded }) { _, _ -> }
         if (removed > 0 || added > 0) refreshAlbum(albumId)
-        added
     }
 
     private suspend fun insertNewWallpapers(

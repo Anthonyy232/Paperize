@@ -26,8 +26,8 @@ class AlbumRefreshWorker @AssistedInject constructor(
             runCatchingCancellable { albumRepository.pruneMissingEntries(album.id) }
                 .onFailure { Log.e(TAG, "Error validating album '${album.name}'", it) }
 
-            // Reload after validation, which may have removed folders from the snapshot.
-            albumRepository.getAlbumById(album.id).first()?.folders.orEmpty().forEach { folder ->
+            // Read after validation, which may have removed folders.
+            albumRepository.getFolderSummaries(album.id).forEach { folder ->
                 runCatchingCancellable { refreshFolderUseCase(folder.id) }
                     .onFailure { Log.e(TAG, "Error refreshing folder '${folder.name}'", it) }
             }
