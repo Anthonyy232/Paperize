@@ -22,7 +22,6 @@ import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.presentation.MainActivity
 import com.anthonyla.paperize.service.SettingsCoordinator
 import com.anthonyla.paperize.service.WallpaperChangeLock
-import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +39,6 @@ class WallpaperChangeService : Service() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var coordinator: SettingsCoordinator
     @Inject lateinit var wallpaperChangeLock: WallpaperChangeLock
-    @Inject lateinit var wallpaperScheduler: WallpaperScheduler
     @Inject lateinit var wallpaperRepository: WallpaperRepository
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -72,24 +70,24 @@ class WallpaperChangeService : Service() {
     }
 
     private suspend fun changeWallpaper(screen: ScreenType?) {
-        val mode = settingsRepository.getWallpaperMode()
-        val targets = screen?.let(::setOf) ?: settingsRepository.getScheduleSettings().activeScreens(mode)
+        val targets = screen?.let(::setOf)
+            ?: settingsRepository.getScheduleSettings().activeScreens(settingsRepository.getWallpaperMode())
         for (target in targets) {
-            val settings = settingsRepository.getScheduleSettings()
-            val outcome = wallpaperController.change(target, settings)
-            if (outcome.changed) wallpaperScheduler.resetAfterManualChange(target, settings, mode)
-            // After the reset, which would schedule a deselected screen again.
+            val outcome = wallpaperController.change(target, settingsRepository.getScheduleSettings())
+            if (outcome.changed) coordinator.resetAfterManualChange(target)
             report(outcome)
         }
     }
 
     private suspend fun applySpecificWallpaper(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) {
-        val mode = settingsRepository.getWallpaperMode()
-        if (screen == ScreenType.LIVE || mode != WallpaperMode.STATIC) return showError(R.string.static_mode_required)
+        if (screen == ScreenType.LIVE || settingsRepository.getWallpaperMode() != WallpaperMode.STATIC) {
+            return showError(R.string.static_mode_required)
+        }
         val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
-        val settings = settingsRepository.getScheduleSettings()
-        val outcome = wallpaperController.applySpecific(wallpaper, screen, settings, startSequenceHere)
-        if (outcome.changed) wallpaperScheduler.resetAfterManualChange(screen, settings, mode)
+        val outcome = wallpaperController.applySpecific(
+            wallpaper, screen, settingsRepository.getScheduleSettings(), startSequenceHere
+        )
+        if (outcome.changed) coordinator.resetAfterManualChange(screen)
         report(outcome)
     }
 

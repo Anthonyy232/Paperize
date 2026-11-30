@@ -93,6 +93,11 @@ class SettingsCoordinator @Inject constructor(
     /** Change [screen], or without one every screen the current settings rotate or the live wallpaper. */
     fun changeWallpaperNow(screen: ScreenType? = null) = WallpaperChangeService.changeWallpaper(context, screen)
 
+    /** Reset schedules after a manual change, using edits made while it was rendering. */
+    suspend fun resetAfterManualChange(screen: ScreenType) = mutex.withLock {
+        scheduler.resetAfterManualChange(screen, settingsRepository.getScheduleSettings(), settingsRepository.getWallpaperMode())
+    }
+
     /** Drop a live wallpaper the user replaced outside the app, and schedule jobs that should run but are missing. */
     suspend fun reconcileOnOpen() = mutex.withLock {
         val mode = settingsRepository.getWallpaperMode()
