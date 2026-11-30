@@ -47,7 +47,7 @@ class ChangeWallpaperUseCaseTest {
         val rendering = CompletableDeferred<Unit>()
         val images = List(4) { testWallpaper("$it", "album") }
         val queue = ArrayDeque(images)
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } answers { queue.removeFirst() }
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } answers { queue.removeFirst() }
         coEvery { renderer.render(any(), ScreenType.HOME, any()) } returns null
         coEvery { renderer.render(images[2], ScreenType.HOME, any()) } coAnswers {
             rendering.complete(Unit)
@@ -69,7 +69,7 @@ class ChangeWallpaperUseCaseTest {
     fun `failing to restore one unreadable item does not lose the others`() = runTest {
         val images = List(Constants.MAX_WALLPAPER_LOAD_RETRIES) { testWallpaper("$it", "album") }
         val restored = mutableListOf<String>()
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } returnsMany images
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany images
         coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, capture(restored)) } throws
             IllegalStateException("Restore failed") andThen Unit
 
@@ -86,7 +86,7 @@ class ChangeWallpaperUseCaseTest {
         val error = IllegalStateException("Effects failed")
         val broken = testWallpaper("broken", "album")
         val readable = testWallpaper("readable", "album")
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } returnsMany listOf(broken, readable)
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany listOf(broken, readable)
         coEvery { renderer.render(broken, ScreenType.HOME, any()) } throws error
         coEvery { renderer.render(readable, ScreenType.HOME, any()) } returns mockk()
         mockkStatic(Log::class) {
@@ -99,10 +99,7 @@ class ChangeWallpaperUseCaseTest {
     @Test
     fun `unreadable single image album is not reported as empty`() = runTest {
         val wallpaper = testWallpaper("image", "album")
-        var dequeues = 0
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } answers {
-            if (dequeues++ % 2 == 0) null else wallpaper
-        }
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns wallpaper
         coEvery { renderer.render(wallpaper, ScreenType.HOME, any()) } returns null
 
         val failure = runCatching { useCase("album", ScreenType.HOME, ScheduleSettings()) }.exceptionOrNull()
@@ -113,7 +110,7 @@ class ChangeWallpaperUseCaseTest {
     @Test
     fun `unreadable items before a readable one stay skipped`() = runTest {
         val readable = testWallpaper("readable", "album")
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } returnsMany
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany
             listOf(testWallpaper("gone", "album"), readable)
 
         val opened = useCase.dequeueReadable("album", ScreenType.HOME, shuffle = false) { candidate -> candidate.takeIf { it == readable } }
@@ -123,11 +120,10 @@ class ChangeWallpaperUseCaseTest {
     }
 
     @Test
-    fun `empty album stops after rebuilding once`() = runTest {
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME) } returns null
+    fun `empty album is reported without rendering`() = runTest {
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns null
 
         assertTrue(runCatching { useCase("album", ScreenType.HOME, ScheduleSettings()) }.exceptionOrNull() is EmptyAlbumException)
-        coVerify(exactly = 1) { repository.ensureWallpaperQueue("album", ScreenType.HOME, any()) }
         coVerify(exactly = 0) { renderer.render(any(), any(), any()) }
     }
 }

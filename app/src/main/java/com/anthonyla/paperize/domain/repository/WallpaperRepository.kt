@@ -7,8 +7,11 @@ import kotlinx.coroutines.flow.Flow
 interface WallpaperRepository {
     suspend fun getWallpaperById(wallpaperId: String): Wallpaper?
 
-    /** Atomic, so concurrent wallpaper changes never receive the same item. */
-    suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType): Wallpaper?
+    /**
+     * Fills an empty queue first; null if the album has no wallpapers. Atomic, so concurrent wallpaper
+     * changes never receive the same item and a cleared queue is never mistaken for an empty album.
+     */
+    suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper?
 
     suspend fun removeWallpaperFromQueue(
         albumId: String,

@@ -226,9 +226,18 @@ class AlbumRepositoryInstrumentedTest {
         val expected = db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME)
         assertEquals(8, expected.toSet().size)
         assertEquals(expected, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, true)
         wallpapers.ensureWallpaperQueue("album", ScreenType.HOME, true)
         assertEquals(expected.drop(1), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
+    }
+
+    @Test fun dequeuingRefillsAClearedQueueAndFindsNothingOnlyInAnEmptyAlbum() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        assertNull(wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false))
+        albums.addWallpapersToAlbum("album", listOf(testWallpaper("image", "album")))
+
+        wallpapers.clearAllQueues()
+        assertEquals("image", wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)?.id)
     }
 
     @Test fun syncFolderWallpapersRemovesOnlyThatFoldersMissingFilesAndAddsNewOnes() = runBlocking {

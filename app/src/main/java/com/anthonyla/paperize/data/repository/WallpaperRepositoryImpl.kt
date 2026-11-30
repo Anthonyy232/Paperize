@@ -25,8 +25,11 @@ class WallpaperRepositoryImpl @Inject constructor(
     override suspend fun getWallpaperById(wallpaperId: String): Wallpaper? =
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
 
-    override suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType): Wallpaper? =
-        wallpaperQueueDao.getAndDequeueWallpaper(albumId, screenType)?.toDomainModel()
+    override suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper? =
+        database.withTransaction {
+            ensureWallpaperQueue(albumId, screenType, shuffle)
+            wallpaperQueueDao.getAndDequeueWallpaper(albumId, screenType)?.toDomainModel()
+        }
 
     override suspend fun removeWallpaperFromQueue(
         albumId: String,
