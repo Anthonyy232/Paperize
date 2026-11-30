@@ -32,7 +32,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -57,12 +56,12 @@ class AlbumRepositoryInstrumentedTest {
         val folder = testFolder("folder", "album").copy(
             wallpapers = (0..599).map { testWallpaper("image-$it", "album").copy(folderId = "folder", uri = "content://image-$it") }
         )
-        try {
+        val failure = runCatching {
             albums.addFolderToAlbum("album", folder) { saved, _ ->
                 if (saved >= 500) throw CancellationException("User cancelled")
             }
-            fail("Expected cancellation")
-        } catch (_: CancellationException) { }
+        }.exceptionOrNull()
+        assertTrue(failure is CancellationException)
         assertEquals(0, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
         assertNull(db.folderDao().getFolderWithWallpapersFlow("folder").first())
         assertNull(db.albumDao().getAlbumById("album")?.coverUri)
@@ -348,10 +347,7 @@ class AlbumRepositoryInstrumentedTest {
             true
         }
 
-        try {
-            albums.pruneMissingEntries("album")
-            fail("Expected cancellation")
-        } catch (_: CancellationException) { }
+        assertTrue(runCatching { albums.pruneMissingEntries("album") }.exceptionOrNull() is CancellationException)
         assertEquals(2, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album").size)
         assertEquals("content://1", db.albumDao().getAlbumById("album")?.coverUri)
     }

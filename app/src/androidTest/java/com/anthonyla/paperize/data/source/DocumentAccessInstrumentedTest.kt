@@ -20,7 +20,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
@@ -70,10 +69,7 @@ class DocumentAccessInstrumentedTest {
             extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
         }
         provider.answer = { cursor }
-        try {
-            treeUri.scanFolderImages(context) {}
-            fail("Expected incomplete scan failure")
-        } catch (_: IOException) { }
+        assertTrue(runCatching { treeUri.scanFolderImages(context) {} }.exceptionOrNull() is IOException)
         assertTrue(cursor.isClosed)
     }
 
@@ -141,10 +137,7 @@ class DocumentAccessInstrumentedTest {
                 addRow(arrayOf<Any>("child", "Child", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
             } else null
         }
-        try {
-            treeUri.scanFolderImages(context) {}
-            fail("Expected child folder failure")
-        } catch (_: IOException) { }
+        assertTrue(runCatching { treeUri.scanFolderImages(context) {} }.exceptionOrNull() is IOException)
     }
 
     @Test fun cancellingAnActiveScanCancelsTheProviderQuery() = runBlocking {

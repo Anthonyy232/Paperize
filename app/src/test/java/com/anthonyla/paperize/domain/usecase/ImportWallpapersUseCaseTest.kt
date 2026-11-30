@@ -30,10 +30,7 @@ class ImportWallpapersUseCaseTest {
         coEvery { documents.retainReadPermission("ok") } just Runs
         coEvery { documents.readImage("ok") } returns SourceImage("ok", "photo.jpg", 42L)
         coEvery { documents.retainReadPermission("blocked") } throws SecurityException("No grant")
-        try {
-            useCase.addImages("album", listOf("ok", "blocked")) { _, _ -> }
-            fail("Expected permission error")
-        } catch (_: SecurityException) { }
+        assertTrue(runCatching { useCase.addImages("album", listOf("ok", "blocked")) { _, _ -> } }.exceptionOrNull() is SecurityException)
         coVerify(exactly = 0) { repository.addWallpapersToAlbum(any(), any(), any()) }
     }
 
