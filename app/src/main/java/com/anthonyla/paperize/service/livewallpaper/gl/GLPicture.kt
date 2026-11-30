@@ -97,7 +97,6 @@ class GLPicture(
         GLES20.glUniformMatrix4fv(uMvpMatrixHandle, 1, false, mvpMatrix, 0)
 
         for (tile in tiles) {
-            // Bind texture to unit 0 (must set active unit explicitly to avoid relying on GL state)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tile.textureId)
 

@@ -69,7 +69,6 @@ class WallpaperChangeService : Service() {
         return START_NOT_STICKY
     }
 
-    /** Without a [screen], changes every screen the current settings rotate. */
     private suspend fun changeWallpaper(screen: ScreenType?) {
         val mode = settingsRepository.getWallpaperMode()
         val targets = screen?.let(::setOf) ?: settingsRepository.getScheduleSettings().activeScreens(mode)

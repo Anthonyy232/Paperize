@@ -12,17 +12,14 @@ import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.egl.EGLSurface
 import javax.microedition.khronos.opengles.GL10
 
-/**
- * Base class for OpenGL ES 2.0 based wallpaper services.
- * Manages EGL context, rendering thread, and surface lifecycle.
- * Based on GLSurfaceView but adapted for WallpaperService.Engine.
- */
+/** GLSurfaceView's render thread, adapted to a wallpaper engine. */
 abstract class GLWallpaperService : WallpaperService() {
 
     abstract inner class GLEngine : Engine() {
 
         @Volatile private var glThread: GLThread? = null
         private var renderer: GLSurfaceView.Renderer? = null
+
         /** Must be called before the surface is created. */
         fun setRenderer(renderer: GLSurfaceView.Renderer) {
             this.renderer = renderer

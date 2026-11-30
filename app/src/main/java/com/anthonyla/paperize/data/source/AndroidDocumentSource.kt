@@ -74,11 +74,7 @@ private fun Cursor.requireComplete() {
     }
 }
 
-/**
- * Traverses directories iteratively, querying metadata once per directory.
- * Rejects incomplete provider results and cancels in-flight queries with the caller.
- * [onProgress] reports every [PROGRESS_REPORT_INTERVAL] discoveries and on completion.
- */
+/** Fails rather than returning a partial scan. */
 internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit = {}): List<SourceImage> {
     val rootDocumentId = DocumentsContract.getTreeDocumentId(this)
 

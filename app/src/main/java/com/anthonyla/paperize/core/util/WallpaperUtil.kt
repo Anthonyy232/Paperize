@@ -265,12 +265,6 @@ fun processBitmap(
     )
 }
 
-/**
- * GPU-accelerated effects pipeline.
- *
- * Chains darken, blur, and grayscale as [RenderEffect]s on a single [RenderNode],
- * draws the vignette overlay on the same canvas, and reads back the result once.
- */
 private fun processBitmapGpu(
     source: Bitmap,
     hasDarken: Boolean, darkenPercent: Int,
