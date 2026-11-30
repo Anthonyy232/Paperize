@@ -1,13 +1,13 @@
 package com.anthonyla.paperize.domain.usecase
 
 import android.util.Log
-import com.anthonyla.paperize.testWallpaper
 import com.anthonyla.paperize.core.EmptyAlbumException
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.source.WallpaperRenderer
+import com.anthonyla.paperize.testWallpaper
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk

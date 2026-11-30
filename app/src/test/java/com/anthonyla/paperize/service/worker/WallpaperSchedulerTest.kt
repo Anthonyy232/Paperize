@@ -48,7 +48,8 @@ class WallpaperSchedulerTest {
     @After
     fun tearDown() = unmockkAll()
 
-    @Test fun `a screen without an album leaves the other screen on its own schedule`() {
+    @Test
+    fun `a screen without an album leaves the other screen on its own schedule`() {
         scheduler.updateSchedules(
             ScheduleSettings(
                 enableChanger = true, separateSchedules = true, homeEnabled = true, lockEnabled = true, lockAlbumId = "lock",
@@ -61,7 +62,8 @@ class WallpaperSchedulerTest {
         assertEquals(setOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), cancelled.toSet())
     }
 
-    @Test fun `no selected album cancels every schedule including refresh`() {
+    @Test
+    fun `no selected album cancels every schedule including refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true),
             WallpaperMode.STATIC
@@ -71,7 +73,8 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE, Constants.WORK_NAME_REFRESH), cancelled.toSet())
     }
 
-    @Test fun `short live intervals cancel static jobs and keep only library refresh`() {
+    @Test
+    fun `short live intervals cancel static jobs and keep only library refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, liveAlbumId = "live", liveIntervalMinutes = 1),
             WallpaperMode.LIVE, onlyIfNotScheduled = true
@@ -82,7 +85,8 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE), cancelled.toSet())
     }
 
-    @Test fun `a new job waits a full interval unless asked to run now`() {
+    @Test
+    fun `a new job waits a full interval unless asked to run now`() {
         val settings = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a", homeIntervalMinutes = 60)
         listOf(true to 0L, false to TimeUnit.MINUTES.toMillis(60)).forEach { (runNow, delay) ->
             enqueued.clear()

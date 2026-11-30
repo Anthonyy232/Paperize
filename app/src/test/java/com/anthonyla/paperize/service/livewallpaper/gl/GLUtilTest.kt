@@ -1,7 +1,12 @@
 package com.anthonyla.paperize.service.livewallpaper.gl
 
 import android.opengl.GLES20
-import io.mockk.*
+import io.mockk.Runs
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockkStatic
+import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Before

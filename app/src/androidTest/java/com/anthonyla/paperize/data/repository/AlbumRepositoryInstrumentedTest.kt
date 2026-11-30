@@ -1,7 +1,5 @@
 package com.anthonyla.paperize.data.repository
 
-import com.anthonyla.paperize.testFolder
-import com.anthonyla.paperize.testWallpaper
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.room.Room
@@ -14,16 +12,17 @@ import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.domain.model.AlbumSummary
-import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.PreparedWallpaper
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.WallpaperRenderer
 import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
-import kotlinx.coroutines.async
-import kotlinx.coroutines.Dispatchers
+import com.anthonyla.paperize.testFolder
+import com.anthonyla.paperize.testWallpaper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After

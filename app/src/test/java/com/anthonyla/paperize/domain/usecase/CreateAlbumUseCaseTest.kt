@@ -2,10 +2,16 @@ package com.anthonyla.paperize.domain.usecase
 
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.testAlbumSummary
-import io.mockk.*
+import io.mockk.Runs
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CreateAlbumUseCaseTest {
