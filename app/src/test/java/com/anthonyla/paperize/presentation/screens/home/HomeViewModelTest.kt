@@ -182,8 +182,10 @@ class HomeViewModelTest {
         viewModel.selectAlbum(ScreenType.HOME, null)
         viewModel.setChangerEnabled(true)
         viewModel.updateScheduleSettings { it }
-        advanceUntilIdle()
-        verify(exactly = 4) { Log.e(any(), any(), failure) }
+        mockkStatic(Log::class) {
+            advanceUntilIdle()
+            verify(exactly = 4) { Log.e(any(), any(), failure) }
+        }
         assertFalse(viewModel.showLiveWallpaperPrompt.value)
 
         coEvery { coordinator.setChangerEnabled(any()) } returns true

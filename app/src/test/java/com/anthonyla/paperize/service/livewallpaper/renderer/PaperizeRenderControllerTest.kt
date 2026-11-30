@@ -1,9 +1,6 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
-import android.util.Log
-import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -77,18 +74,15 @@ class PaperizeRenderControllerTest {
     }
 
     @Test fun `failed selection is retried`() = runTest {
-        mockkStatic(Log::class) {
-            every { Log.e(any(), any(), any()) } returns 0
-            val loader = mockk<ContentUriImageLoader>()
-            var selections = 0
-            val controller = createController {
-                if (selections++ == 0) error("Database unavailable") else loader
-            }
-            controller.visible = true
-            controller.reloadCurrentArtwork()
-            advanceTimeBy(1_001)
-            assertEquals(listOf(loader to false), uploads)
+        val loader = mockk<ContentUriImageLoader>()
+        var selections = 0
+        val controller = createController {
+            if (selections++ == 0) error("Database unavailable") else loader
         }
+        controller.visible = true
+        controller.reloadCurrentArtwork()
+        advanceTimeBy(1_001)
+        assertEquals(listOf(loader to false), uploads)
     }
 
     @Test fun `retry while hidden waits until visible`() = runTest {

@@ -18,9 +18,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.*
-import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 
@@ -36,13 +34,6 @@ class WallpaperControllerTest {
     private val lockBitmap = mockk<Bitmap>(relaxed = true)
     private val image = testWallpaper("image", "album")
     private val next = testWallpaper("next", "album")
-
-    @Before fun setUp() {
-        mockkStatic(Log::class)
-        every { Log.e(any(), any(), any()) } returns 0
-    }
-
-    @After fun tearDown() = unmockkStatic(Log::class)
 
     @Test fun `matching screens use one write and commit both only after acceptance`() = runTest {
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns image
@@ -208,9 +199,11 @@ class WallpaperControllerTest {
         coEvery { renderer.render(next, ScreenType.HOME, settings) } returns bitmap
         coEvery { renderer.render(image, ScreenType.LOCK, settings) } returns lockBitmap
         every { manager.setBitmap(any(), null, true, any()) } returns 1
-        controller.reapply(ScreenType.BOTH, settings)
+        mockkStatic(Log::class) {
+            controller.reapply(ScreenType.BOTH, settings)
+            verify { Log.e(any(), any(), error) }
+        }
         verify { manager.setBitmap(bitmap, null, true, 1); manager.setBitmap(lockBitmap, null, true, 2) }
-        verify { Log.e(any(), any(), error) }
     }
 
     @Test fun `failing to look up one current image neither advances its queue nor stops the other screen`() = runTest {

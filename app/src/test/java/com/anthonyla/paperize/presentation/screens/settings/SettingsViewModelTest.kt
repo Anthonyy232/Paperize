@@ -98,8 +98,10 @@ class SettingsViewModelTest {
         viewModel.updateDynamicTheming(true)
         viewModel.updateAnimate(false)
         viewModel.completeFirstLaunch()
-        advanceUntilIdle()
-        verify(exactly = 4) { Log.e(any(), any(), failure) }
+        mockkStatic(Log::class) {
+            advanceUntilIdle()
+            verify(exactly = 4) { Log.e(any(), any(), failure) }
+        }
 
         coEvery { settings.updateDarkMode(any()) } just Runs
         viewModel.updateDarkMode(false)
