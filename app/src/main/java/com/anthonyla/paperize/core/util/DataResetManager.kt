@@ -26,14 +26,9 @@ object DataResetManager {
         if (lastResetVersion >= TARGET_RESET_VERSION) return
 
         Log.w(TAG, "Performing data reset: upgrading from version $lastResetVersion to $TARGET_RESET_VERSION")
-        try {
-            context.deleteDatabase(Constants.DATABASE_NAME)
-            context.preferencesDataStoreFile(Constants.PREFERENCES_NAME).delete()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error during data reset", e)
-        } finally {
-            // Do not repeat a destructive upgrade attempt on the next launch after a failure.
-            versionPrefs.edit { putInt(KEY_LAST_RESET_VERSION, TARGET_RESET_VERSION) }
-        }
+        context.deleteDatabase(Constants.DATABASE_NAME)
+        context.preferencesDataStoreFile(Constants.PREFERENCES_NAME).delete()
+        // Flag set even if a delete fails: never wipe again
+        versionPrefs.edit { putInt(KEY_LAST_RESET_VERSION, TARGET_RESET_VERSION) }
     }
 }
