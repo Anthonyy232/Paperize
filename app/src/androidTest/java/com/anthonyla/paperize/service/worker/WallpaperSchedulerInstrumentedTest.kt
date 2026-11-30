@@ -114,7 +114,7 @@ class WallpaperSchedulerInstrumentedTest {
     }
 
     @Test
-    fun startupKeepsExistingCountdownsAndSwitchesBetweenCombinedAndSeparateJobs() = runBlocking {
+    fun resumeKeepsExistingCountdownsAndSwitchesBetweenCombinedAndSeparateJobs() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
         scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
         val home = awaitEnqueued(Constants.WORK_NAME_HOME)

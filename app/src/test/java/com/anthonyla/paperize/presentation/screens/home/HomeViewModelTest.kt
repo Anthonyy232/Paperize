@@ -89,11 +89,11 @@ class HomeViewModelTest {
     @Test fun `rapid edits keep scheduling side effects in persistence order`() = runTest {
         val firstSchedule = CompletableDeferred<Unit>()
         val scheduled = mutableListOf<Boolean>()
-        coEvery { scheduler.updateSchedules(any(), any(), any()) } coAnswers {
-            val snapshot = firstArg<ScheduleSettings>()
-            if (!snapshot.enableChanger) firstSchedule.await()
-            scheduled.add(snapshot.enableChanger)
+        coEvery { settings.getWallpaperMode() } coAnswers {
+            if (stored.value.homeIntervalMinutes == 45 && !stored.value.enableChanger) firstSchedule.await()
+            WallpaperMode.STATIC
         }
+        every { scheduler.updateSchedules(any(), any(), any()) } answers { scheduled.add(firstArg<ScheduleSettings>().enableChanger) }
         viewModel.updateScheduleSettings { it.copy(homeIntervalMinutes = 45) }
         runCurrent()
         viewModel.setChangerEnabled(true)

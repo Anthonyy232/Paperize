@@ -59,7 +59,7 @@ class SettingsViewModelTest {
         deletion.complete(Unit)
         advanceUntilIdle()
         coVerifyOrder {
-            scheduler.cancelAllWallpaperChanges()
+            scheduler.cancelAll()
             albums.deleteAllAlbums()
             settings.updateWallpaperMode(WallpaperMode.LIVE)
         }

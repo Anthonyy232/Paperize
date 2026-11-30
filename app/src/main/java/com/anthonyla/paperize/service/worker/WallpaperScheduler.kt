@@ -19,8 +19,6 @@ import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 @Singleton
 class WallpaperScheduler @Inject constructor(
@@ -28,7 +26,6 @@ class WallpaperScheduler @Inject constructor(
 ) {
     // Lazy: the Application injects this before WorkManager can read its Hilt worker factory.
     private val workManager by lazy { WorkManager.getInstance(context) }
-    private val mutex = Mutex()
 
     /** [intervalMinutes] is raised to WorkManager's 15-minute minimum. */
     fun scheduleWallpaperChange(
@@ -49,8 +46,7 @@ class WallpaperScheduler @Inject constructor(
             }
             .build()
 
-        // Preserve the existing work and explicitly move only the next run after a manual change.
-        // Replacing periodic work starts a new first period, which can otherwise run immediately.
+        // UPDATE, not REPLACE: replaced periodic work starts a new first period.
         workManager.enqueueUniquePeriodicWork(workName(screenType), policy(onlyIfNotScheduled), workRequest)
         Log.d(TAG, "Scheduled $screenType wallpaper change every $interval minutes")
     }
@@ -62,27 +58,23 @@ class WallpaperScheduler @Inject constructor(
         }
     }
 
-    /** Reconcile all jobs from the same policy on startup, settings edits and album selection. */
-    suspend fun updateSchedules(
-        settings: ScheduleSettings,
-        mode: WallpaperMode,
-        onlyIfNotScheduled: Boolean = false
-    ) = mutex.withLock {
-        val enabled = settings.isRotating(mode)
-        val targets = if (enabled) settings.activeScreens(mode) else emptySet()
+    /** Reconcile all jobs with [settings] after settings edits, album selection and pause/resume. */
+    fun updateSchedules(settings: ScheduleSettings, mode: WallpaperMode, onlyIfNotScheduled: Boolean = false) {
+        if (!settings.isRotating(mode)) return cancelAll()
+        val targets = settings.activeScreens(mode)
         for (screen in ScreenType.entries) {
             val interval = settings.intervalMinutes(screen)
             val handledByEngine = screen == ScreenType.LIVE && usesVisibleLiveTimer(interval)
-            if (screen in targets && interval > 0 && !handledByEngine) {
+            if (screen in targets && !handledByEngine) {
                 scheduleWallpaperChange(screen, interval, onlyIfNotScheduled = onlyIfNotScheduled)
             } else {
                 workManager.cancelUniqueWork(workName(screen))
             }
         }
-        if (enabled) scheduleDailyAlbumRefresh(onlyIfNotScheduled) else workManager.cancelUniqueWork(Constants.WORK_NAME_REFRESH)
+        scheduleDailyAlbumRefresh(onlyIfNotScheduled)
     }
 
-    fun cancelAllWallpaperChanges() {
+    fun cancelAll() {
         ScreenType.entries.forEach { workManager.cancelUniqueWork(workName(it)) }
         workManager.cancelUniqueWork(Constants.WORK_NAME_REFRESH)
     }
@@ -131,8 +123,7 @@ internal fun scheduledScreensToReset(
     if (!settings.isRotating(wallpaperMode)) return emptySet()
     return settings.activeScreens(wallpaperMode).filterTo(mutableSetOf()) { screen ->
         when (screen) {
-            ScreenType.LIVE -> manualScreen == ScreenType.LIVE &&
-                settings.liveIntervalMinutes >= Constants.MIN_INTERVAL_MINUTES
+            ScreenType.LIVE -> manualScreen == ScreenType.LIVE && !usesVisibleLiveTimer(settings.liveIntervalMinutes)
             ScreenType.BOTH -> manualScreen != ScreenType.LIVE
             else -> manualScreen == screen || manualScreen == ScreenType.BOTH
         }

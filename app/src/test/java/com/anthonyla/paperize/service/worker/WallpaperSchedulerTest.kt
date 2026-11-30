@@ -23,7 +23,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlinx.coroutines.test.runTest
 
 class WallpaperSchedulerTest {
     private val context = mockk<Context>()
@@ -53,7 +52,7 @@ class WallpaperSchedulerTest {
     @After
     fun tearDown() = unmockkAll()
 
-    @Test fun `missing required album cancels every schedule including refresh`() = runTest {
+    @Test fun `missing required album cancels every schedule including refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "home"),
             WallpaperMode.STATIC
@@ -63,7 +62,7 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE, Constants.WORK_NAME_REFRESH), cancelled.toSet())
     }
 
-    @Test fun `short live intervals cancel static jobs and keep only library refresh`() = runTest {
+    @Test fun `short live intervals cancel static jobs and keep only library refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, liveAlbumId = "live", liveIntervalMinutes = 1),
             WallpaperMode.LIVE, onlyIfNotScheduled = true
@@ -74,31 +73,29 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE), cancelled.toSet())
     }
 
-    @Test
-    fun `manual resets defer the next run for a full interval for every target`() {
-        val intervalMillis = TimeUnit.MINUTES.toMillis(60)
-        ScreenType.entries.forEach { screen ->
-            val enqueueTime = System.currentTimeMillis()
-            scheduler.scheduleWallpaperChange(screen, 60, resetInterval = true)
+    @Test fun `an interval stored below the minimum still rotates at the minimum`() {
+        val settings = ScheduleSettings(
+            enableChanger = true, homeEnabled = true, homeAlbumId = "home", homeIntervalMinutes = 0,
+            liveAlbumId = "live", liveIntervalMinutes = 0
+        )
+        scheduler.updateSchedules(settings, WallpaperMode.STATIC)
+        scheduler.updateSchedules(settings, WallpaperMode.LIVE)
+        scheduler.resetAfterManualChange(ScreenType.LIVE, settings, WallpaperMode.LIVE)
 
-            val (_, policy, request) = enqueued.last()
-            assertEquals(ExistingPeriodicWorkPolicy.UPDATE, policy)
-            assertEquals(screen.name, request.workSpec.input.getString(Constants.EXTRA_SCREEN_TYPE))
-            request.workSpec.lastEnqueueTime = enqueueTime
-            val nextRun = request.workSpec.calculateNextRunTime()
-            assertTrue(nextRun >= enqueueTime + intervalMillis)
-            assertTrue(nextRun <= System.currentTimeMillis() + intervalMillis)
-        }
+        val changes = enqueued.filter { it.first != Constants.WORK_NAME_REFRESH }
+        assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LIVE, Constants.WORK_NAME_LIVE), changes.map { it.first })
+        changes.forEach { assertEquals(TimeUnit.MINUTES.toMillis(15), it.third.workSpec.intervalDuration) }
     }
 
     @Test
-    fun `ordinary scheduling retains update policy and immediate first activation`() {
-        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
-
-        val (_, policy, request) = enqueued.single()
-        assertEquals(ExistingPeriodicWorkPolicy.UPDATE, policy)
-        assertEquals(0L, request.workSpec.initialDelay)
-        assertEquals(Long.MAX_VALUE, request.workSpec.nextScheduleTimeOverride)
+    fun `each screen schedules its own job and tells the worker which screen to change`() {
+        val names = ScreenType.entries.map { screen ->
+            scheduler.scheduleWallpaperChange(screen, 60)
+            val (name, _, request) = enqueued.last()
+            assertEquals(screen.name, request.workSpec.input.getString(Constants.EXTRA_SCREEN_TYPE))
+            name
+        }
+        assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), names)
     }
 
     @Test

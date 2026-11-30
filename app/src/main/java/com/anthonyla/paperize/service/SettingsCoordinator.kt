@@ -106,7 +106,7 @@ class SettingsCoordinator @Inject constructor(
             settings.enableChanger && !PaperizeLiveWallpaperService.isActive(context)
         ) {
             settingsRepository.updateScheduleSettings { it.copy(liveAlbumId = null, enableChanger = false) }
-            scheduler.cancelAllWallpaperChanges()
+            scheduler.cancelAll()
         }
     }
 
@@ -114,7 +114,7 @@ class SettingsCoordinator @Inject constructor(
     suspend fun resetData(mode: WallpaperMode?) = mutex.withLock {
         // Stop both the visible live timer and background jobs before deleting their source.
         settingsRepository.updateScheduleSettings { it.copy(enableChanger = false) }
-        scheduler.cancelAllWallpaperChanges()
+        scheduler.cancelAll()
         albumRepository.deleteAllAlbums()
         if (mode == null) {
             settingsRepository.clearAllSettings()
