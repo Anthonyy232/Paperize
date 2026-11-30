@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -50,6 +51,7 @@ class SettingsCoordinatorTest {
         every { WallpaperChangeService.changeWallpaper(any(), any()) } just Runs
         every { PaperizeLiveWallpaperService.isActive(any()) } returns false
         coEvery { settings.getWallpaperMode() } answers { mode }
+        coEvery { settings.getScheduleSettings() } answers { stored }
         coEvery { settings.updateScheduleSettings(any()) } answers {
             history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
             stored
@@ -118,6 +120,49 @@ class SettingsCoordinatorTest {
         advanceUntilIdle()
         assertEquals(initial.copy(enableChanger = true, homeAlbumId = "new", homeIntervalMinutes = 45), stored)
         assertEquals(history.drop(1), scheduled)
+    }
+
+    @Test fun `a manual change does not bring back a job stopped meanwhile`() = runTest {
+        resetDuringEdit { it.copy(enableChanger = false) }
+        verify(exactly = 0) { scheduler.scheduleWallpaperChange(any(), any(), any(), any(), any()) }
+    }
+
+    @Test fun `a manual change resets the job to an interval edited meanwhile`() = runTest {
+        resetDuringEdit { it.copy(homeIntervalMinutes = 45) }
+        verify(exactly = 1) { scheduler.scheduleWallpaperChange(any(), any(), any(), any(), any()) }
+        verify { scheduler.scheduleWallpaperChange(ScreenType.HOME, 45, resetInterval = true) }
+    }
+
+    private fun TestScope.resetDuringEdit(edit: (ScheduleSettings) -> ScheduleSettings) {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a", homeIntervalMinutes = 30)
+        every { scheduler.resetAfterManualChange(any(), any(), any()) } answers { callOriginal() }
+        val saving = CompletableDeferred<Unit>()
+        coEvery { settings.updateScheduleSettings(any()) } coAnswers {
+            saving.await()
+            history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
+            stored
+        }
+        launch { coordinator.updateScheduleSettings(edit) }
+        launch { coordinator.resetAfterManualChange(ScreenType.HOME) }
+        runCurrent()
+        saving.complete(Unit)
+        advanceUntilIdle()
+        verify(exactly = 1) { scheduler.resetAfterManualChange(any(), any(), any()) }
+    }
+
+    @Test fun `leaving mid-edit still stops the jobs it turned off`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        lateinit var job: Job
+        coEvery { settings.updateScheduleSettings(any()) } coAnswers {
+            history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
+            job.cancel()
+            currentCoroutineContext().ensureActive()
+            stored
+        }
+        job = launch { coordinator.setChangerEnabled(false) }
+        job.join()
+        assertFalse(stored.enableChanger)
+        verify { scheduler.updateSchedules(stored, mode, onlyIfNotScheduled = true, runNewJobsNow = true) }
     }
 
     @Test fun `turning the changer on with nothing to rotate leaves it off`() = runTest {
