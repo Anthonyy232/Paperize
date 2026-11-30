@@ -135,10 +135,9 @@ class AlbumRepositoryImpl @Inject constructor(
         wallpaperIds: List<String>
     ) {
         database.withTransaction {
-            wallpaperIds.chunked(WALLPAPER_BATCH_SIZE).forEach {
-                wallpaperDao.deleteAlbumWallpapers(albumId, it)
-            }
-            refreshAlbum(albumId)
+            val removed = wallpaperIds.chunked(WALLPAPER_BATCH_SIZE)
+                .sumOf { wallpaperDao.deleteAlbumWallpapers(albumId, it) }
+            if (removed > 0) refreshAlbum(albumId)
         }
     }
 
@@ -162,8 +161,7 @@ class AlbumRepositoryImpl @Inject constructor(
 
     override suspend fun removeFolderFromAlbum(albumId: String, folderId: String) {
         database.withTransaction {
-            folderDao.deleteAlbumFolder(albumId, folderId)
-            refreshAlbum(albumId)
+            if (folderDao.deleteAlbumFolder(albumId, folderId) > 0) refreshAlbum(albumId)
         }
     }
 

@@ -68,6 +68,15 @@ class AlbumRepositoryInstrumentedTest {
         )
     }
 
+    @Test fun removingNothingLeavesTheModifiedTimeAlone() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("old", "Old", null, modifiedAt = 1))
+
+        albums.removeWallpapersFromAlbum("old", listOf("gone"))
+        albums.removeFolderFromAlbum("old", "gone")
+
+        assertEquals(1L, db.albumDao().getAlbumById("old")?.modifiedAt)
+    }
+
     @Test fun importingImagesUpdatesCoverAndRotationQueueTogether() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val first = testWallpaper("first", "album").copy(uri = "content://first")
