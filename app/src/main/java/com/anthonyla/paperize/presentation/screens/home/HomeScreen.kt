@@ -165,7 +165,7 @@ fun HomeScreen(
                     }
                     else -> LibraryScreen(
                         albums = albums,
-                        onViewAlbum = onNavigateToAlbum,
+                        onNavigateToAlbum = onNavigateToAlbum,
                         onCreateAlbum = viewModel::createAlbum
                     )
                 }

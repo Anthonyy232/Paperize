@@ -77,7 +77,7 @@ class ScreenStateInstrumentedTest {
             SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
             context, settings
         )
-        setContent { WallpaperViewScreen(onBackClick = {}, viewModel = viewModel) }
+        setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
         node(R.string.set_wallpaper).assertDoesNotExist()
         node(R.string.individual_wallpaper_static_only).assertDoesNotExist()
@@ -135,7 +135,7 @@ class ScreenStateInstrumentedTest {
         )
         setContent {
             AlbumViewScreen(
-                onBackClick = {}, onNavigateToFolder = {}, onNavigateToWallpaperView = {}, viewModel = viewModel
+                onNavigateBack = {}, onNavigateToFolder = {}, onNavigateToWallpaperView = {}, viewModel = viewModel
             )
         }
         val deleteButton = compose.onNodeWithContentDescription(context.getString(R.string.delete_album))

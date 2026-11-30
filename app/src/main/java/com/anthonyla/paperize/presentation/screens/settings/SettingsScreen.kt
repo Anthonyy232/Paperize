@@ -81,7 +81,7 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            BackTopAppBar(title = stringResource(R.string.settings_screen), onBack = onNavigateBack)
+            BackTopAppBar(title = stringResource(R.string.settings_screen), onNavigateBack = onNavigateBack)
         }
     ) { paddingValues ->
         Column(

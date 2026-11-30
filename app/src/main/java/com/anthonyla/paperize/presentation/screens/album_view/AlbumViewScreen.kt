@@ -40,7 +40,7 @@ import com.anthonyla.paperize.presentation.screens.album_view.components.ImportP
 
 @Composable
 fun AlbumViewScreen(
-    onBackClick: () -> Unit,
+    onNavigateBack: () -> Unit,
     onNavigateToFolder: (String) -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
     modifier: Modifier = Modifier,
@@ -60,7 +60,7 @@ fun AlbumViewScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     SnackbarMessageEffect(message, snackbarHostState, viewModel::dismissMessage)
     LaunchedEffect(albumDeleted) {
-        if (albumDeleted) onBackClick()
+        if (albumDeleted) onNavigateBack()
     }
     val selectedCount = selectedWallpapers.size + selectedFolders.size
 
@@ -104,7 +104,7 @@ fun AlbumViewScreen(
                 isSelectionMode = isSelectionMode,
                 selectedCount = selectedCount,
                 allSelected = allSelected,
-                onBackClick = onBackClick,
+                onNavigateBack = onNavigateBack,
                 onSortClick = { showSortSheet = true },
                 onDeleteAlbum = { if (!isDeleting) showDeleteAlbumDialog = true },
                 onSelectAll = { if (allSelected) viewModel.clearSelection() else viewModel.selectAll() },

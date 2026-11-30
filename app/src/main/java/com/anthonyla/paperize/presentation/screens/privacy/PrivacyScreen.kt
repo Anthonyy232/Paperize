@@ -18,7 +18,7 @@ fun PrivacyScreen(
 ) {
     Scaffold(
         topBar = {
-            BackTopAppBar(title = stringResource(R.string.privacy_policy), onBack = onNavigateBack)
+            BackTopAppBar(title = stringResource(R.string.privacy_policy), onNavigateBack = onNavigateBack)
         }
     ) { paddingValues ->
         Column(

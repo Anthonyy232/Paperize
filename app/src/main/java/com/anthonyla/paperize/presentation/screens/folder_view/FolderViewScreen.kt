@@ -46,7 +46,7 @@ private const val REMOVED_ALPHA = 0.5f
 
 @Composable
 fun FolderViewScreen(
-    onBackClick: () -> Unit,
+    onNavigateBack: () -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FolderViewViewModel = hiltViewModel()
@@ -72,7 +72,7 @@ fun FolderViewScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            BackTopAppBar(title = folder?.displayName ?: "", onBack = onBackClick) {
+            BackTopAppBar(title = folder?.displayName ?: "", onNavigateBack = onNavigateBack) {
                 IconButton(onClick = viewModel::refresh, enabled = !isRefreshing) {
                     Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.refresh_folder))
                 }

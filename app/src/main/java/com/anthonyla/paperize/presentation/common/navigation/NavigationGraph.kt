@@ -78,7 +78,7 @@ fun NavigationGraph(
                         popUpTo<StartupRoute> { inclusive = true }
                     }
                 },
-                onPrivacyClick = {
+                onNavigateToPrivacy = {
                     navController.navigate(PrivacyRoute)
                 }
             )
@@ -119,7 +119,7 @@ fun NavigationGraph(
 
         composable<AlbumRoute> {
             AlbumViewScreen(
-                onBackClick = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStack() },
                 onNavigateToFolder = { folderId ->
                     navController.navigate(FolderRoute(folderId))
                 },
@@ -129,14 +129,14 @@ fun NavigationGraph(
 
         composable<FolderRoute> {
             FolderViewScreen(
-                onBackClick = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStack() },
                 onNavigateToWallpaperView = viewWallpaper
             )
         }
 
         composable<WallpaperViewRoute> {
             WallpaperViewScreen(
-                onBackClick = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

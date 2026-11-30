@@ -31,7 +31,7 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 @Composable
 fun StartupScreen(
     onAgree: () -> Unit,
-    onPrivacyClick: () -> Unit,
+    onNavigateToPrivacy: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val resources = LocalResources.current
@@ -64,7 +64,7 @@ fun StartupScreen(
                 )
 
                 SettingsGroup {
-                    SettingsRow(onClick = onPrivacyClick) {
+                    SettingsRow(onClick = onNavigateToPrivacy) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),

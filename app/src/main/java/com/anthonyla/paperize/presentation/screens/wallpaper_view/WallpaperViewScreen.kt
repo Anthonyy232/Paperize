@@ -56,7 +56,7 @@ import net.engawapg.lib.zoomable.zoomable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WallpaperViewScreen(
-    onBackClick: () -> Unit,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WallpaperViewViewModel = hiltViewModel()
 ) {
@@ -100,7 +100,7 @@ fun WallpaperViewScreen(
                 },
                 navigationIcon = {
                     IconButton(
-                        onClick = onBackClick,
+                        onClick = onNavigateBack,
                         modifier = Modifier
                             .padding(AppSpacing.large)
                             .requiredSize(24.dp)
