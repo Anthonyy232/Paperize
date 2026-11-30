@@ -8,7 +8,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/anthonyla/paperize/presentation/screens/settings/SettingsScreen.kt"
-            line="253"
+            line="256"
             column="25"/>
     </issue>
 
