@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.core.util
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
@@ -7,7 +8,9 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
 import java.io.File
+import kotlin.math.abs
 import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -20,7 +23,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WallpaperUtilInstrumentedTest {
 
-    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val context = ApplicationProvider.getApplicationContext<Context>()
     private val files = mutableListOf<File>()
 
     @After
@@ -33,7 +36,7 @@ class WallpaperUtilInstrumentedTest {
         val image = createJpeg(width = 1, height = 1000)
         val uri = Uri.fromFile(image)
         for (scaling in listOf(ScalingType.FIT, ScalingType.NONE)) {
-            val live = com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader(
+            val live = ContentUriImageLoader(
                 context.contentResolver, uri, scaling
             ).load(20, 20)
             assertNotNull(live)
@@ -60,7 +63,7 @@ class WallpaperUtilInstrumentedTest {
         val uri = Uri.fromFile(image)
 
         val static = retrieveBitmap(context, uri, 64, 64, ScalingType.FILL, false, false)
-        val live = com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader(
+        val live = ContentUriImageLoader(
             context.contentResolver, uri, ScalingType.FILL
         ).load(64, 64)
 
@@ -245,8 +248,8 @@ class WallpaperUtilInstrumentedTest {
             grayscalePercent = 100
         )
         val grayPixel = grayscale.getPixel(16, 16)
-        assertTrue(kotlin.math.abs(Color.red(grayPixel) - Color.green(grayPixel)) <= 2)
-        assertTrue(kotlin.math.abs(Color.green(grayPixel) - Color.blue(grayPixel)) <= 2)
+        assertTrue(abs(Color.red(grayPixel) - Color.green(grayPixel)) <= 2)
+        assertTrue(abs(Color.green(grayPixel) - Color.blue(grayPixel)) <= 2)
         if (grayscale !== red) red.recycle()
         grayscale.recycle()
     }
