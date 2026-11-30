@@ -83,15 +83,17 @@ fun WallpaperViewScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
+            // scrim is black in both themes
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
+                    containerColor = Color.Transparent,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White
                 ),
                 title = {
                     if (zoomState.scale <= 1.01f) {
                         Text(
                             text = viewModel.wallpaperName,
-                            color = MaterialTheme.colorScheme.surfaceBright,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -107,8 +109,7 @@ fun WallpaperViewScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = MaterialTheme.colorScheme.surfaceBright
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }
@@ -117,6 +118,7 @@ fun WallpaperViewScreen(
         bottomBar = {
             BottomAppBar(
                 containerColor = Color.Transparent,
+                contentColor = Color.White,
                 actions = {
                     when (wallpaperMode) {
                         WallpaperMode.STATIC -> Button(
@@ -129,7 +131,6 @@ fun WallpaperViewScreen(
                         }
                         WallpaperMode.LIVE -> Text(
                             text = stringResource(R.string.individual_wallpaper_static_only),
-                            color = MaterialTheme.colorScheme.surfaceBright,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
