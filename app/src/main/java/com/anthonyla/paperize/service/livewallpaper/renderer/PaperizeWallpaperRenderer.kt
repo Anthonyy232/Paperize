@@ -36,23 +36,6 @@ class PaperizeWallpaperRenderer(
     private val callbacks: Callbacks
 ) : GLSurfaceView.Renderer {
 
-    companion object {
-        private const val TAG = "PaperizeRenderer"
-
-        // Skia turns a RenderEffect blur radius into sigma = 0.57735 * radius + 0.5.
-        private const val SKIA_SIGMA_PER_RADIUS = 0.57735f
-        private const val SKIA_SIGMA_OFFSET = 0.5f
-        // BLUR_FRAGMENT_SHADER's kernel has a sigma of 1.815 radius units.
-        private const val SHADER_SIGMA_PER_RADIUS = 1.815f
-
-        /** The shader radius that blurs as much as the static path does at [percent]. */
-        private fun liveBlurRadius(percent: Int): Float {
-            if (percent == 0) return 0f
-            val staticRadius = percent / 100f * Constants.MAX_BLUR_RADIUS
-            return (SKIA_SIGMA_PER_RADIUS * staticRadius + SKIA_SIGMA_OFFSET) / SHADER_SIGMA_PER_RADIUS
-        }
-    }
-
     interface Callbacks {
         fun queueEventOnGlThread(event: () -> Unit): Boolean
         fun requestRender()
@@ -604,6 +587,23 @@ class PaperizeWallpaperRenderer(
         fun recycle() {
             picture.recycle()
             backdrop.recycle()
+        }
+    }
+
+    private companion object {
+        const val TAG = "PaperizeWallpaperRenderer"
+
+        // Skia turns a RenderEffect blur radius into sigma = 0.57735 * radius + 0.5.
+        const val SKIA_SIGMA_PER_RADIUS = 0.57735f
+        const val SKIA_SIGMA_OFFSET = 0.5f
+        // BLUR_FRAGMENT_SHADER's kernel has a sigma of 1.815 radius units.
+        const val SHADER_SIGMA_PER_RADIUS = 1.815f
+
+        /** The shader radius that blurs as much as the static path does at [percent]. */
+        fun liveBlurRadius(percent: Int): Float {
+            if (percent == 0) return 0f
+            val staticRadius = percent / 100f * Constants.MAX_BLUR_RADIUS
+            return (SKIA_SIGMA_PER_RADIUS * staticRadius + SKIA_SIGMA_OFFSET) / SHADER_SIGMA_PER_RADIUS
         }
     }
 }

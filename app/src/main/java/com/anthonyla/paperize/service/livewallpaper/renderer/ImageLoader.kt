@@ -34,10 +34,14 @@ class ContentUriImageLoader(
             decoder.setOnPartialImageListener { true }
         }
     } catch (e: Exception) {
-        Log.e("ContentUriImageLoader", "Failed to load image from $uri", e)
+        Log.e(TAG, "Failed to load image from $uri", e)
         null
     } catch (e: OutOfMemoryError) {
-        Log.e("ContentUriImageLoader", "OOM loading image from $uri", e)
+        Log.e(TAG, "OOM loading image from $uri", e)
         null
+    }
+
+    private companion object {
+        const val TAG = "ContentUriImageLoader"
     }
 }

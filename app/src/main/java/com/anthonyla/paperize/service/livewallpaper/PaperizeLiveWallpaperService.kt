@@ -59,27 +59,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
     @Inject lateinit var changeWallpaperUseCase: ChangeWallpaperUseCase
     @Inject lateinit var liveWallpaperReload: LiveWallpaperReload
 
-    companion object {
-        private const val TAG = "PaperizeLiveWallpaper"
-
-        // Their stock launchers often do not report wallpaper scroll offsets.
-        private val PARALLAX_ISSUE_MANUFACTURERS =
-            setOf("SAMSUNG", "XIAOMI", "HUAWEI", "OPPO", "VIVO", "REALME", "ONEPLUS")
-
-        private fun launcherMayIgnoreParallax(): Boolean =
-            Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
-
-        fun isActive(context: Context): Boolean {
-            return try {
-                WallpaperManager.getInstance(context).wallpaperInfo?.component ==
-                    ComponentName(context, PaperizeLiveWallpaperService::class.java)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error checking live wallpaper status", e)
-                false
-            }
-        }
-    }
-
     private val engines = mutableSetOf<PaperizeLiveWallpaperEngine>()
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -347,6 +326,27 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     Log.d(TAG, "Visible live interval elapsed; changing wallpaper")
                     renderController.reloadCurrentArtwork()
                 }
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "PaperizeLiveWallpaperService"
+
+        // Their stock launchers often do not report wallpaper scroll offsets.
+        private val PARALLAX_ISSUE_MANUFACTURERS =
+            setOf("SAMSUNG", "XIAOMI", "HUAWEI", "OPPO", "VIVO", "REALME", "ONEPLUS")
+
+        private fun launcherMayIgnoreParallax(): Boolean =
+            Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
+
+        fun isActive(context: Context): Boolean {
+            return try {
+                WallpaperManager.getInstance(context).wallpaperInfo?.component ==
+                    ComponentName(context, PaperizeLiveWallpaperService::class.java)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error checking live wallpaper status", e)
+                false
             }
         }
     }

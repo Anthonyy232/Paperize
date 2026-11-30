@@ -31,10 +31,6 @@ class AlbumRepositoryImpl @Inject constructor(
     private val queueDao = database.wallpaperQueueDao()
     private val excludedDao = database.excludedWallpaperDao()
 
-    companion object {
-        private const val WALLPAPER_BATCH_SIZE = 500
-    }
-
     override fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>> =
         albumDao.getAlbumSummariesFlow()
 
@@ -199,5 +195,9 @@ class AlbumRepositoryImpl @Inject constructor(
     private suspend fun refreshAlbum(albumId: String) {
         folderDao.refreshFolderCovers(albumId)
         albumDao.updateAlbumCover(albumId, wallpaperDao.getAlbumCoverUri(albumId), System.currentTimeMillis())
+    }
+
+    private companion object {
+        const val WALLPAPER_BATCH_SIZE = 500
     }
 }

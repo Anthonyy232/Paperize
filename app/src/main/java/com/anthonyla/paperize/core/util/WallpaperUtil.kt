@@ -124,10 +124,10 @@ fun retrieveBitmap(
             decoder.setOnPartialImageListener { true }
         }
     } catch (e: Exception) {
-        Log.w(TAG, "Could not decode $wallpaperUri: $e")
+        Log.w(TAG, "Could not decode $wallpaperUri", e)
         null
     } catch (e: OutOfMemoryError) {
-        Log.e(TAG, "OOM during retrieveBitmap for $wallpaperUri: $e")
+        Log.e(TAG, "OOM during retrieveBitmap for $wallpaperUri", e)
         null
     }
 
@@ -243,9 +243,9 @@ fun processBitmap(
             hasGrayscale, grayscalePercent
         )
     } catch (e: Exception) {
-        Log.w(TAG, "GPU effects pipeline failed, falling back to CPU: $e")
+        Log.w(TAG, "GPU effects pipeline failed, falling back to CPU", e)
     } catch (e: OutOfMemoryError) {
-        Log.w(TAG, "OOM in GPU effects pipeline, falling back to CPU: $e")
+        Log.w(TAG, "OOM in GPU effects pipeline, falling back to CPU", e)
     }
 
     return processBitmapCpu(

@@ -19,10 +19,6 @@ import javax.microedition.khronos.opengles.GL10
  */
 abstract class GLWallpaperService : WallpaperService() {
 
-    companion object {
-        private const val TAG = "GLWallpaperService"
-    }
-
     abstract inner class GLEngine : Engine() {
 
         @Volatile private var glThread: GLThread? = null
@@ -280,6 +276,9 @@ abstract class GLWallpaperService : WallpaperService() {
         }
     }
 
+    private companion object {
+        const val TAG = "GLWallpaperService"
+    }
 }
 
 internal class WallpaperEglConfigChooser : GLSurfaceView.EGLConfigChooser {

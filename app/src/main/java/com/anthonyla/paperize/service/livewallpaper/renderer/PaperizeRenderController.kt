@@ -61,7 +61,7 @@ class PaperizeRenderController(
                 }
             } catch (e: Exception) {
                 if (isActive) {
-                    Log.e("PaperizeRenderController", "Error reloading wallpaper", e)
+                    Log.e(TAG, "Error reloading wallpaper", e)
                     retryLater()
                 }
             } finally {
@@ -82,6 +82,7 @@ class PaperizeRenderController(
     }
 
     private companion object {
+        const val TAG = "PaperizeRenderController"
         val FIRST_RETRY_DELAY = 1.seconds
         val MAX_RETRY_DELAY = 1.minutes
     }
