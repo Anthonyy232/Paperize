@@ -80,6 +80,30 @@ class WallpaperSchedulerInstrumentedTest {
     }
 
     @Test
+    fun anIntervalEditReplacesOnlyItsOwnPendingManualResetDeadline() = runBlocking {
+        val settings = twoAlbums.copy(separateSchedules = true, lockIntervalMinutes = 90)
+        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
+        scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
+        var home = awaitEnqueued(Constants.WORK_NAME_HOME)
+        var lock = awaitEnqueued(Constants.WORK_NAME_LOCK)
+
+        for (minutes in listOf(15, 60)) {
+            val before = System.currentTimeMillis()
+            scheduler.updateSchedules(
+                settings.copy(homeIntervalMinutes = minutes), WallpaperMode.STATIC, resetCountdowns = setOf(ScreenType.HOME)
+            )
+            val edited = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = home.generation + 1)
+            assertEquals(home.id, edited.id)
+            assertWaitsAFullInterval(edited, minutes.toLong(), before)
+            val kept = awaitEnqueued(Constants.WORK_NAME_LOCK, minimumGeneration = lock.generation + 1)
+            assertEquals(lock.id, kept.id)
+            assertEquals(lock.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
+            home = edited
+            lock = kept
+        }
+    }
+
+    @Test
     fun repeatedHomeResetLeavesTheIndependentLockCountdownUntouched() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
         scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)

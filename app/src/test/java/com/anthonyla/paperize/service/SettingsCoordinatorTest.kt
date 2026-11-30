@@ -90,6 +90,29 @@ class SettingsCoordinatorTest {
         verify(exactly = 0) { WallpaperChangeService.changeWallpaper(any(), any()) }
     }
 
+    @Test fun `an edit restarts the countdowns of exactly the screens whose interval it changes`() = runTest {
+        val separate = ScheduleSettings(
+            enableChanger = true, separateSchedules = true, homeEnabled = true, lockEnabled = true,
+            homeAlbumId = "a", lockAlbumId = "b", homeIntervalMinutes = 30, lockIntervalMinutes = 90
+        )
+        val combined = separate.copy(separateSchedules = false)
+        val home = setOf(ScreenType.HOME, ScreenType.BOTH)
+        val lock = setOf(ScreenType.LOCK)
+        listOf<Triple<ScheduleSettings, Set<ScreenType>, (ScheduleSettings) -> ScheduleSettings>>(
+            Triple(separate, home) { it.copy(homeIntervalMinutes = 15) },
+            Triple(separate, lock) { it.copy(lockIntervalMinutes = 15) },
+            Triple(combined, home + lock) { it.copy(homeIntervalMinutes = 15, lockIntervalMinutes = 15) },
+            Triple(combined, lock) { it.copy(separateSchedules = true) },
+            Triple(separate, lock) { it.copy(separateSchedules = false) },
+            Triple(separate, setOf(ScreenType.LIVE)) { it.copy(liveIntervalMinutes = 15) },
+            Triple(combined, emptySet()) { it.copy(lockEnabled = false) }
+        ).forEach { (initial, restarted, edit) ->
+            history += initial
+            coordinator.updateScheduleSettings(edit)
+            verify { scheduler.updateSchedules(stored, mode, resetCountdowns = restarted) }
+        }
+    }
+
     @Test fun `turning off one screen clears only its own album`() = runTest {
         val initial = ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock")
         history += initial
@@ -108,7 +131,7 @@ class SettingsCoordinatorTest {
             firstSaved.await()
             updated
         }
-        every { scheduler.updateSchedules(any(), any(), any(), any()) } answers { scheduled += firstArg<ScheduleSettings>() }
+        every { scheduler.updateSchedules(any(), any(), any(), any(), any()) } answers { scheduled += firstArg<ScheduleSettings>() }
         launch { coordinator.reconcileOnOpen() }
         launch { coordinator.updateScheduleSettings { it.copy(homeIntervalMinutes = 45) } }
         launch { coordinator.setChangerEnabled(true) }
@@ -181,7 +204,7 @@ class SettingsCoordinatorTest {
         coordinator.selectAlbum(ScreenType.LOCK, "b")
         coordinator.updateScheduleSettings { it.copy(separateSchedules = true) }
         coordinator.selectAlbum(ScreenType.HOME, null)
-        verify(exactly = 1) { scheduler.updateSchedules(any(), any(), any(), runNewJobsNow = true) }
+        verify(exactly = 1) { scheduler.updateSchedules(any(), any(), any(), runNewJobsNow = true, resetCountdowns = any()) }
     }
 
     @Test fun `selecting the first of two albums changes only that screen`() = runTest {
@@ -246,7 +269,7 @@ class SettingsCoordinatorTest {
         val initial = stored
         coordinator.clearEmptyAlbums(setOf("old"))
         assertEquals(initial, stored)
-        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any()) }
+        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any(), any()) }
 
         coordinator.clearEmptyAlbums(setOf("new"))
         assertEquals(initial.copy(homeAlbumId = null), stored)
@@ -263,7 +286,7 @@ class SettingsCoordinatorTest {
         coordinator.deleteAlbum("b")
         assertEquals(initial, stored)
         coVerify { albums.deleteAlbum("b") }
-        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any()) }
+        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any(), any()) }
     }
 
     @Test fun `leaving mid-deletion still deletes the album it unselected`() = runTest {
@@ -274,7 +297,7 @@ class SettingsCoordinatorTest {
             deleted = true
         }
         lateinit var job: Job
-        every { scheduler.updateSchedules(any(), any(), any(), any()) } answers { job.cancel() }
+        every { scheduler.updateSchedules(any(), any(), any(), any(), any()) } answers { job.cancel() }
         job = launch { coordinator.deleteAlbum("a") }
         job.join()
         assertNull(stored.homeAlbumId)

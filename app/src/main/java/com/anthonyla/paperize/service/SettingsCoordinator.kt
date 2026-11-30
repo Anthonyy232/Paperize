@@ -81,7 +81,10 @@ class SettingsCoordinator @Inject constructor(
             runCatchingCancellable { wallpaperRepository.clearAllQueues() }
                 .onFailure { Log.w(TAG, "Could not clear queues after shuffle change", it) }
         }
-        if (updated.hasSchedulingChanges(previous)) scheduler.updateSchedules(updated, mode)
+        if (updated.hasSchedulingChanges(previous)) {
+            val changedIntervals = ScreenType.entries.filter { updated.intervalMinutes(it) != previous.intervalMinutes(it) }
+            scheduler.updateSchedules(updated, mode, resetCountdowns = changedIntervals.toSet())
+        }
         if (updated.hasDisplayChanges(previous) && updated.isRotating(mode) && mode == WallpaperMode.STATIC) {
             WallpaperChangeService.reapplyEffects(context)
         }

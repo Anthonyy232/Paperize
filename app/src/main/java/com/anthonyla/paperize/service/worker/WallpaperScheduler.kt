@@ -41,6 +41,7 @@ class WallpaperScheduler @Inject constructor(
                 // enqueue and ignores it after the first run, so an unchanged interval keeps its countdown.
                 if (!runNewJobNow) setInitialDelay(interval, TimeUnit.MINUTES)
                 // Unlike the delay, this one-run deadline restarts the countdown of existing work.
+                // UPDATE keeps a pending one, over any new interval, until it runs or another replaces it.
                 if (resetInterval) {
                     setNextScheduleTimeOverride(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(interval))
                 }
@@ -58,12 +59,13 @@ class WallpaperScheduler @Inject constructor(
         }
     }
 
-    /** Reconcile all jobs with [settings]. New jobs wait a full interval unless [runNewJobsNow]. */
+    /** Reconcile all jobs with [settings]. New jobs wait a full interval unless [runNewJobsNow]; those in [resetCountdowns] restart theirs. */
     fun updateSchedules(
         settings: ScheduleSettings,
         mode: WallpaperMode,
         onlyIfNotScheduled: Boolean = false,
-        runNewJobsNow: Boolean = false
+        runNewJobsNow: Boolean = false,
+        resetCountdowns: Set<ScreenType> = emptySet()
     ) {
         if (!settings.isRotating(mode)) return cancelAll()
         val targets = settings.activeScreens(mode)
@@ -72,7 +74,8 @@ class WallpaperScheduler @Inject constructor(
             val handledByEngine = screen == ScreenType.LIVE && usesVisibleLiveTimer(interval)
             if (screen in targets && !handledByEngine) {
                 scheduleWallpaperChange(
-                    screen, interval, onlyIfNotScheduled = onlyIfNotScheduled, runNewJobNow = runNewJobsNow
+                    screen, interval, resetInterval = screen in resetCountdowns,
+                    onlyIfNotScheduled = onlyIfNotScheduled, runNewJobNow = runNewJobsNow
                 )
             } else {
                 workManager.cancelUniqueWork(workName(screen))
