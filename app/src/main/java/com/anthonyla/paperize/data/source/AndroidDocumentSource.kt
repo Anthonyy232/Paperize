@@ -41,7 +41,7 @@ class AndroidDocumentSource @Inject constructor(
         val tree = uri.toUri()
         SourceFolder(
             DocumentFile.fromTreeUri(context, tree)?.name ?: uri.substringAfterLast('/'),
-            tree.scanFolderImages(context, onProgress)
+            tree.scanFolderImages(context, onProgress).sortedBy { it.uri }
         )
     }
 

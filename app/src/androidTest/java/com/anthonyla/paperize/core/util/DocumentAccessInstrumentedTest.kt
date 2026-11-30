@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
+import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.data.source.isDocumentMissing
 import com.anthonyla.paperize.data.source.scanFolderImages
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +120,22 @@ class DocumentAccessInstrumentedTest {
         assertEquals(setOf("photo.jpg", "wall.png"), found.map { it.name }.toSet())
     }
 
+    @Test fun folderImagesAreReadInUriOrder() = runBlocking {
+        provider.answer = { uri ->
+            directoryCursor().apply {
+                if (DocumentsContract.getDocumentId(uri) == "root") {
+                    addRow(arrayOf<Any>("c", "c.png", "image/png", 1L))
+                    addRow(arrayOf<Any>("b", "b", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                    addRow(arrayOf<Any>("a", "a.png", "image/png", 1L))
+                } else {
+                    addRow(arrayOf<Any>("b/image", "image.png", "image/png", 1L))
+                }
+            }
+        }
+        val images = AndroidDocumentSource(context).readFolder(treeUri.toString()).images
+        assertEquals(listOf("a.png", "image.png", "c.png"), images.map { it.name })
+    }
+
     @Test fun failureInChildFolderDoesNotReturnPartialImport() = runBlocking {
         provider.answer = { uri ->
             if (DocumentsContract.getDocumentId(uri) == "root") directoryCursor().apply {
@@ -165,7 +182,7 @@ class DocumentAccessInstrumentedTest {
                 MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME))
             }
             val repository = com.anthonyla.paperize.data.repository.AlbumRepositoryImpl(
-                com.anthonyla.paperize.data.source.AndroidDocumentSource(context), db)
+                AndroidDocumentSource(context), db)
             assertEquals(505, repository.pruneMissingEntries("one"))
             assertEquals(0, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("one").size)
             assertNull(db.albumDao().getAlbumById("one")?.coverUri)
@@ -185,7 +202,7 @@ class DocumentAccessInstrumentedTest {
                 MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME))
             }
             val repository = com.anthonyla.paperize.data.repository.AlbumRepositoryImpl(
-                com.anthonyla.paperize.data.source.AndroidDocumentSource(context), db)
+                AndroidDocumentSource(context), db)
             try {
                 repository.pruneMissingEntries("album")
                 fail("Expected cancellation")

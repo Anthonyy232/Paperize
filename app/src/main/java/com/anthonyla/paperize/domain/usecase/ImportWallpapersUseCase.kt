@@ -34,7 +34,7 @@ class ImportWallpapersUseCase @Inject constructor(
         val folderId = generateId()
         val folder = Folder(
             id = folderId, albumId = albumId, uri = uri, name = source.name, coverUri = null,
-            wallpapers = source.images.sortedBy { it.uri }.map { it.toWallpaper(albumId, folderId) }
+            wallpapers = source.images.map { it.toWallpaper(albumId, folderId) }
         )
         return albumRepository.addFolderToAlbum(albumId, folder, onSaving)
     }
