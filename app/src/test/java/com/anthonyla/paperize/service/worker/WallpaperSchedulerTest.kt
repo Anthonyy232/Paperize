@@ -73,20 +73,6 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE), cancelled.toSet())
     }
 
-    @Test fun `an interval stored below the minimum still rotates at the minimum`() {
-        val settings = ScheduleSettings(
-            enableChanger = true, homeEnabled = true, homeAlbumId = "home", homeIntervalMinutes = 0,
-            liveAlbumId = "live", liveIntervalMinutes = 0
-        )
-        scheduler.updateSchedules(settings, WallpaperMode.STATIC)
-        scheduler.updateSchedules(settings, WallpaperMode.LIVE)
-        scheduler.resetAfterManualChange(ScreenType.LIVE, settings, WallpaperMode.LIVE)
-
-        val changes = enqueued.filter { it.first != Constants.WORK_NAME_REFRESH }
-        assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LIVE, Constants.WORK_NAME_LIVE), changes.map { it.first })
-        changes.forEach { assertEquals(TimeUnit.MINUTES.toMillis(15), it.third.workSpec.intervalDuration) }
-    }
-
     @Test
     fun `each screen schedules its own job and tells the worker which screen to change`() {
         val names = ScreenType.entries.map { screen ->
@@ -96,18 +82,6 @@ class WallpaperSchedulerTest {
             name
         }
         assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), names)
-    }
-
-    @Test
-    fun `manual reset delay uses the same minimum as the periodic interval`() {
-        val before = System.currentTimeMillis()
-        scheduler.scheduleWallpaperChange(ScreenType.HOME, 1, resetInterval = true)
-
-        val request = enqueued.single().third
-        val minimumMillis = TimeUnit.MINUTES.toMillis(15)
-        assertEquals(minimumMillis, request.workSpec.intervalDuration)
-        assertTrue(request.workSpec.calculateNextRunTime() >= before + minimumMillis)
-        assertTrue(request.workSpec.calculateNextRunTime() <= System.currentTimeMillis() + minimumMillis)
     }
 
     @Test

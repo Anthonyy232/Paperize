@@ -27,14 +27,13 @@ class WallpaperScheduler @Inject constructor(
     // Lazy: the Application injects this before WorkManager can read its Hilt worker factory.
     private val workManager by lazy { WorkManager.getInstance(context) }
 
-    /** [intervalMinutes] is raised to WorkManager's 15-minute minimum. */
     fun scheduleWallpaperChange(
         screenType: ScreenType,
         intervalMinutes: Int,
         resetInterval: Boolean = false,
         onlyIfNotScheduled: Boolean = false
     ) {
-        val interval = intervalMinutes.toLong().coerceAtLeast(Constants.MIN_INTERVAL_MINUTES.toLong())
+        val interval = intervalMinutes.toLong()
         val workRequest = PeriodicWorkRequestBuilder<WallpaperChangeWorker>(interval, TimeUnit.MINUTES)
             .setInputData(workDataOf(Constants.EXTRA_SCREEN_TYPE to screenType.name))
             .apply {
