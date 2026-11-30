@@ -28,19 +28,23 @@ class WallpaperChangeWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val screenType = ScreenType.fromString(inputData.getString(Constants.EXTRA_SCREEN_TYPE))
-        return runCatchingCancellable {
+        val retry = runCatchingCancellable {
             wallpaperChangeLock.mutex.withLock {
                 val outcome = wallpaperController.change(screenType, settingsRepository.getScheduleSettings())
                 // Last: rescheduling can cancel this worker.
                 if (outcome.emptyAlbums.isNotEmpty()) coordinator.clearEmptyAlbums(outcome.emptyAlbums)
+                // No retry after a partial change: it would change the successful screen again.
+                outcome.failed && !outcome.changed
             }
-        }.fold(
-            onSuccess = { Result.success() },
-            onFailure = { e ->
-                Log.e(TAG, "Error changing $screenType wallpaper", e)
-                if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
-            }
-        )
+        }.getOrElse { e ->
+            Log.e(TAG, "Error changing $screenType wallpaper", e)
+            true
+        }
+        return when {
+            !retry -> Result.success()
+            runAttemptCount < MAX_RETRY_ATTEMPTS -> Result.retry()
+            else -> Result.failure()
+        }
     }
 
     private companion object {

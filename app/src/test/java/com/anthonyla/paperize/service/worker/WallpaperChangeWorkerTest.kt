@@ -20,20 +20,35 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WallpaperChangeWorkerTest {
+    private val settings = ScheduleSettings(homeAlbumId = "a")
+    private val coordinator = mockk<SettingsCoordinator>(relaxed = true)
+
     @Test fun `an album found empty by a scheduled change is deselected`() = runTest {
-        val settings = ScheduleSettings(homeAlbumId = "a")
+        assertEquals(Result.success(), resultOf(WallpaperChangeOutcome(emptyAlbums = setOf("a"))))
+        coVerify(exactly = 1) { coordinator.clearEmptyAlbums(setOf("a")) }
+    }
+
+    @Test fun `a failed change is retried`() = runTest {
+        assertEquals(Result.retry(), resultOf(WallpaperChangeOutcome(failed = true)))
+    }
+
+    @Test fun `a failure on one screen does not change the other again`() = runTest {
+        assertEquals(Result.success(), resultOf(WallpaperChangeOutcome(changed = true, failed = true)))
+    }
+
+    @Test fun `a change that keeps failing stops retrying`() = runTest {
+        assertEquals(Result.failure(), resultOf(WallpaperChangeOutcome(failed = true), attempt = 3))
+    }
+
+    private suspend fun resultOf(outcome: WallpaperChangeOutcome, attempt: Int = 0): Result {
         val settingsRepository = mockk<SettingsRepository> { coEvery { getScheduleSettings() } returns settings }
-        val controller = mockk<WallpaperController> {
-            coEvery { change(ScreenType.HOME, settings) } returns WallpaperChangeOutcome(emptyAlbums = setOf("a"))
-        }
-        val coordinator = mockk<SettingsCoordinator>(relaxed = true)
+        val controller = mockk<WallpaperController> { coEvery { change(ScreenType.HOME, settings) } returns outcome }
         val parameters = mockk<WorkerParameters>(relaxed = true) {
             every { inputData } returns workDataOf(Constants.EXTRA_SCREEN_TYPE to ScreenType.HOME.name)
+            every { runAttemptCount } returns attempt
         }
-
-        val worker = WallpaperChangeWorker(mockk(), parameters, controller, settingsRepository, coordinator, WallpaperChangeLock())
-
-        assertEquals(Result.success(), worker.doWork())
-        coVerify(exactly = 1) { coordinator.clearEmptyAlbums(setOf("a")) }
+        return WallpaperChangeWorker(
+            mockk(), parameters, controller, settingsRepository, coordinator, WallpaperChangeLock()
+        ).doWork()
     }
 }
