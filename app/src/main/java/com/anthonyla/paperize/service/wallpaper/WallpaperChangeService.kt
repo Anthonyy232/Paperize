@@ -14,7 +14,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
-import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -41,7 +40,8 @@ class WallpaperChangeService : Service() {
     @Inject lateinit var wallpaperChangeLock: WallpaperChangeLock
     @Inject lateinit var wallpaperRepository: WallpaperRepository
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // In start order, or a later start's stopSelf cancels an earlier one that has not run yet.
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
         ServiceCompat.startForeground(
@@ -80,9 +80,6 @@ class WallpaperChangeService : Service() {
     }
 
     private suspend fun applySpecificWallpaper(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) {
-        if (screen == ScreenType.LIVE || settingsRepository.getWallpaperMode() != WallpaperMode.STATIC) {
-            return showError(R.string.static_mode_required)
-        }
         val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
         val outcome = wallpaperController.applySpecific(
             wallpaper, screen, settingsRepository.getScheduleSettings(), startSequenceHere

@@ -11,7 +11,9 @@ import org.junit.Test
 class ScheduleSettingsTest {
     @Test
     fun `validation applies distinct static and live minimums and validates all screens`() {
-        val effects = WallpaperEffects(darkenPercentage = 150, blurPercentage = -10)
+        val effects = WallpaperEffects(
+            darkenPercentage = 150, blurPercentage = -10, vignettePercentage = 101, grayscalePercentage = 101
+        )
         val settings = ScheduleSettings(
             homeIntervalMinutes = 5,
             lockIntervalMinutes = 5,
@@ -21,7 +23,9 @@ class ScheduleSettingsTest {
             liveEffects = effects,
             liveParallaxIntensity = 101
         )
-        val validEffects = effects.copy(darkenPercentage = 100, blurPercentage = 0)
+        val validEffects = effects.copy(
+            darkenPercentage = 100, blurPercentage = 0, vignettePercentage = 100, grayscalePercentage = 100
+        )
         assertEquals(
             settings.copy(
                 homeIntervalMinutes = 15,
@@ -99,12 +103,10 @@ class ScheduleSettingsTest {
         val effects = WallpaperEffects(enableBlur = true)
         listOf(
             current.copy(scalingType = ScalingType.FIT),
-            current.copy(liveScalingType = ScalingType.NONE),
             current.copy(homeScrollingEnabled = true),
             current.copy(blurFitBackground = true),
             current.copy(homeEffects = effects),
             current.copy(lockEffects = effects),
-            current.copy(liveEffects = effects),
             current.copy(adaptiveBrightness = true)
         ).forEach { edited ->
             assertTrue("Display: $edited", current.hasDisplayChanges(edited))

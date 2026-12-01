@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Der Hintergrundbildwechsel wurde deaktiviert, da das Album leer ist.</string>
   <string name="error_no_valid_wallpaper_after_retries">Auch nach mehreren Versuchen wurde kein gültiges Hintergrundbild gefunden</string>
   <string name="wallpaper_not_found">Dieses Hintergrundbild ist nicht mehr verfügbar.</string>
-  <string name="static_mode_required">Wechseln Sie in den statischen Modus, bevor Sie ein einzelnes Hintergrundbild anwenden.</string>
   <string name="parallax_may_not_work">Der Parallaxeffekt funktioniert mit Ihrem Gerät oder Launcher möglicherweise nicht.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d Stunde</item>

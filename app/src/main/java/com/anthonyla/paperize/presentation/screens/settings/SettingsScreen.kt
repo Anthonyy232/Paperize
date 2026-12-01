@@ -258,7 +258,7 @@ private fun requestIgnoreBatteryOptimizations(context: Context) {
     )
     for (request in requests) {
         try {
-            context.startActivity(request.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(request)
             return
         } catch (_: ActivityNotFoundException) {
             // Try the next, more generic screen.

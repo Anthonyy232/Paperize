@@ -37,6 +37,5 @@ data class WallpaperQueueEntity(
     val wallpaperId: String,
 
     val screenType: ScreenType,
-    val queuePosition: Int,
-    val addedAt: Long = System.currentTimeMillis()
+    val queuePosition: Int
 )

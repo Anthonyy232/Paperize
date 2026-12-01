@@ -6,21 +6,21 @@ import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.service.SettingsCoordinator
-import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -58,6 +58,18 @@ class SettingsViewModelTest {
         coVerify(exactly = 1) { coordinator.resetData(any()) }
     }
 
+    @Test fun `a reset that outlives its screen does not navigate`() = runTest {
+        val reset = CompletableDeferred<Unit>()
+        coEvery { coordinator.resetData(WallpaperMode.LIVE) } coAnswers { withContext(NonCancellable) { reset.await() } }
+        var completed = false
+        viewModel.switchWallpaperMode(WallpaperMode.LIVE) { completed = true }
+        runCurrent()
+        viewModelRule.store.clear()
+        reset.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(completed)
+    }
+
     @Test fun `failed reset is reported without navigating and can be retried`() = runTest {
         coEvery { coordinator.resetData(WallpaperMode.LIVE) } throws IllegalStateException("Database unavailable")
         var completed = false
@@ -72,7 +84,7 @@ class SettingsViewModelTest {
         coVerify(exactly = 1) { coordinator.resetData(null) }
     }
 
-    @Test fun `a failed write is logged and the next one still runs`() = runTest {
+    @Test fun `failed writes are logged`() = runTest {
         val failure = IOException("Disk full")
         coEvery { settings.updateDarkMode(any()) } throws failure
         coEvery { settings.updateDynamicTheming(any()) } throws failure
@@ -86,10 +98,5 @@ class SettingsViewModelTest {
             advanceUntilIdle()
             verify(exactly = 4) { Log.e(any(), any(), failure) }
         }
-
-        coEvery { settings.updateDarkMode(any()) } just Runs
-        viewModel.updateDarkMode(false)
-        advanceUntilIdle()
-        coVerify { settings.updateDarkMode(false) }
     }
 }

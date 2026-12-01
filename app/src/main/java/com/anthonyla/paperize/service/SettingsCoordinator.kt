@@ -55,7 +55,7 @@ class SettingsCoordinator @Inject constructor(
     }
 
     /**
-     * Pause or resume rotation. Resuming changes the wallpaper at once, or keeps any countdown that is still scheduled.
+     * Pause or resume rotation. New jobs run at once; scheduled ones keep their countdown.
      * Returns true when live mode is on but Paperize is not the active live wallpaper.
      */
     suspend fun setChangerEnabled(enabled: Boolean): Boolean = runEdit {

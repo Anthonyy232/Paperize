@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">El canvi de fons de pantalla s\'ha desactivat perquè l\'àlbum és buit.</string>
   <string name="error_no_valid_wallpaper_after_retries">No s\'ha trobat cap fons de pantalla vàlid després de diversos intents</string>
   <string name="wallpaper_not_found">Aquest fons de pantalla ja no està disponible.</string>
-  <string name="static_mode_required">Canvia al mode de fons de pantalla estàtic abans d\'aplicar un fons de pantalla individual.</string>
   <string name="parallax_may_not_work">És possible que l\'efecte de paral·laxi no funcioni amb el teu fabricant o iniciador.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d hora</item>

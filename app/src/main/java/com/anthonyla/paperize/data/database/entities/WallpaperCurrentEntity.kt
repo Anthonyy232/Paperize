@@ -30,7 +30,5 @@ data class WallpaperCurrentEntity(
 
     val screenType: ScreenType,
 
-    val wallpaperId: String,
-
-    val appliedAt: Long = System.currentTimeMillis()
+    val wallpaperId: String
 )

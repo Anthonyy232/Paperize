@@ -25,7 +25,6 @@ class GLPicture(
     private val tiles: Array<Tile>
 
     init {
-        require(!bitmap.isRecycled) { "Cannot create GLPicture from recycled bitmap" }
         // Some drivers misreport GL_MAX_TEXTURE_SIZE; 4096 is safe on every device.
         val tileSize = minOf(GLUtil.getMaxTextureSize(), MAX_TILE_SIZE)
 

@@ -38,7 +38,8 @@ class WallpaperControllerTest {
     private val controller = WallpaperController(
         manager, ChangeWallpaperUseCase(repository, renderer), LiveWallpaperReload()
     )
-    private val settings = ScheduleSettings(homeAlbumId = "album", lockAlbumId = "album")
+    private val settings =
+        ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album", lockAlbumId = "album")
     private val bitmap = mockk<Bitmap>(relaxed = true)
     private val lockBitmap = mockk<Bitmap>(relaxed = true)
     private val image = testWallpaper("image", "album")
@@ -145,7 +146,7 @@ class WallpaperControllerTest {
         assertTrue(controller.change(ScreenType.BOTH, given).changed)
 
         verify { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM); manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) }
-        coVerify(exactly = 0) { repository.ensureWallpaperQueue(any(), any(), false) }
+        coVerify(exactly = 0) { repository.removeWallpaperFromQueue(any(), any(), any(), false) }
     }
 
     @Test fun `specific selection commits both screens without advancing a queue`() = runTest {

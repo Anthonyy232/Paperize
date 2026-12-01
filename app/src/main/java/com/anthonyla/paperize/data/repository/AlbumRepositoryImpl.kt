@@ -70,7 +70,7 @@ class AlbumRepositoryImpl @Inject constructor(
     ): Boolean = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
         if (folderDao.containsUri(albumId, folder.uri)) return@withTransaction false
-        folderDao.insertFolder(folder.toEntity().copy(displayOrder = folderDao.getMaxOrder(albumId) + 1))
+        folderDao.insertFolder(folder.toEntity())
         insertNewWallpapers(albumId, folder.id, folder.wallpapers, onProgress)
         refreshAlbum(albumId)
         true

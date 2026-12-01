@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Albüm boş olduğu için duvar kağıdı değiştirme devre dışı bırakıldı.</string>
   <string name="error_no_valid_wallpaper_after_retries">Birkaç denemeden sonra geçerli bir duvar kağıdı bulunamadı</string>
   <string name="wallpaper_not_found">Bu duvar kağıdı artık kullanılamıyor.</string>
-  <string name="static_mode_required">Tek bir duvar kağıdı uygulamadan önce statik moda geçin.</string>
   <string name="parallax_may_not_work">Paralaks efekti cihazınızın sistemiyle veya başlatıcınızla çalışmayabilir.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d saat</item>

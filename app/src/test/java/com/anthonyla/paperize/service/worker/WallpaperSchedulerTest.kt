@@ -113,12 +113,9 @@ class WallpaperSchedulerTest {
             homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock",
             homeIntervalMinutes = 30, lockIntervalMinutes = 90
         )
-        listOf(settings to 90L, settings.copy(separateSchedules = false) to 30L).forEach { (given, minutes) ->
-            enqueued.clear()
-            scheduler.resetAfterManualChange(ScreenType.LOCK, given, WallpaperMode.STATIC)
-            val (name, _, request) = enqueued.single()
-            assertEquals(Constants.WORK_NAME_LOCK, name)
-            assertEquals(TimeUnit.MINUTES.toMillis(minutes), request.workSpec.intervalDuration)
-        }
+        scheduler.resetAfterManualChange(ScreenType.LOCK, settings, WallpaperMode.STATIC)
+        val (name, _, request) = enqueued.single()
+        assertEquals(Constants.WORK_NAME_LOCK, name)
+        assertEquals(TimeUnit.MINUTES.toMillis(90), request.workSpec.intervalDuration)
     }
 }

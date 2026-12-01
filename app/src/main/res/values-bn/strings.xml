@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">অ্যালবাম খালি থাকায় ওয়ালপেপার পরিবর্তন বন্ধ করা হয়েছে।</string>
   <string name="error_no_valid_wallpaper_after_retries">একাধিকবার চেষ্টার পরও কোনো বৈধ ওয়ালপেপার পাওয়া যায়নি</string>
   <string name="wallpaper_not_found">এই ওয়ালপেপারটি আর উপলব্ধ নেই।</string>
-  <string name="static_mode_required">আলাদা ওয়ালপেপার প্রয়োগ করার আগে স্ট্যাটিক ওয়ালপেপার মোডে যান।</string>
   <string name="parallax_may_not_work">আপনার ডিভাইস বা লঞ্চারে প্যারালাক্স প্রভাব কাজ নাও করতে পারে।</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d ঘণ্টা</item>

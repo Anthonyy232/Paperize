@@ -137,7 +137,6 @@
   <string name="wallpaper_changer_disabled_empty_album">החלפת הטפט הושבתה כי האלבום ריק.</string>
   <string name="error_no_valid_wallpaper_after_retries">לא נמצא טפט תקין לאחר מספר ניסיונות</string>
   <string name="wallpaper_not_found">הטפט הזה כבר לא זמין.</string>
-  <string name="static_mode_required">יש לעבור למצב סטטי לפני הגדרת טפט בודד.</string>
   <string name="parallax_may_not_work">ייתכן שאפקט הפרלקסה לא יפעל עם המערכת של היצרן או עם מפעיל האפליקציות שלך.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">שעה אחת</item>

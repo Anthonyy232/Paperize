@@ -20,15 +20,6 @@ interface WallpaperQueueDao {
     """)
     suspend fun getNextWallpaperInQueue(albumId: String, screenType: ScreenType): WallpaperEntity?
 
-    @Transaction
-    suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType): WallpaperEntity? {
-        val wallpaper = getNextWallpaperInQueue(albumId, screenType)
-        if (wallpaper != null) {
-            deleteQueueItem(albumId, screenType, wallpaper.id)
-        }
-        return wallpaper
-    }
-
     @Query("SELECT wallpaperId FROM wallpaper_queue WHERE albumId = :albumId AND screenType = :screenType ORDER BY queuePosition ASC")
     suspend fun getQueuedWallpaperIds(albumId: String, screenType: ScreenType): List<String>
 

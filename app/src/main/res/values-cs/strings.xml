@@ -139,7 +139,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Změna tapety byla vypnuta, protože je album prázdné.</string>
   <string name="error_no_valid_wallpaper_after_retries">Ani po opakovaných pokusech se nepodařilo najít platnou tapetu</string>
   <string name="wallpaper_not_found">Tato tapeta už není dostupná.</string>
-  <string name="static_mode_required">Před nastavením jednotlivé tapety přepněte do režimu statické tapety.</string>
   <string name="parallax_may_not_work">Paralaxní efekt nemusí na vašem zařízení nebo launcheru fungovat.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d hodina</item>

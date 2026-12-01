@@ -133,7 +133,6 @@
   <string name="wallpaper_changer_disabled_empty_album">アルバムが空のため、壁紙の自動変更を無効にしました。</string>
   <string name="error_no_valid_wallpaper_after_retries">再試行しても有効な壁紙が見つかりませんでした</string>
   <string name="wallpaper_not_found">この壁紙は利用できなくなりました。</string>
-  <string name="static_mode_required">個別の壁紙を適用するには、先に静止画モードに切り替えてください。</string>
   <string name="parallax_may_not_work">お使いの端末メーカーのシステムやランチャーでは、視差エフェクトが動作しない場合があります。</string>
   <plurals name="time_unit_hours">
     <item quantity="other">%d時間</item>

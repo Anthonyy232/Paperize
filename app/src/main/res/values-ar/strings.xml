@@ -143,7 +143,6 @@
   <string name="wallpaper_changer_disabled_empty_album">تم تعطيل تغيير الخلفية لأن الألبوم فارغ.</string>
   <string name="error_no_valid_wallpaper_after_retries">تعذر العثور على خلفية صالحة بعد عدة محاولات</string>
   <string name="wallpaper_not_found">لم تعد هذه الخلفية متاحة.</string>
-  <string name="static_mode_required">بدّل إلى وضع الخلفية الثابتة قبل تطبيق خلفية فردية.</string>
   <string name="parallax_may_not_work">قد لا يعمل تأثير المنظور مع الشركة المصنّعة لجهازك أو مشغّل الشاشة الرئيسية.</string>
   <plurals name="time_unit_hours">
     <item quantity="zero">%d ساعة</item>

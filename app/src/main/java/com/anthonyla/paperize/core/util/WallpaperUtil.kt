@@ -120,8 +120,8 @@ fun retrieveBitmap(
             if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
                 (targetW > width || targetH > height)
             ) {
-                val cropX = ((targetW - width) / 2).coerceAtLeast(0)
-                val cropY = ((targetH - height) / 2).coerceAtLeast(0)
+                val cropX = (targetW - width) / 2
+                val cropY = (targetH - height) / 2
                 decoder.setCrop(Rect(cropX, cropY, cropX + width, cropY + height))
             }
 

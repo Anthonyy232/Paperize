@@ -23,7 +23,6 @@ object BrightnessCalculator {
 
     /** Samples rows in bulk to avoid a JNI call for every pixel. Returns brightness in 0..1. */
     fun calculateBitmapBrightness(bitmap: Bitmap): Float {
-        val sampleSize = BRIGHTNESS_SAMPLE_SIZE
         val w = bitmap.width
         val h = bitmap.height
 
@@ -31,9 +30,9 @@ object BrightnessCalculator {
         var totalLuminance = 0.0
         var pixelCount = 0
 
-        for (y in 0 until h step sampleSize) {
+        for (y in 0 until h step BRIGHTNESS_SAMPLE_SIZE) {
             bitmap.getPixels(rowBuffer, 0, w, 0, y, w, 1)
-            for (x in 0 until w step sampleSize) {
+            for (x in 0 until w step BRIGHTNESS_SAMPLE_SIZE) {
                 totalLuminance += calculateLuminance(rowBuffer[x])
                 pixelCount++
             }

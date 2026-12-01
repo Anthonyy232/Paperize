@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Baggrundsskift er deaktiveret, fordi albummet er tomt.</string>
   <string name="error_no_valid_wallpaper_after_retries">Kunne ikke finde en gyldig baggrund efter flere forsøg</string>
   <string name="wallpaper_not_found">Denne baggrund er ikke længere tilgængelig.</string>
-  <string name="static_mode_required">Skift til statisk tilstand, før du angiver en enkelt baggrund.</string>
   <string name="parallax_may_not_work">Parallakseeffekten virker muligvis ikke med din producents system eller launcher.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d time</item>

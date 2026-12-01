@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Il cambio sfondo è stato disattivato perché l\'album è vuoto.</string>
   <string name="error_no_valid_wallpaper_after_retries">Impossibile trovare uno sfondo valido dopo vari tentativi</string>
   <string name="wallpaper_not_found">Questo sfondo non è più disponibile.</string>
-  <string name="static_mode_required">Passa alla modalità sfondo statico prima di applicare un singolo sfondo.</string>
   <string name="parallax_may_not_work">L\'effetto parallasse potrebbe non funzionare con il tuo produttore o launcher.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d ora</item>

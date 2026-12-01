@@ -28,7 +28,6 @@ fun Folder.toEntity(): FolderEntity = FolderEntity(
     name = name,
     uri = uri,
     coverUri = coverUri,
-    dateModified = addedAt, // unread column kept in the schema
     addedAt = addedAt
 )
 

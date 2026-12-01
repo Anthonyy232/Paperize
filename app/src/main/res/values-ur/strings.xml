@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">البم خالی ہونے کی وجہ سے وال پیپر چینجر بند کر دیا گیا ہے۔</string>
   <string name="error_no_valid_wallpaper_after_retries">متعدد کوششوں کے بعد بھی کوئی درست وال پیپر نہیں ملا</string>
   <string name="wallpaper_not_found">یہ وال پیپر اب دستیاب نہیں ہے۔</string>
-  <string name="static_mode_required">انفرادی وال پیپر لگانے سے پہلے اسٹیٹک وال پیپر موڈ پر جائیں۔</string>
   <string name="parallax_may_not_work">ہو سکتا ہے پیرالیکس اثر آپ کے OEM یا لانچر کے ساتھ کام نہ کرے۔</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d گھنٹہ</item>
