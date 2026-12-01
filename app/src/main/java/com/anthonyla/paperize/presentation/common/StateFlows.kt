@@ -12,11 +12,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Share while the UI collects, keeping the upstream alive across configuration changes. */
+/** Keeps the upstream alive across configuration changes. */
 fun <T> Flow<T>.stateWhileSubscribed(scope: CoroutineScope, initialValue: T): StateFlow<T> =
     stateIn(scope, SharingStarted.WhileSubscribed(5_000), initialValue)
 
-/** Runs [block] with [busy] raised, lowering it however the block ends. */
 fun ViewModel.launchBusy(busy: MutableStateFlow<Boolean>, block: suspend () -> Unit) {
     busy.value = true
     viewModelScope.launch {
@@ -28,7 +27,6 @@ fun ViewModel.launchBusy(busy: MutableStateFlow<Boolean>, block: suspend () -> U
     }
 }
 
-/** Runs a settings [write], logging one that storage refuses. */
 fun ViewModel.launchWrite(write: suspend () -> Unit) {
     viewModelScope.launch {
         try {

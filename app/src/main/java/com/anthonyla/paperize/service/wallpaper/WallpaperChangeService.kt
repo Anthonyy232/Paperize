@@ -30,7 +30,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
-/** Runs manual wallpaper actions in the foreground, serialized with scheduled changes. */
 @AndroidEntryPoint
 class WallpaperChangeService : Service() {
 
@@ -151,7 +150,6 @@ class WallpaperChangeService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ERROR_NOTIFICATION_ID = 2
 
-        /** Without a [screen], changes every screen the current settings rotate (or the live wallpaper). */
         fun changeWallpaper(context: Context, screen: ScreenType? = null) =
             start(context, ACTION_CHANGE_WALLPAPER) { screen?.let { putExtra(EXTRA_SCREEN_TYPE, it.name) } }
 
@@ -166,7 +164,6 @@ class WallpaperChangeService : Service() {
             putExtra(EXTRA_START_SEQUENCE, startSequenceHere)
         }
 
-        /** Re-render the current static wallpapers after display settings change. */
         fun reapplyEffects(context: Context) = start(context, ACTION_REAPPLY_EFFECTS)
 
         private fun start(context: Context, action: String, extras: Intent.() -> Unit = {}) {

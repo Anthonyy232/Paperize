@@ -77,10 +77,10 @@ class AlbumRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncFolderWallpapers(folderId: String, wallpapers: List<Wallpaper>) {
-        // An empty scan can be an unavailable provider, so each image is checked.
+        // Empty can also mean an unavailable provider: check each image
         if (wallpapers.isEmpty()) return pruneMissingFolderImages(folderId)
         database.withTransaction {
-            // A folder can be removed while its provider scan is in flight.
+            // Removed while the scan ran
             val albumId = folderDao.getFolderById(folderId)?.albumId ?: return@withTransaction
             val scanned = wallpapers.mapTo(HashSet()) { it.uri }
             val stale = wallpaperDao.getUrisInCollection(albumId, folderId).filterNot { it in scanned }
@@ -118,7 +118,6 @@ class AlbumRepositoryImpl @Inject constructor(
         return additions.size
     }
 
-    /** Report chunk progress within the caller's transaction; cancellation rolls back every chunk. */
     private suspend fun insertWallpapersChunked(
         wallpapers: List<Wallpaper>,
         onProgress: (saved: Int, total: Int) -> Unit
@@ -154,7 +153,7 @@ class AlbumRepositoryImpl @Inject constructor(
         val albumId = wallpaper.albumId
         val folderId = wallpaper.folderId
         if (folderId != null) excludedDao.deleteExcludedUris(folderId, listOf(wallpaper.uri))
-        // The same image can be imported again before an undo.
+        // Imported again before the undo
         if (wallpaper.uri in wallpaperDao.getUrisInCollection(albumId, folderId)) return@withTransaction
         wallpaperDao.insertWallpapers(listOf(wallpaper.toEntity()))
         queueDao.clearAlbumQueues(albumId)
@@ -185,11 +184,9 @@ class AlbumRepositoryImpl @Inject constructor(
     private suspend fun getMissingImages(albumId: String, folderId: String?): List<String> =
         wallpaperDao.getUrisInCollection(albumId, folderId).filter { documents.isMissing(it) }
 
-    /** Within the caller's transaction. */
     private suspend fun deleteImages(albumId: String, folderId: String?, uris: List<String>): Int =
         uris.chunked(WALLPAPER_BATCH_SIZE).sumOf { wallpaperDao.deleteUrisInCollection(albumId, folderId, it) }
 
-    /** Within the caller's transaction. */
     private suspend fun refreshAlbum(albumId: String) {
         folderDao.refreshFolderCovers(albumId)
         albumDao.updateAlbumCover(albumId, wallpaperDao.getAlbumCoverUri(albumId), System.currentTimeMillis())

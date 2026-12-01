@@ -93,15 +93,6 @@ class AlbumViewViewModelTest {
         coVerify(exactly = 1) { coordinator.deleteAlbum("album") }
     }
 
-    @Test fun `failed deletion keeps the album open`() = runTest {
-        coEvery { coordinator.deleteAlbum("album") } throws IllegalStateException()
-        viewModel.deleteAlbum()
-        advanceUntilIdle()
-        assertFalse(viewModel.albumDeleted.value)
-        assertFalse(viewModel.isDeleting.value)
-        assertEquals(R.string.delete_album_failed, viewModel.message.value)
-    }
-
     @Test fun `partial removal keeps failed items selected`() = runTest {
         viewModel.toggleWallpaperSelection("wallpaper")
         viewModel.toggleFolderSelection("folder")

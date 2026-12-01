@@ -5,7 +5,6 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import com.anthonyla.paperize.core.ScreenType
 
-// Cascades so a deleted wallpaper is never reapplied.
 @Entity(
     tableName = "wallpaper_current",
     primaryKeys = ["albumId", "screenType"],

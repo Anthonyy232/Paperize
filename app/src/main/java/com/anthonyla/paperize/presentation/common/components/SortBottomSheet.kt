@@ -42,7 +42,7 @@ enum class SortOption(val labelRes: Int) {
     val wallpaperComparator: Comparator<Wallpaper>
         get() = comparator(Wallpaper::fileName, Wallpaper::addedAt, Wallpaper::dateModified)
 
-    // Folders have no modified date of their own.
+    // No modified date of their own
     val folderComparator: Comparator<Folder>
         get() = comparator(Folder::name, Folder::addedAt, Folder::addedAt)
 

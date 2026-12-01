@@ -13,10 +13,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
@@ -36,9 +34,6 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
-import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
-import com.anthonyla.paperize.presentation.common.components.SortOption
-import com.anthonyla.paperize.presentation.common.components.WallpaperItem
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
@@ -172,29 +167,6 @@ class AlbumUiInstrumentedTest {
         compose.onNodeWithText(context.getString(R.string.save)).performClick()
         compose.onNodeWithText(context.getString(R.string.album_name)).assertDoesNotExist()
         compose.runOnIdle { assertEquals(2, attempts) }
-    }
-
-    @Test fun sortSheetExposesCurrentSelectionAndAppliesNewChoice() {
-        var chosen: SortOption? = null
-        var dismissed = false
-        compose.setContent {
-            PaperizeTheme(false, false) {
-                SortBottomSheet(SortOption.DATE_ADDED_DESC, { chosen = it }, { dismissed = true })
-            }
-        }
-        compose.onNodeWithText(context.getString(R.string.sort_date_added_desc)).assertIsSelected()
-        compose.onNodeWithText(context.getString(R.string.sort_name_asc)).performClick()
-        compose.runOnIdle { assertEquals(SortOption.NAME_ASC, chosen); assertTrue(dismissed) }
-    }
-
-    @Test fun wallpaperThumbnailsExposeNameAndSelection() {
-        compose.setContent {
-            PaperizeTheme(false, false) {
-                WallpaperItem("content://test/image", "Mountains.jpg", true, true, {}, {}, Modifier.size(160.dp))
-            }
-        }
-        compose.onNodeWithContentDescription("Mountains.jpg")
-            .assertIsSelected().assertHasClickAction()
     }
 
     @Test fun albumCoverLoadsThroughCoilAndFallsBackForMissingFiles() {

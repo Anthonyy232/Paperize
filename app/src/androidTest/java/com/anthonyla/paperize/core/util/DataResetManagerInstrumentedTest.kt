@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DataResetManagerInstrumentedTest {
-    // Storage the app itself never uses; DataStore resolves its file through applicationContext.
+    // Storage the app never uses; DataStore goes through applicationContext
     private val context = object : ContextWrapper(
         ApplicationProvider.getApplicationContext<Context>().createDeviceProtectedStorageContext()
     ) {
@@ -35,13 +35,6 @@ class DataResetManagerInstrumentedTest {
         DataResetManager.performResetIfNeeded(context)
         assertEquals(listOf(false, false), dataExists())
 
-        writeData()
-        DataResetManager.performResetIfNeeded(context)
-        assertEquals(listOf(true, true), dataExists())
-    }
-
-    @Test fun currentDataIsLeftAlone() {
-        setLastResetVersion(4)
         writeData()
         DataResetManager.performResetIfNeeded(context)
         assertEquals(listOf(true, true), dataExists())

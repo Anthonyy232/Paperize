@@ -31,7 +31,7 @@ class WallpaperViewViewModel @Inject constructor(
     val wallpaperMode: StateFlow<WallpaperMode?> =
         settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
-    /** Null until settings load, so the ordered-only option does not flash while shuffling. */
+    /** Null until loaded, or the ordered-only option flashes while shuffling. */
     val shuffleEnabled = settingsRepository.getScheduleSettingsFlow()
         .map<_, Boolean?> { it.shuffleEnabled }
         .stateWhileSubscribed(viewModelScope, null)

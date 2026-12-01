@@ -54,7 +54,6 @@ class HomeViewModel @Inject constructor(
     val currentLockWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.LOCK) { it.lockAlbumId }
 
     private val _removedWallpaper = MutableStateFlow<Wallpaper?>(null)
-    /** The last wallpaper removed from the preview, while its undo is offered. */
     val removedWallpaper: StateFlow<Wallpaper?> = _removedWallpaper.asStateFlow()
 
     private val _message = MutableStateFlow<Int?>(null)
@@ -64,7 +63,7 @@ class HomeViewModel @Inject constructor(
     val showLiveWallpaperPrompt: StateFlow<Boolean> = _showLiveWallpaperPrompt.asStateFlow()
 
     init {
-        // Launched in order so later edits queue behind this check in the coordinator.
+        // First, so later edits queue behind it in the coordinator
         launchWrite { coordinator.reconcileOnOpen() }
     }
 
@@ -72,7 +71,6 @@ class HomeViewModel @Inject constructor(
         _showLiveWallpaperPrompt.value = false
     }
 
-    /** Creates the album and returns null, or returns the string resource of the error to show. */
     suspend fun createAlbum(name: String): Int? = runCatchingCancellable { createAlbumUseCase(name) }.fold(
         onSuccess = { created -> if (created) null else R.string.album_name_exists_error },
         onFailure = { R.string.album_create_failed }
@@ -92,7 +90,6 @@ class HomeViewModel @Inject constructor(
 
     fun changeWallpaperNow() = coordinator.changeWallpaperNow()
 
-    /** Removes [wallpaper] from its album and replaces it on every screen that shows it. */
     fun removeCurrentWallpaper(wallpaper: Wallpaper) {
         val home = currentHomeWallpaper.value?.id == wallpaper.id
         val lock = currentLockWallpaper.value?.id == wallpaper.id
@@ -131,6 +128,6 @@ class HomeViewModel @Inject constructor(
 
     private fun currentWallpaperFlow(albumId: String, screen: ScreenType): Flow<Wallpaper?> =
         wallpaperRepository.getCurrentWallpaperFlow(albumId, screen)
-            // Removing the shown image drops its record until the replacement is applied.
+            // No record between a removal and its replacement
             .scan(null as Wallpaper?) { last, current -> current ?: last }
 }

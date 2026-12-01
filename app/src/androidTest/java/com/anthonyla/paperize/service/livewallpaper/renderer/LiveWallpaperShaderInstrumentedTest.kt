@@ -177,7 +177,6 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun blurredFitBackgroundFillsTheBarsTheRightWayUpWithAndWithoutBlur() {
-        // Wide image, red over blue, so Fit leaves bars above and below it.
         val bitmap = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.BLUE)
             Canvas(this).drawRect(0f, 0f, SIZE * 2f, SIZE / 2f, Paint().apply { color = Color.RED })
@@ -198,7 +197,6 @@ class LiveWallpaperShaderInstrumentedTest {
         renderer.onDrawFrame(gl)
         assertTopRedBottomBlue()
 
-        // A vignette over the whole screen leaves no seam where the picture meets the backdrop.
         renderer.updateEffects(WallpaperEffects(enableVignette = true, vignettePercentage = 100))
         renderer.onDrawFrame(gl)
         val inside = Color.red(readPixel(SIZE / 2, SIZE * 3 / 4 - 1))
@@ -207,7 +205,7 @@ class LiveWallpaperShaderInstrumentedTest {
         GLUtil.checkGLError("blurred fit background")
     }
 
-    // glReadPixels counts rows from the bottom of the surface.
+    // glReadPixels rows start at the bottom
     private fun assertTopRedBottomBlue() {
         val top = readPixel(SIZE / 2, SIZE - 2)
         val bottom = readPixel(SIZE / 2, 1)

@@ -6,20 +6,16 @@ import androidx.core.content.edit
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.anthonyla.paperize.core.constants.Constants
 
-/**
- * Wipes all data once when upgrading across a major version whose data is incompatible.
- * The flag lives in its own preferences file so it survives the wipe.
- */
 object DataResetManager {
     private const val TAG = "DataResetManager"
 
     private const val VERSION_PREFS_NAME = "version_prefs"
     private const val KEY_LAST_RESET_VERSION = "last_reset_version"
 
-    /** Increment for a release that needs a wipe. 4 = the v4.0.0 rewrite. */
+    /** 4 = the v4.0.0 rewrite. */
     private const val TARGET_RESET_VERSION = 4
 
-    /** Must run before anything opens the database or preferences. */
+    /** Before anything opens the database or preferences. */
     fun performResetIfNeeded(context: Context) {
         val versionPrefs = context.getSharedPreferences(VERSION_PREFS_NAME, Context.MODE_PRIVATE)
         val lastResetVersion = versionPrefs.getInt(KEY_LAST_RESET_VERSION, 0)

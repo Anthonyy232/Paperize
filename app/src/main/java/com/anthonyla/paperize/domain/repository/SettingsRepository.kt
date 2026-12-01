@@ -12,14 +12,13 @@ interface SettingsRepository {
 
     fun getWallpaperModeFlow(): Flow<WallpaperMode>
 
-    /** The caller must reset library and schedule data when switching modes. */
+    /** Library and schedule data must be reset with it. */
     suspend fun updateWallpaperMode(mode: WallpaperMode)
 
     suspend fun getScheduleSettings(): ScheduleSettings
 
     fun getScheduleSettingsFlow(): Flow<ScheduleSettings>
 
-    /** Apply an edit to the latest stored settings in one DataStore transaction. */
     suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings
 
     suspend fun clearAllSettings()

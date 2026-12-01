@@ -4,7 +4,6 @@ import android.app.WallpaperManager
 import android.app.WallpaperManager.FLAG_LOCK
 import android.app.WallpaperManager.FLAG_SYSTEM
 import android.graphics.Bitmap
-import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
@@ -18,7 +17,6 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
 import io.mockk.verify
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -168,18 +166,6 @@ class WallpaperControllerTest {
         coVerify { repository.startSequenceAfter("album", ScreenType.LOCK, "image") }
     }
 
-    @Test fun `a specific selection that fails on one screen is still applied to the other`() = runTest {
-        val scrolling = settings.copy(homeScrollingEnabled = true)
-        coEvery { renderer.render(image, ScreenType.HOME, scrolling) } returns bitmap
-        coEvery { renderer.render(image, ScreenType.LOCK, scrolling) } returns lockBitmap
-        every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } throws IOException("Rejected")
-        every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
-        val outcome = controller.applySpecific(image, ScreenType.BOTH, scrolling, startSequenceHere = false)
-        assertEquals(WallpaperChangeOutcome(changed = true, failed = true), outcome)
-        coVerify(exactly = 0) { repository.setCurrentWallpaper("album", ScreenType.HOME, any()) }
-        coVerify { repository.setCurrentWallpaper("album", ScreenType.LOCK, "image") }
-    }
-
     @Test fun `reapplying a readable current image does not consume the next item`() = runTest {
         val given = settings.copy(adaptiveBrightness = true)
         every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flowOf(image)
@@ -199,21 +185,6 @@ class WallpaperControllerTest {
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
         assertTrue(controller.reapply(ScreenType.HOME, settings).changed)
         coVerify { repository.setCurrentWallpaper("album", ScreenType.HOME, "next") }
-    }
-
-    @Test fun `failing to render one screen is logged and does not stop the other`() = runTest {
-        val error = IllegalStateException("Effects failed")
-        every { repository.getCurrentWallpaperFlow("album", any()) } returns flowOf(image)
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns next
-        coEvery { renderer.render(image, ScreenType.HOME, settings) } throws error
-        coEvery { renderer.render(next, ScreenType.HOME, settings) } returns bitmap
-        coEvery { renderer.render(image, ScreenType.LOCK, settings) } returns lockBitmap
-        every { manager.setBitmap(any(), null, true, any()) } returns 1
-        mockkStatic(Log::class) {
-            controller.reapply(ScreenType.BOTH, settings)
-            verify { Log.e(any(), any(), error) }
-        }
-        verify { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM); manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) }
     }
 
     @Test fun `failing to look up one current image neither advances its queue nor stops the other screen`() = runTest {

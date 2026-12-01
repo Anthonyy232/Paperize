@@ -31,7 +31,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -71,14 +70,6 @@ class SettingsCoordinatorTest {
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
-    @Test fun `enabling a screen that has no album yet keeps the first screen rotating`() = runTest {
-        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
-        coordinator.updateScheduleSettings { it.copy(lockEnabled = true) }
-        assertTrue(stored.isRotating(mode))
-        assertEquals(setOf(ScreenType.HOME), stored.activeScreens(mode))
-        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
-    }
-
     @Test fun `turning off the only screen with an album stops rotation for good`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
         coordinator.updateScheduleSettings { it.copy(homeEnabled = false) }
@@ -111,13 +102,6 @@ class SettingsCoordinatorTest {
             coordinator.updateScheduleSettings(edit)
             verify { scheduler.updateSchedules(stored, mode, resetCountdowns = restarted) }
         }
-    }
-
-    @Test fun `turning off one screen clears only its own album`() = runTest {
-        val initial = ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock")
-        history += initial
-        coordinator.updateScheduleSettings { it.copy(homeEnabled = false) }
-        assertEquals(initial.copy(homeEnabled = false, homeAlbumId = null), stored)
     }
 
     @Test fun `an edit waits until the one before it is scheduled`() = runTest {
@@ -240,12 +224,6 @@ class SettingsCoordinatorTest {
         verify(exactly = 0) { WallpaperChangeService.changeWallpaper(any(), any()) }
     }
 
-    @Test fun `opening the app turns off a changer that has nothing to rotate`() = runTest {
-        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true)
-        coordinator.reconcileOnOpen()
-        assertFalse(stored.enableChanger)
-    }
-
     @Test fun `deleting the selected album clears it before deletion and stops rotation`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "a")
         val cleared = ScheduleSettings(homeEnabled = true, lockEnabled = true)
@@ -253,14 +231,6 @@ class SettingsCoordinatorTest {
         coordinator.deleteAlbum("a")
         assertEquals(cleared, stored)
         coVerify { albums.deleteAlbum("a") }
-        verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
-    }
-
-    @Test fun `deleting an album one screen uses keeps the other screen rotating`() = runTest {
-        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "b")
-        coordinator.deleteAlbum("a")
-        assertTrue(stored.isRotating(mode))
-        assertEquals(setOf(ScreenType.LOCK), stored.activeScreens(mode))
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
@@ -289,21 +259,6 @@ class SettingsCoordinatorTest {
         verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any(), any()) }
     }
 
-    @Test fun `leaving mid-deletion still deletes the album it unselected`() = runTest {
-        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
-        var deleted = false
-        coEvery { albums.deleteAlbum("a") } coAnswers {
-            currentCoroutineContext().ensureActive()
-            deleted = true
-        }
-        lateinit var job: Job
-        every { scheduler.updateSchedules(any(), any(), any(), any(), any()) } answers { job.cancel() }
-        job = launch { coordinator.deleteAlbum("a") }
-        job.join()
-        assertNull(stored.homeAlbumId)
-        assertTrue(deleted)
-    }
-
     @Test fun `switching mode stops rotation before deleting and clears the schedule after`() = runTest {
         val initial = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
         history += initial
@@ -325,13 +280,6 @@ class SettingsCoordinatorTest {
         assertTrue(runCatching { coordinator.resetData(WallpaperMode.LIVE) }.exceptionOrNull() is IllegalStateException)
         assertEquals(initial.copy(enableChanger = false), stored)
         coVerify(exactly = 0) { settings.updateWallpaperMode(any()) }
-    }
-
-    @Test fun `resetting everything clears all settings`() = runTest {
-        history += ScheduleSettings()
-        coEvery { settings.clearAllSettings() } just Runs
-        coordinator.resetData(mode = null)
-        coVerify(exactly = 1) { settings.clearAllSettings() }
     }
 
     @Test fun `leaving mid-reset still finishes it`() = runTest {

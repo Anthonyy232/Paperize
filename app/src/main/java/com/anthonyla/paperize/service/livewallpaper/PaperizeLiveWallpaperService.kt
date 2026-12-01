@@ -63,7 +63,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Adaptive brightness reads dark mode at draw time, so a theme switch needs a new frame.
+        // Adaptive brightness reads dark mode while drawing
         engines.forEach { it.requestRender() }
     }
 
@@ -133,9 +133,8 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             )
         }
 
-        /** Null while no wallpaper is readable. */
         private suspend fun openNextWallpaper(): ImageLoader? {
-            // In STATIC mode the static wallpaper worker owns HOME/LOCK; the engine stays empty.
+            // Static mode has its own worker
             if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return EmptyImageLoader
             val settings = settingsRepository.getScheduleSettings()
             val albumId = settings.liveAlbumId ?: return EmptyImageLoader
@@ -267,11 +266,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
         private fun handleDoubleTap() {
             engineScope.launch {
-                val settings = settingsRepository.getScheduleSettings()
-
-                val doubleTapEnabled = settings.liveDoubleTap
-
-                if (doubleTapEnabled) {
+                if (settingsRepository.getScheduleSettings().liveDoubleTap) {
                     renderController.reloadCurrentArtwork()
                     restartLiveIntervalTimer()
                 }
@@ -283,7 +278,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             screenOffChangeJob = engineScope.launch {
                 val settings = settingsRepository.getScheduleSettings()
                 if (settings.liveChangeOnScreenOff) {
-                    // Some skins still draw the wallpaper through their screen-off animation; an always-on display never hides it.
+                    // Some skins draw through the screen-off animation; an always-on display never hides it
                     val hidden = withTimeoutOrNull(2.seconds) { engineVisible.first { !it } } != null
                     if (!hidden && getSystemService(PowerManager::class.java).isInteractive) {
                         Log.d(TAG, "Screen turned back on before wallpaper hid - skipping change")
@@ -320,7 +315,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
     companion object {
         private const val TAG = "PaperizeLiveWallpaperService"
 
-        // Their stock launchers often do not report wallpaper scroll offsets.
+        // Stock launchers that often report no scroll offsets
         private val PARALLAX_ISSUE_MANUFACTURERS =
             setOf("SAMSUNG", "XIAOMI", "HUAWEI", "OPPO", "VIVO", "REALME", "ONEPLUS")
 

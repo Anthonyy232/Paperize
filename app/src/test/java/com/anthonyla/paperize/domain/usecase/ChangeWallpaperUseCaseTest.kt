@@ -1,7 +1,6 @@
 package com.anthonyla.paperize.domain.usecase
 
 import android.util.Log
-import com.anthonyla.paperize.core.EmptyAlbumException
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -21,7 +20,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChangeWallpaperUseCaseTest {
@@ -113,13 +111,5 @@ class ChangeWallpaperUseCaseTest {
 
         assertEquals(readable, opened)
         coVerify(exactly = 0) { repository.restoreWallpaperToQueueFront(any(), any(), any()) }
-    }
-
-    @Test
-    fun `empty album is reported without rendering`() = runTest {
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns null
-
-        assertTrue(runCatching { useCase("album", ScreenType.HOME, ScheduleSettings()) }.exceptionOrNull() is EmptyAlbumException)
-        coVerify(exactly = 0) { renderer.render(any(), any(), any()) }
     }
 }

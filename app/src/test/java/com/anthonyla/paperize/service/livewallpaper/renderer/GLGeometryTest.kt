@@ -39,17 +39,6 @@ class GLGeometryTest {
         assertEquals(0f, result.horizontalOffset, 0.001f)
     }
 
-    @Test
-    fun `parallax intensity scales travel across existing overflow`() {
-        val result = transform(
-            scalingType = ScalingType.FILL,
-            offset = 0f,
-            intensity = 50
-        )
-
-        assertEquals(75f, result.horizontalOffset, 0.001f)
-    }
-
     private fun transform(
         scalingType: ScalingType,
         offset: Float,

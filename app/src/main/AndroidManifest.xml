@@ -7,8 +7,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- WorkManager contributes this permission for optional network constraints. Paperize never
-         schedules network-constrained work, so keep it out of the final manifest. -->
+    <!-- From WorkManager; no work here needs a network -->
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
@@ -22,7 +21,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Paperize">
 
-        <!-- Disable default WorkManager initialization (using custom Configuration.Provider) -->
+        <!-- WorkManager starts from PaperizeApplication's Configuration.Provider -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

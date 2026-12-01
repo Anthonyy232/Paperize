@@ -12,7 +12,7 @@ object QueueBuilder {
         return existingValid + newWallpaperIds.shuffled()
     }
 
-    /** Ids before [pickedId] are left out: the ordered rebuild of an empty queue starts at the first item. */
+    /** Earlier ids come back when the emptied queue rebuilds. */
     fun idsAfter(orderedIds: List<String>, pickedId: String): List<String> {
         val index = orderedIds.indexOf(pickedId)
         return if (index < 0) orderedIds else orderedIds.subList(index + 1, orderedIds.size).toList()

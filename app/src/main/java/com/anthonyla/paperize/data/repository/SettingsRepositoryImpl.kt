@@ -53,7 +53,6 @@ private val LIVE_CHANGE_ON_SCREEN_OFF = booleanPreferencesKey("live_enable_chang
 private val LIVE_PARALLAX = booleanPreferencesKey("live_enable_parallax")
 private val LIVE_PARALLAX_INTENSITY = intPreferencesKey("live_parallax_intensity")
 
-/** Effect keys are "<screen>_<field>", e.g. "home_enable_blur" or "live_blur". */
 private class EffectKeys(screen: String) {
     val enableBlur = booleanPreferencesKey("${screen}_enable_blur")
     val blur = intPreferencesKey("${screen}_blur")

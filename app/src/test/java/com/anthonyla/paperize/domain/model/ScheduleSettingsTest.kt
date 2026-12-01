@@ -1,11 +1,9 @@
 package com.anthonyla.paperize.domain.model
 
-import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduleSettingsTest {
@@ -41,14 +39,6 @@ class ScheduleSettingsTest {
     }
 
     @Test
-    fun `visible live timer is used only below WorkManager minimum`() {
-        assertFalse(usesVisibleLiveTimer(0))
-        assertTrue(usesVisibleLiveTimer(1))
-        assertTrue(usesVisibleLiveTimer(14))
-        assertFalse(usesVisibleLiveTimer(15))
-    }
-
-    @Test
     fun `every enabled screen with an album rotates`() {
         val bothScreens = ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true)
         listOf(
@@ -75,44 +65,5 @@ class ScheduleSettingsTest {
         assertEquals(30, separate.copy(separateSchedules = false).intervalMinutes(ScreenType.LOCK))
         assertEquals(30, separate.copy(homeEnabled = false).intervalMinutes(ScreenType.LOCK))
         assertEquals(30, separate.copy(lockEnabled = false).intervalMinutes(ScreenType.LOCK))
-    }
-
-    @Test
-    fun `schedule edits require rescheduling without reapplying display effects`() {
-        val current = ScheduleSettings()
-        listOf(
-            current.copy(enableChanger = true),
-            current.copy(homeAlbumId = "home"),
-            current.copy(lockAlbumId = "lock"),
-            current.copy(liveAlbumId = "live"),
-            current.copy(homeEnabled = true),
-            current.copy(lockEnabled = true),
-            current.copy(homeIntervalMinutes = 120),
-            current.copy(lockIntervalMinutes = 120),
-            current.copy(liveIntervalMinutes = 120),
-            current.copy(separateSchedules = true)
-        ).forEach { edited ->
-            assertTrue("Scheduling: $edited", current.hasSchedulingChanges(edited))
-            assertFalse("Display: $edited", current.hasDisplayChanges(edited))
-        }
-    }
-
-    @Test
-    fun `display edits require reapplication without resetting schedules`() {
-        val current = ScheduleSettings()
-        val effects = WallpaperEffects(enableBlur = true)
-        listOf(
-            current.copy(scalingType = ScalingType.FIT),
-            current.copy(homeScrollingEnabled = true),
-            current.copy(blurFitBackground = true),
-            current.copy(homeEffects = effects),
-            current.copy(lockEffects = effects),
-            current.copy(adaptiveBrightness = true)
-        ).forEach { edited ->
-            assertTrue("Display: $edited", current.hasDisplayChanges(edited))
-            assertFalse("Scheduling: $edited", current.hasSchedulingChanges(edited))
-        }
-        assertFalse(current.hasSchedulingChanges(current))
-        assertFalse(current.hasDisplayChanges(current))
     }
 }

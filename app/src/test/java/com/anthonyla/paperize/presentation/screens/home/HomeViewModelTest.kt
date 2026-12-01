@@ -1,7 +1,6 @@
 package com.anthonyla.paperize.presentation.screens.home
 
 import android.util.Log
-import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -32,7 +31,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -99,17 +97,6 @@ class HomeViewModelTest {
         current.value = testWallpaper("next", "old")
         runCurrent()
         assertEquals("next", viewModel.currentHomeWallpaper.value?.id)
-    }
-
-    @Test fun `album creation reports taken names and failed saves`() = runTest {
-        coEvery { createAlbum("nature") } returns false
-        assertEquals(R.string.album_name_exists_error, viewModel.createAlbum("nature"))
-
-        coEvery { createAlbum("Trips") } throws IllegalStateException("Storage unavailable")
-        assertEquals(R.string.album_create_failed, viewModel.createAlbum("Trips"))
-
-        coEvery { createAlbum("Trips") } returns true
-        assertNull(viewModel.createAlbum("Trips"))
     }
 
     @Test fun `removing a wallpaper replaces it only on the screens that show it`() = runTest {

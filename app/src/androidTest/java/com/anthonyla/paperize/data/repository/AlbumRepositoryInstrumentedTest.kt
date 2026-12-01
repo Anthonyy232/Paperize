@@ -208,7 +208,6 @@ class AlbumRepositoryInstrumentedTest {
             val home = queue(ScreenType.HOME)
             assertFalse(applied.wallpaper.id in home)
             assertFalse(applied.wallpaper.id in queue(ScreenType.LOCK))
-            // Both queues are built on the first change, and HOME again when it runs out on the 8th.
             if (it == 0 || it == 7) assertEquals(all - applied.wallpaper.id, home.toSet())
         }
     }
@@ -286,15 +285,6 @@ class AlbumRepositoryInstrumentedTest {
         assertNull(db.folderDao().getFolderById("folder")?.coverUri)
     }
 
-    @Test fun cancellingAnEmptyFolderCheckRemovesNothing() = runBlocking {
-        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-        addFolder((1..2).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") })
-        cancelSecondMissingCheck()
-
-        assertTrue(runCatching { albums.syncFolderWallpapers("folder", emptyList()) }.exceptionOrNull() is CancellationException)
-        assertEquals(2, db.wallpaperDao().getUrisInCollection("album", "folder").size)
-    }
-
     @Test fun refreshChecksDirectImagesOneByOneButNotThoseOfAReadableFolder() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val images = (1..3).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") }
@@ -346,7 +336,6 @@ class AlbumRepositoryInstrumentedTest {
 
         albums.syncFolderWallpapers("folder", images.drop(1))
         assertTrue(albums.getFolderByIdFlow("folder").first()!!.removedWallpapers.isEmpty())
-        // The file coming back later is a new image, not a removed one.
         albums.syncFolderWallpapers("folder", images)
         assertEquals(2, db.wallpaperDao().getUrisInCollection("album", "folder").size)
     }

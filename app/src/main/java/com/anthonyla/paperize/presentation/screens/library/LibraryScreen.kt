@@ -30,7 +30,6 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
 import kotlinx.coroutines.launch
 
-/** [onCreateAlbum] returns the string resource of the error to show, or null once the album exists. */
 @Composable
 fun LibraryScreen(
     albums: List<AlbumSummary>,

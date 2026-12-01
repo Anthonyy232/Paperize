@@ -19,13 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-/**
- * Prepares the next wallpaper without marking it as current.
- *
- * The queue item is dequeued while it is decoded, but callers must invoke [complete] only after
- * WallpaperManager confirms the bitmap was applied. If the platform rejects it, [restore] puts
- * the item back at the front of the queue.
- */
+/** Dequeues and decodes without making it current: [complete] once applied, else [restore]. */
 class ChangeWallpaperUseCase @Inject constructor(
     private val wallpaperRepository: WallpaperRepository,
     private val renderer: WallpaperRenderer
@@ -37,22 +31,16 @@ class ChangeWallpaperUseCase @Inject constructor(
             }
         } ?: error("No readable wallpaper in album $albumId")
 
-    /** Null if [wallpaper] cannot be read or processed. */
     suspend fun render(wallpaper: Wallpaper, screenType: ScreenType, settings: ScheduleSettings): Bitmap? =
         runCatchingCancellable { renderer.render(wallpaper, screenType, settings) }
             .onFailure { Log.e(TAG, "Failed to render ${wallpaper.uri}", it) }
             .getOrNull()
 
-    /** Null if there is no current wallpaper or it cannot be read or processed. */
     suspend fun renderCurrent(albumId: String, screenType: ScreenType, settings: ScheduleSettings): Bitmap? =
         wallpaperRepository.getCurrentWallpaperFlow(albumId, screenType).first()
             ?.let { render(it, screenType, settings) }
 
-    /**
-     * Dequeue until [open] reads an item. Unreadable items are skipped for this cycle; refresh
-     * owns permanent pruning. When none is readable the source itself is likely unavailable
-     * (storage still mounting, a revoked permission), so the queue is left as it was.
-     */
+    /** Queue left as it was if none opens: likely unavailable storage. */
     suspend fun <T : Any> dequeueReadable(
         albumId: String,
         screenType: ScreenType,
@@ -72,7 +60,6 @@ class ChangeWallpaperUseCase @Inject constructor(
                 open(candidate)?.let { return it }
             }
         } catch (e: CancellationException) {
-            // Cancelling must not consume any item.
             restoreAll()
             throw e
         }
@@ -80,11 +67,7 @@ class ChangeWallpaperUseCase @Inject constructor(
         return null
     }
 
-    /**
-     * Record a successfully applied wallpaper and keep the target screen queue in sync.
-     *
-     * [screenType] differs from the prepared queue when one image goes on both screens.
-     */
+    /** [screenType] differs from the prepared queue when one image goes on both screens. */
     suspend fun complete(
         prepared: PreparedWallpaper,
         screenType: ScreenType
@@ -95,10 +78,6 @@ class ChangeWallpaperUseCase @Inject constructor(
         shuffle = prepared.shuffle
     )
 
-    /**
-     * Record a user-selected wallpaper and remove that exact item from the next-change queue,
-     * or with [startSequenceHere] and shuffle off, restart the queue after it.
-     */
     suspend fun completeSpecific(
         albumId: String,
         screenType: ScreenType,
@@ -123,7 +102,6 @@ class ChangeWallpaperUseCase @Inject constructor(
         }.onFailure { Log.w(TAG, "Queue sync failed; it will rebuild on the next change", it) }
     }
 
-    /** Restore a prepared item after WallpaperManager rejected it. */
     suspend fun restore(prepared: PreparedWallpaper) =
         restoreToQueueFront(prepared.wallpaper.albumId, prepared.screenType, prepared.wallpaper.id)
 

@@ -54,7 +54,6 @@ data class ScheduleSettings(
         ScreenType.LIVE -> liveAlbumId
     }
 
-    /** BOTH sets the home and lock selections together. */
     fun withAlbumId(screen: ScreenType, albumId: String?): ScheduleSettings = when (screen) {
         ScreenType.HOME -> copy(homeAlbumId = albumId)
         ScreenType.LOCK -> copy(lockAlbumId = albumId)
@@ -97,7 +96,6 @@ data class ScheduleSettings(
                liveIntervalMinutes != other.liveIntervalMinutes
     }
 
-    /** Display changes reapply the current static wallpaper without rescheduling periodic work. */
     fun hasDisplayChanges(other: ScheduleSettings): Boolean {
         return scalingType != other.scalingType ||
                homeScrollingEnabled != other.homeScrollingEnabled ||
@@ -108,9 +106,6 @@ data class ScheduleSettings(
     }
 }
 
-/**
- * WorkManager cannot run periodic jobs more often than every 15 minutes. Short live-wallpaper
- * intervals are therefore driven by the visible wallpaper engine and stop when it is hidden.
- */
+/** Below WorkManager's 15-minute minimum: timed by the engine while visible. */
 fun usesVisibleLiveTimer(intervalMinutes: Int): Boolean =
     intervalMinutes in Constants.MIN_LIVE_INTERVAL_MINUTES until Constants.MIN_INTERVAL_MINUTES

@@ -3,11 +3,9 @@ package com.anthonyla.paperize.data.database
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** Versions 1–3 used the same library tables, with extra crop columns in versions 2–3. */
 val LIBRARY_MIGRATIONS: Array<Migration> = (1..3).map { version ->
     object : Migration(version, 4) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            // Rebuilding the parent table would cascade-delete these rows; preserve them first.
             db.execSQL("CREATE TEMP TABLE saved_queue AS SELECT * FROM wallpaper_queue")
             db.execSQL("DROP TABLE wallpaper_queue")
             if (version >= 3) {

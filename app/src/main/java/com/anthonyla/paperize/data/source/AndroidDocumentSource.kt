@@ -52,14 +52,13 @@ class AndroidDocumentSource @Inject constructor(
     }
 }
 
-/** Only a successful, complete query with no rows proves that a document was removed. */
 private fun Uri.isDocumentMissing(contentResolver: ContentResolver): Boolean {
     if (scheme != ContentResolver.SCHEME_CONTENT) return false
     return try {
         contentResolver.query(this, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { it.isComplete && !it.moveToFirst() } ?: false
     } catch (_: RuntimeException) {
-        // Providers pass any runtime exception to the caller.
+        // Any runtime exception can come from the provider
         false
     }
 }
@@ -68,7 +67,6 @@ private val Cursor.isComplete: Boolean
     get() = !extras.getBoolean(DocumentsContract.EXTRA_LOADING) &&
         extras.getString(DocumentsContract.EXTRA_ERROR) == null
 
-/** Fails rather than returning a partial scan. */
 internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit): List<SourceImage> {
     val rootDocumentId = DocumentsContract.getTreeDocumentId(this)
 
@@ -112,8 +110,7 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
                 val documentId = cursor.getString(idColumn) ?: continue
                 if (!visitedDocuments.add(documentId)) continue
                 val name = cursor.getString(nameColumn) ?: continue
-                // Galleries rename deleted files in place: .trashed-…, .Trash-…
-                // HyperOS keeps reporting the old display name, so the id is checked too.
+                // Galleries rename deleted files in place (.trashed-…, .Trash-…); id too, as HyperOS keeps the old display name
                 val fileName = documentId.substringAfterLast('/').substringAfterLast(':')
                 if (listOf(name, fileName).any { it.startsWith(".trash", ignoreCase = true) }) continue
                 if (cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {

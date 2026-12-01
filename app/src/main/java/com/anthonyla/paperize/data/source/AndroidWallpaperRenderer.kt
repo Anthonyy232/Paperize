@@ -26,11 +26,11 @@ class AndroidWallpaperRenderer @Inject constructor(
         screen: ScreenType,
         settings: ScheduleSettings
     ): Bitmap? = withContext(Dispatchers.IO) {
-        // Only HOME or LOCK: the controller splits BOTH and the live engine renders itself.
+        // HOME or LOCK: BOTH is split earlier, LIVE renders itself
         val home = screen != ScreenType.LOCK
         val effects = if (home) settings.homeEffects else settings.lockEffects
         val scaling = settings.scalingType
-        // Launcher-managed scrolling needs FILL's overflow; other modes need an exact canvas.
+        // Launcher scrolling needs FILL's overflow
         val keepOverflow = home && scaling == ScalingType.FILL && settings.homeScrollingEnabled
         val size = getDeviceScreenSize(context)
         var bitmap = retrieveBitmap(context, wallpaper.uri.toUri(), size.width, size.height, scaling,

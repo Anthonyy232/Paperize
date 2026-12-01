@@ -40,7 +40,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         shuffle: Boolean
     ) {
         database.withTransaction {
-            // Fill first, or a fresh queue would bring the wallpaper back.
+            // Filled first, or a fresh queue brings the wallpaper back
             ensureWallpaperQueue(albumId, screenType, shuffle)
             wallpaperQueueDao.deleteQueueItem(albumId, screenType, wallpaperId)
         }
@@ -54,7 +54,6 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperQueueDao.restoreQueueItem(albumId, screenType, wallpaperId)
     }
 
-    /** Within the caller's transaction. */
     private suspend fun ensureWallpaperQueue(albumId: String, screenType: ScreenType, shuffle: Boolean) {
         if (wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) != null) return
         val otherScreen = if (shuffle) when (screenType) {
@@ -63,13 +62,8 @@ class WallpaperRepositoryImpl @Inject constructor(
             else -> null
         } else null
         val otherQueue = otherScreen?.let { wallpaperQueueDao.getQueuedWallpaperIds(albumId, it) }.orEmpty()
-        val ids = if (shuffle) {
-            val available = wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
-            if (otherQueue.isEmpty()) available.shuffled()
-            else QueueBuilder.mergeWithExistingQueue(otherQueue, available)
-        } else {
-            wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
-        }
+        val ordered = wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
+        val ids = if (shuffle) QueueBuilder.mergeWithExistingQueue(otherQueue, ordered) else ordered
         wallpaperQueueDao.rebuildQueue(albumId, screenType, ids)
         if (otherScreen != null && otherQueue.isEmpty()) {
             wallpaperQueueDao.rebuildQueue(albumId, otherScreen, ids)

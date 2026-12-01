@@ -27,7 +27,7 @@ class ImportWallpapersUseCase @Inject constructor(
         onSaving: (Int, Int) -> Unit
     ): Boolean {
         documents.retainReadPermission(uri)
-        // Avoid rescanning an existing folder; insertion still checks duplicates atomically.
+        // Saves a scan; the insert checks again atomically
         if (albumRepository.getFolderSummaries(albumId).any { it.uri == uri }) return false
         val source = documents.readFolder(uri, onScanning)
         val folderId = generateId()
