@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.anthonyla.paperize.core.EmptyAlbumException
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.core.util.setBitmapChecked
 import com.anthonyla.paperize.domain.model.PreparedWallpaper
@@ -32,14 +33,13 @@ class WallpaperController @Inject constructor(
     private val liveWallpaperReload: LiveWallpaperReload
 ) {
     suspend fun change(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome {
-        val home = settings.homeAlbumId
         return when {
             screen == ScreenType.LIVE -> {
                 liveWallpaperReload.request()
                 WallpaperChangeOutcome(changed = true)
             }
-            screen == ScreenType.BOTH && home != null && home == settings.lockAlbumId && !settings.separateSchedules ->
-                attempt(screen) { changeSynchronized(home, settings) }
+            screen == ScreenType.BOTH && screen in settings.activeScreens(WallpaperMode.STATIC) ->
+                attempt(screen) { changeSynchronized(settings.albumId(screen)!!, settings) }
             else -> attemptEach(screen.staticScreens()) { changeSelected(settings.albumId(it), it, settings) }
         }
     }

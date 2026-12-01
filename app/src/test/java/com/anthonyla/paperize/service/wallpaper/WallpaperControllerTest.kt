@@ -38,7 +38,8 @@ class WallpaperControllerTest {
     private val controller = WallpaperController(
         manager, ChangeWallpaperUseCase(repository, renderer), LiveWallpaperReload()
     )
-    private val settings = ScheduleSettings(homeAlbumId = "album", lockAlbumId = "album")
+    private val settings =
+        ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album", lockAlbumId = "album")
     private val bitmap = mockk<Bitmap>(relaxed = true)
     private val lockBitmap = mockk<Bitmap>(relaxed = true)
     private val image = testWallpaper("image", "album")
