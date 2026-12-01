@@ -9,6 +9,5 @@ data class AlbumEntity(
     val id: String,
     val name: String,
     val coverUri: String?,
-    val createdAt: Long = System.currentTimeMillis(),
     val modifiedAt: Long = System.currentTimeMillis()
 )

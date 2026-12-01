@@ -23,7 +23,6 @@ fun Wallpaper.toEntity(): WallpaperEntity = WallpaperEntity(
     fileName = fileName,
     dateModified = dateModified,
     displayOrder = displayOrder,
-    sourceType = if (folderId == null) "DIRECT" else "FOLDER",
     addedAt = addedAt
 )
 

@@ -365,8 +365,8 @@ class AlbumRepositoryInstrumentedTest {
 
     @Test fun cleanupHandlesManyImagesAndDuplicateUrisWithoutTouchingOtherAlbums() = runBlocking {
         val uri = "content://photo"
-        db.albumDao().insertAlbum(AlbumEntity("one", "One", uri, 0L, 0L))
-        db.albumDao().insertAlbum(AlbumEntity("two", "Two", null, 0L, 0L))
+        db.albumDao().insertAlbum(AlbumEntity("one", "One", uri, modifiedAt = 0L))
+        db.albumDao().insertAlbum(AlbumEntity("two", "Two", null, modifiedAt = 0L))
         val image = testWallpaper("first", "one", uri = uri).toEntity()
         db.wallpaperDao().insertWallpapers((1..501).map { image.copy(id = "missing-$it", uri = "$uri-$it") })
         db.wallpaperDao().insertWallpapers(listOf(image, image.copy(id = "duplicate"), image.copy(id = "other-album", albumId = "two")))
