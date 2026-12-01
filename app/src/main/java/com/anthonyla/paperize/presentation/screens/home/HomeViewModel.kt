@@ -9,13 +9,14 @@ import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.usecase.CreateAlbumUseCase
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
-import com.anthonyla.paperize.service.SettingsCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,7 +37,8 @@ class HomeViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     private val wallpaperRepository: WallpaperRepository,
     private val createAlbumUseCase: CreateAlbumUseCase,
-    private val coordinator: SettingsCoordinator
+    private val coordinator: SettingsCoordinator,
+    private val actions: WallpaperActions
 ) : ViewModel() {
 
     val albums: StateFlow<List<AlbumSummary>> =
@@ -88,7 +90,7 @@ class HomeViewModel @Inject constructor(
     fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) =
         launchWrite { coordinator.updateScheduleSettings(edit) }
 
-    fun changeWallpaperNow() = coordinator.changeWallpaperNow()
+    fun changeWallpaperNow() = actions.change()
 
     fun removeCurrentWallpaper(wallpaper: Wallpaper) {
         val home = currentHomeWallpaper.value?.id == wallpaper.id
@@ -98,7 +100,7 @@ class HomeViewModel @Inject constructor(
                 .onSuccess { removed ->
                     if (removed == null) return@onSuccess
                     _removedWallpaper.value = removed
-                    coordinator.changeWallpaperNow(
+                    actions.change(
                         if (home && lock) ScreenType.BOTH else if (lock) ScreenType.LOCK else ScreenType.HOME
                     )
                 }

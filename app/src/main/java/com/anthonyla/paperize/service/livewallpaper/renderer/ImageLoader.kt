@@ -6,7 +6,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.Log
 import com.anthonyla.paperize.core.ScalingType
-import com.anthonyla.paperize.core.util.calculateDecodeSize
+import com.anthonyla.paperize.service.image.calculateDecodeSize
 
 sealed interface ImageLoader {
     fun load(targetWidth: Int, targetHeight: Int): Bitmap?

@@ -31,13 +31,15 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.domain.model.MIN_INTERVAL_MINUTES
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
 import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
+import com.anthonyla.paperize.presentation.screens.wallpaper.components.DEBOUNCE_DELAY_MS
+import com.anthonyla.paperize.presentation.screens.wallpaper.components.SLIDER_EFFECT_STEPS
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeIntervalPicker
 import com.anthonyla.paperize.testAlbumSummary
 import java.io.File
@@ -124,7 +126,7 @@ class AlbumUiInstrumentedTest {
             settings.value = settings.value.copy(homeEffects = settings.value.homeEffects.copy(blurPercentage = 70))
         }
         compose.onNodeWithText("70%").assertIsDisplayed()
-        slider().assertRangeInfoEquals(ProgressBarRangeInfo(70f, 0f..100f, Constants.SLIDER_EFFECT_STEPS))
+        slider().assertRangeInfoEquals(ProgressBarRangeInfo(70f, 0f..100f, SLIDER_EFFECT_STEPS))
     }
 
     @Test fun sliderEditSurvivesAnOutsideChangeAndAnotherEdit() {
@@ -206,17 +208,17 @@ class AlbumUiInstrumentedTest {
             }
         }
         compose.mainClock.autoAdvance = false
-        compose.mainClock.advanceTimeBy(Constants.DEBOUNCE_DELAY_MS + 50)
+        compose.mainClock.advanceTimeBy(DEBOUNCE_DELAY_MS + 50)
         compose.runOnIdle { assertTrue(changes.isEmpty()) }
         compose.onNodeWithText(context.getString(R.string.hours_txt)).performTextReplacement("0")
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithText(context.getString(R.string.mins)).performTextReplacement("1")
-        compose.mainClock.advanceTimeBy(Constants.DEBOUNCE_DELAY_MS + 50)
-        compose.runOnIdle { assertEquals(listOf(Constants.MIN_INTERVAL_MINUTES), changes) }
+        compose.mainClock.advanceTimeBy(DEBOUNCE_DELAY_MS + 50)
+        compose.runOnIdle { assertEquals(listOf(MIN_INTERVAL_MINUTES), changes) }
 
         compose.onNodeWithText(context.getString(R.string.mins)).performTextReplacement("30")
         compose.runOnIdle { minutes.intValue = 120 }
-        compose.mainClock.advanceTimeBy(Constants.DEBOUNCE_DELAY_MS + 50)
+        compose.mainClock.advanceTimeBy(DEBOUNCE_DELAY_MS + 50)
         compose.runOnIdle { assertEquals(1, changes.size) }
         compose.onNodeWithText(context.getString(R.string.hours_txt)).assertTextContains("2")
     }

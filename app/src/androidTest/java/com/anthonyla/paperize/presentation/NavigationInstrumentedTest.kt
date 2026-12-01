@@ -18,7 +18,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.presentation.common.navigation.HomeRoute
-import com.anthonyla.paperize.presentation.common.navigation.NavigationGraph
 import com.anthonyla.paperize.presentation.common.navigation.NotificationRoute
 import com.anthonyla.paperize.presentation.common.navigation.SettingsRoute
 import com.anthonyla.paperize.presentation.common.navigation.StartupRoute

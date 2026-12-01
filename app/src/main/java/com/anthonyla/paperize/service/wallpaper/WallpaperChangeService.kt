@@ -14,13 +14,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
-import com.anthonyla.paperize.presentation.MainActivity
-import com.anthonyla.paperize.service.SettingsCoordinator
-import com.anthonyla.paperize.service.WallpaperChangeLock
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -108,25 +105,21 @@ class WallpaperChangeService : Service() {
         )
     }
 
-    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
-        this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-    )
-
     private fun createNotification(): Notification =
-        NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL_ID)
+        NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.changing_wallpaper))
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentIntent(openAppIntent())
+            .setContentIntent(openAppIntent(this))
             .setOngoing(true)
             .build()
 
     private fun showErrorNotification(title: String, message: String) {
-        val notification = NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(message)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentIntent(openAppIntent())
+            .setContentIntent(openAppIntent(this))
             .setAutoCancel(true)
             .build()
         getSystemService(NotificationManager::class.java).notify(ERROR_NOTIFICATION_ID, notification)
@@ -140,6 +133,7 @@ class WallpaperChangeService : Service() {
     }
 
     companion object {
+        const val NOTIFICATION_CHANNEL_ID = "paperize_channel"
         private const val TAG = "WallpaperChangeService"
         private const val ACTION_CHANGE_WALLPAPER = "com.anthonyla.paperize.ACTION_CHANGE_WALLPAPER"
         private const val ACTION_APPLY_SPECIFIC_WALLPAPER = "com.anthonyla.paperize.ACTION_APPLY_SPECIFIC_WALLPAPER"
@@ -149,6 +143,10 @@ class WallpaperChangeService : Service() {
         private const val EXTRA_START_SEQUENCE = "start_sequence_here"
         private const val NOTIFICATION_ID = 1
         private const val ERROR_NOTIFICATION_ID = 2
+
+        internal fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+            context, 0, context.packageManager.getLaunchIntentForPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE
+        )
 
         fun changeWallpaper(context: Context, screen: ScreenType? = null) =
             start(context, ACTION_CHANGE_WALLPAPER) { screen?.let { putExtra(EXTRA_SCREEN_TYPE, it.name) } }

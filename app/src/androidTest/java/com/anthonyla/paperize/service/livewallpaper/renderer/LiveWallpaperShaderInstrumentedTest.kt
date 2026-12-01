@@ -17,9 +17,8 @@ import android.opengl.Matrix
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anthonyla.paperize.core.ScalingType
-import com.anthonyla.paperize.core.constants.Constants
-import com.anthonyla.paperize.core.util.processBitmap
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.service.image.processBitmap
 import com.anthonyla.paperize.service.livewallpaper.gl.GLUtil
 import com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser
 import java.io.File
@@ -146,7 +145,7 @@ class LiveWallpaperShaderInstrumentedTest {
         val requestsBeforeFade = renderRequests
         renderer.onDrawFrame(gl)
         assertTrue(renderRequests > requestsBeforeFade)
-        nowNanos += TimeUnit.MILLISECONDS.toNanos(Constants.CROSSFADE_DURATION_MS.toLong())
+        nowNanos += TimeUnit.MILLISECONDS.toNanos(CROSSFADE_DURATION_MS.toLong())
         val requestsBeforeFinalFrame = renderRequests
         renderer.onDrawFrame(gl)
         assertEquals(requestsBeforeFinalFrame, renderRequests)
@@ -272,9 +271,7 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun liveBlurSpreadsAnEdgeAsFarAsStaticBlur() {
-        val static = processBitmap(
-            boundaryBitmap(horizontalBoundary = true), enableBlur = true, blurPercent = 100
-        )
+        val static = processBitmap(boundaryBitmap(horizontalBoundary = true), WallpaperEffects(enableBlur = true, blurPercentage = 100))
         try {
             createRendererSurface()
             renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = 100))

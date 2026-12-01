@@ -34,11 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.presentation.common.components.AlbumCover
 import com.anthonyla.paperize.presentation.common.theme.AppIconSizes
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,7 +111,7 @@ private fun AlbumSelectionItem(
     ) {
         AlbumCover(
             album = album,
-            thumbnailSize = Constants.LIST_THUMBNAIL_SIZE,
+            thumbnailSize = AppThumbnails.LIST_SIZE,
             placeholderModifier = Modifier.size(AppIconSizes.medium),
             placeholderTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
             modifier = Modifier

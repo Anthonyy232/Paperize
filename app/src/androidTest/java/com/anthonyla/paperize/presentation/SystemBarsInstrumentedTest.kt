@@ -24,6 +24,7 @@ import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
+import com.anthonyla.paperize.service.AndroidWallpaperActions
 import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -70,7 +71,7 @@ class SystemBarsInstrumentedTest {
 
     private fun viewModel() = WallpaperViewViewModel(
         SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-        context, settings
+        settings, AndroidWallpaperActions(context)
     )
 
     @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {

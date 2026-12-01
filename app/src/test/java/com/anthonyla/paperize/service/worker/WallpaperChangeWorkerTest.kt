@@ -6,8 +6,8 @@ import androidx.work.workDataOf
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import com.anthonyla.paperize.service.SettingsCoordinator
-import com.anthonyla.paperize.service.WallpaperChangeLock
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.service.wallpaper.WallpaperChangeLock
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeOutcome
 import com.anthonyla.paperize.service.wallpaper.WallpaperController
 import io.mockk.coEvery

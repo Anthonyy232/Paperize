@@ -1,0 +1,113 @@
+package com.anthonyla.paperize.service.wallpaper
+
+import android.util.Log
+import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.repository.WallpaperRepository
+import com.anthonyla.paperize.testWallpaper
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class WallpaperPreparerTest {
+
+    private val repository = mockk<WallpaperRepository>(relaxed = true)
+    private val renderer = mockk<WallpaperRenderer>()
+    private val useCase = WallpaperPreparer(
+        wallpaperRepository = repository,
+        renderer = renderer
+    )
+
+    @Test
+    fun `start sequence here is ignored while shuffling`() = runTest {
+        useCase.completeSpecific("album", ScreenType.HOME, "picked", shuffle = true, startSequenceHere = true)
+
+        coVerify(exactly = 0) { repository.startSequenceAfter(any(), any(), any()) }
+        coVerify { repository.removeWallpaperFromQueue("album", ScreenType.HOME, "picked", true) }
+    }
+
+    @Test
+    fun `cancelling restores the whole queue in its original order`() = runTest {
+        val rendering = CompletableDeferred<Unit>()
+        val images = List(4) { testWallpaper("$it", "album") }
+        val queue = ArrayDeque(images)
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } answers { queue.removeFirst() }
+        coEvery { renderer.render(any(), ScreenType.HOME, any()) } returns null
+        coEvery { renderer.render(images[2], ScreenType.HOME, any()) } coAnswers {
+            rendering.complete(Unit)
+            awaitCancellation()
+        }
+        coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, any()) } coAnswers {
+            yield()
+            queue.addFirst(images[thirdArg<String>().toInt()])
+        }
+
+        val change = launch { useCase("album", ScreenType.HOME, ScheduleSettings()) }
+        rendering.await()
+        change.cancelAndJoin()
+
+        assertEquals(images, queue)
+    }
+
+    @Test
+    fun `failing to restore one unreadable item does not lose the others`() = runTest {
+        val images = List(MAX_WALLPAPER_LOAD_RETRIES) { testWallpaper("$it", "album") }
+        val restored = mutableListOf<String>()
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany images
+        coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, capture(restored)) } throws
+            IllegalStateException("Restore failed") andThen Unit
+
+        assertNull(useCase.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
+
+        assertEquals(images.map { it.id }.reversed(), restored)
+    }
+
+    @Test
+    fun `item whose rendering fails is skipped and logged`() = runTest {
+        val error = IllegalStateException("Effects failed")
+        val broken = testWallpaper("broken", "album")
+        val readable = testWallpaper("readable", "album")
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany listOf(broken, readable)
+        coEvery { renderer.render(broken, ScreenType.HOME, any()) } throws error
+        coEvery { renderer.render(readable, ScreenType.HOME, any()) } returns mockk()
+        mockkStatic(Log::class) {
+            assertEquals("readable", useCase("album", ScreenType.HOME, ScheduleSettings()).wallpaper.id)
+            verify { Log.e(any(), any(), error) }
+        }
+    }
+
+    @Test
+    fun `unreadable single image album is not reported as empty`() = runTest {
+        val wallpaper = testWallpaper("image", "album")
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns wallpaper
+        coEvery { renderer.render(wallpaper, ScreenType.HOME, any()) } returns null
+
+        val failure = runCatching { useCase("album", ScreenType.HOME, ScheduleSettings()) }.exceptionOrNull()
+        // CancellationException is an IllegalStateException too
+        assertEquals(IllegalStateException::class.java, failure?.javaClass)
+        coVerify(exactly = MAX_WALLPAPER_LOAD_RETRIES) { renderer.render(wallpaper, ScreenType.HOME, any()) }
+    }
+
+    @Test
+    fun `unreadable items before a readable one stay skipped`() = runTest {
+        val readable = testWallpaper("readable", "album")
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany
+            listOf(testWallpaper("gone", "album"), readable)
+
+        val opened = useCase.dequeueReadable("album", ScreenType.HOME, shuffle = false) { candidate -> candidate.takeIf { it == readable } }
+
+        assertEquals(readable, opened)
+        coVerify(exactly = 0) { repository.restoreWallpaperToQueueFront(any(), any(), any()) }
+    }
+}

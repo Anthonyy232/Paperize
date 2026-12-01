@@ -8,8 +8,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
-import com.anthonyla.paperize.core.constants.Constants
-import com.anthonyla.paperize.core.util.DataResetManager
+import com.anthonyla.paperize.data.DataResetManager
+import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -40,7 +40,7 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
 
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
-            Constants.NOTIFICATION_CHANNEL_ID,
+            WallpaperChangeService.NOTIFICATION_CHANNEL_ID,
             getString(R.string.app_name),
             NotificationManager.IMPORTANCE_LOW
         ).apply {

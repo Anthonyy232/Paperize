@@ -23,7 +23,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.domain.model.MIN_INTERVAL_MINUTES
 import com.anthonyla.paperize.presentation.common.components.SettingsRow
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import kotlin.time.Duration.Companion.days
@@ -31,6 +31,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 
+internal const val DEBOUNCE_DELAY_MS = 500L
 private const val MAX_INTERVAL_MINUTES = 43200  // 30 days
 private const val MAX_DAYS_INPUT_LENGTH = 3
 private const val MAX_HOURS_MINUTES_INPUT_LENGTH = 2
@@ -40,7 +41,7 @@ fun TimeIntervalPicker(
     title: String,
     minutes: Int,
     onMinutesChange: (Int) -> Unit,
-    minimumMinutes: Int = Constants.MIN_INTERVAL_MINUTES,
+    minimumMinutes: Int = MIN_INTERVAL_MINUTES,
     note: String? = null
 ) {
     val (initialDays, initialHours, initialMins) = splitInterval(minutes)
@@ -53,7 +54,7 @@ fun TimeIntervalPicker(
     val onChange by rememberUpdatedState(onMinutesChange)
     LaunchedEffect(dayInput, hourInput, minuteInput, edited, minimumMinutes) {
         if (edited) {
-            delay(Constants.DEBOUNCE_DELAY_MS)
+            delay(DEBOUNCE_DELAY_MS)
             val total = (dayInput.toIntOrNull() ?: 0).days +
                 (hourInput.toIntOrNull() ?: 0).hours + (minuteInput.toIntOrNull() ?: 0).minutes
             onChange(total.inWholeMinutes.toInt().coerceIn(minimumMinutes, MAX_INTERVAL_MINUTES))

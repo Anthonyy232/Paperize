@@ -43,8 +43,8 @@ import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.AlbumSummary
+import com.anthonyla.paperize.domain.model.MIN_LIVE_INTERVAL_MINUTES
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.WallpaperEffects
@@ -55,6 +55,7 @@ import com.anthonyla.paperize.presentation.common.components.SettingsGroup
 import com.anthonyla.paperize.presentation.common.components.SettingsRow
 import com.anthonyla.paperize.presentation.common.theme.AppIconSizes
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.AlbumSelectionBottomSheet
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.CurrentWallpaperPreview
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.SettingSwitchWithSlider
@@ -201,7 +202,7 @@ fun WallpaperScreen(
                     TimeIntervalPicker(
                         title = stringResource(R.string.interval_text),
                         minutes = scheduleSettings.liveIntervalMinutes,
-                        minimumMinutes = Constants.MIN_LIVE_INTERVAL_MINUTES,
+                        minimumMinutes = MIN_LIVE_INTERVAL_MINUTES,
                         note = stringResource(R.string.live_short_interval_note),
                         onMinutesChange = { minutes ->
                             onUpdateScheduleSettings { it.copy(liveIntervalMinutes = minutes) }
@@ -420,7 +421,7 @@ private fun AlbumSelector(albumId: String?, albums: List<AlbumSummary>, label: S
             if (album != null) {
                 AlbumCover(
                     album = album,
-                    thumbnailSize = Constants.LIST_THUMBNAIL_SIZE,
+                    thumbnailSize = AppThumbnails.LIST_SIZE,
                     placeholderTint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = coverModifier
                 )

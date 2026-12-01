@@ -2,7 +2,6 @@ package com.anthonyla.paperize.data.repository
 
 import androidx.room.withTransaction
 import com.anthonyla.paperize.core.ScreenType
-import com.anthonyla.paperize.core.util.QueueBuilder
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.WallpaperCurrentEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel

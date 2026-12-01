@@ -1,0 +1,104 @@
+package com.anthonyla.paperize.service.wallpaper
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.data.database.PaperizeDatabase
+import com.anthonyla.paperize.data.database.entities.AlbumEntity
+import com.anthonyla.paperize.data.mapper.toEntity
+import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
+import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.testWallpaper
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class WallpaperPreparerInstrumentedTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
+    private val wallpapers = WallpaperRepositoryImpl(db)
+    private val preparer = WallpaperPreparer(wallpapers, WallpaperRenderer(context))
+
+    @After fun close() = db.close()
+
+    @Test fun continuingFromAPickedWallpaperFollowsAlbumOrderAndWraps() = runBlocking {
+        insertOrderedWallpapers(5)
+        suspend fun next() = dequeue(shuffle = false).id
+
+        preparer.completeSpecific("album", ScreenType.HOME, "3", shuffle = false, startSequenceHere = true)
+        assertEquals("3", wallpapers.getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
+        assertEquals(listOf("4", "5", "1"), List(3) { next() })
+
+        preparer.completeSpecific("album", ScreenType.HOME, "5", shuffle = false, startSequenceHere = true)
+        assertEquals("1", next())
+    }
+
+    @Test fun restoredQueueItemsAreDequeuedNextInTheirOriginalOrder() = runBlocking {
+        val count = MAX_WALLPAPER_LOAD_RETRIES + 2
+        insertOrderedWallpapers(count)
+        suspend fun next() = dequeue(shuffle = false).id
+
+        assertEquals("1", next())
+        preparer.restore(prepared(testWallpaper("1", "album"), shuffle = false))
+        assertEquals("1", next())
+
+        assertNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
+        assertEquals((2..count).map { "$it" }, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
+    }
+
+    @Test fun completingKeepsTheAppliedWallpaperOutOfQueuesItRebuilds() = runBlocking {
+        insertOrderedWallpapers(3)
+        suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
+        suspend fun applyHome(vararg screens: ScreenType): String {
+            val applied = prepared(dequeue(shuffle = false), shuffle = false)
+            screens.forEach { preparer.complete(applied, it) }
+            return applied.wallpaper.id
+        }
+
+        assertEquals("1", applyHome(ScreenType.HOME, ScreenType.LOCK))
+        assertEquals("1", wallpapers.getCurrentWallpaperFlow("album", ScreenType.LOCK).first()?.id)
+        assertEquals(listOf("2", "3"), queue(ScreenType.LOCK))
+
+        applyHome(ScreenType.HOME)
+        assertEquals("3", applyHome(ScreenType.HOME))
+        assertEquals(listOf("1", "2"), queue(ScreenType.HOME))
+    }
+
+    @Test fun shuffledBothScreenChangesNeverQueueTheJustAppliedWallpaper() = runBlocking {
+        insertOrderedWallpapers(8)
+        val all = (1..8).map { "$it" }.toSet()
+        suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
+
+        repeat(12) {
+            val applied = prepared(dequeue(shuffle = true), shuffle = true)
+            preparer.complete(applied, ScreenType.HOME)
+            preparer.complete(applied, ScreenType.LOCK)
+            val home = queue(ScreenType.HOME)
+            assertFalse(applied.wallpaper.id in home)
+            assertFalse(applied.wallpaper.id in queue(ScreenType.LOCK))
+            if (it == 0 || it == 7) assertEquals(all - applied.wallpaper.id, home.toSet())
+        }
+    }
+
+    private suspend fun insertOrderedWallpapers(count: Int) {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        db.wallpaperDao().insertWallpapers((1..count).map {
+            testWallpaper("$it", "album", uri = "content://$it", displayOrder = it).toEntity()
+        })
+    }
+
+    private suspend fun dequeue(shuffle: Boolean) =
+        checkNotNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle) { it })
+
+    private fun prepared(wallpaper: Wallpaper, shuffle: Boolean) =
+        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, ScreenType.HOME, shuffle)
+}

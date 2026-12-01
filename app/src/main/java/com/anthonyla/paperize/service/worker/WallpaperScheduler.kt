@@ -9,9 +9,9 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.usesVisibleLiveTimer
+import com.anthonyla.paperize.domain.platform.RotationScheduler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Duration
 import java.time.ZonedDateTime
@@ -19,10 +19,17 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal const val WORK_NAME_HOME = "wallpaper_change_home"
+internal const val WORK_NAME_LOCK = "wallpaper_change_lock"
+internal const val WORK_NAME_BOTH = "wallpaper_change_both"
+internal const val WORK_NAME_LIVE = "wallpaper_change_live"
+internal const val WORK_NAME_REFRESH = "album_refresh"
+private const val WORK_NAME_FOREGROUND_REFRESH = "album_refresh_on_foreground"
+
 @Singleton
 class WallpaperScheduler @Inject constructor(
     @param:ApplicationContext private val context: Context
-) {
+) : RotationScheduler {
     // Lazy: the Application injects this before WorkManager can read its Hilt worker factory.
     private val workManager by lazy { WorkManager.getInstance(context) }
 
@@ -50,18 +57,18 @@ class WallpaperScheduler @Inject constructor(
         workManager.enqueueUniquePeriodicWork(workName(screenType), policy(onlyIfNotScheduled), workRequest)
     }
 
-    fun resetAfterManualChange(screenType: ScreenType, settings: ScheduleSettings, wallpaperMode: WallpaperMode) {
+    override fun resetAfterManualChange(screenType: ScreenType, settings: ScheduleSettings, wallpaperMode: WallpaperMode) {
         scheduledScreensToReset(screenType, settings, wallpaperMode).forEach { scheduledScreen ->
             scheduleWallpaperChange(scheduledScreen, settings.intervalMinutes(scheduledScreen), resetInterval = true)
         }
     }
 
-    fun updateSchedules(
+    override fun updateSchedules(
         settings: ScheduleSettings,
         mode: WallpaperMode,
-        onlyIfNotScheduled: Boolean = false,
-        runNewJobsNow: Boolean = false,
-        resetCountdowns: Set<ScreenType> = emptySet()
+        onlyIfNotScheduled: Boolean,
+        runNewJobsNow: Boolean,
+        resetCountdowns: Set<ScreenType>
     ) {
         if (!settings.isRotating(mode)) return cancelAll()
         val targets = settings.activeScreens(mode)
@@ -80,15 +87,15 @@ class WallpaperScheduler @Inject constructor(
         scheduleDailyAlbumRefresh(onlyIfNotScheduled)
     }
 
-    fun cancelAll() {
+    override fun cancelAll() {
         ScreenType.entries.forEach { workManager.cancelUniqueWork(workName(it)) }
-        workManager.cancelUniqueWork(Constants.WORK_NAME_REFRESH)
+        workManager.cancelUniqueWork(WORK_NAME_REFRESH)
     }
 
     /** KEEP: rapid returns to the app share one scan. */
     fun refreshAlbumsNow() {
         workManager.enqueueUniqueWork(
-            FOREGROUND_REFRESH_WORK_NAME,
+            WORK_NAME_FOREGROUND_REFRESH,
             ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<AlbumRefreshWorker>().build()
         )
@@ -101,21 +108,17 @@ class WallpaperScheduler @Inject constructor(
         val workRequest = PeriodicWorkRequestBuilder<AlbumRefreshWorker>(1, TimeUnit.DAYS)
             .setInitialDelay(Duration.between(now, next3am))
             .build()
-        workManager.enqueueUniquePeriodicWork(Constants.WORK_NAME_REFRESH, policy(onlyIfNotScheduled), workRequest)
+        workManager.enqueueUniquePeriodicWork(WORK_NAME_REFRESH, policy(onlyIfNotScheduled), workRequest)
     }
 
     private fun policy(onlyIfNotScheduled: Boolean) =
         if (onlyIfNotScheduled) ExistingPeriodicWorkPolicy.KEEP else ExistingPeriodicWorkPolicy.UPDATE
 
     private fun workName(screenType: ScreenType): String = when (screenType) {
-        ScreenType.HOME -> Constants.WORK_NAME_HOME
-        ScreenType.LOCK -> Constants.WORK_NAME_LOCK
-        ScreenType.BOTH -> Constants.WORK_NAME_BOTH
-        ScreenType.LIVE -> Constants.WORK_NAME_LIVE
-    }
-
-    private companion object {
-        const val FOREGROUND_REFRESH_WORK_NAME = "album_refresh_on_foreground"
+        ScreenType.HOME -> WORK_NAME_HOME
+        ScreenType.LOCK -> WORK_NAME_LOCK
+        ScreenType.BOTH -> WORK_NAME_BOTH
+        ScreenType.LIVE -> WORK_NAME_LIVE
     }
 }
 

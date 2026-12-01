@@ -13,7 +13,7 @@ import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.size.Size
-import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 
 @Composable
 fun WallpaperItem(
@@ -38,7 +38,7 @@ fun WallpaperItem(
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(wallpaperUri.toUri())
-                .size(Size(Constants.GRID_THUMBNAIL_WIDTH, Constants.GRID_THUMBNAIL_HEIGHT))
+                .size(Size(AppThumbnails.GRID_WIDTH, AppThumbnails.GRID_HEIGHT))
                 .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,

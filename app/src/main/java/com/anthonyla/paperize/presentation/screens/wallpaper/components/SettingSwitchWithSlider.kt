@@ -17,12 +17,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.domain.model.EFFECT_PERCENTAGES
 import com.anthonyla.paperize.presentation.common.components.SettingSwitchRow
 import com.anthonyla.paperize.presentation.common.components.SettingText
 import com.anthonyla.paperize.presentation.common.components.SettingsRow
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import kotlin.math.roundToInt
+
+internal val SLIDER_EFFECT_STEPS = EFFECT_PERCENTAGES.count() - 2
 
 @Composable
 fun SettingSwitchWithSlider(
@@ -150,8 +152,8 @@ private fun Percentage(value: Float) {
 private fun rememberEffectSliderState(value: Int) = remember(value) {
     SliderState(
         value.toFloat(),
-        Constants.SLIDER_EFFECT_STEPS,
-        Constants.MIN_EFFECT_PERCENTAGE.toFloat()..Constants.MAX_EFFECT_PERCENTAGE.toFloat()
+        SLIDER_EFFECT_STEPS,
+        EFFECT_PERCENTAGES.first.toFloat()..EFFECT_PERCENTAGES.last.toFloat()
     )
 }
 

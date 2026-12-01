@@ -1,6 +1,8 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
-import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.service.image.LUMINANCE_BLUE
+import com.anthonyla.paperize.service.image.LUMINANCE_GREEN
+import com.anthonyla.paperize.service.image.LUMINANCE_RED
 
 object GLShaders {
 
@@ -79,7 +81,7 @@ object GLShaders {
             float darkAmount = innerDark + outerDark;
             color.rgb *= (1.0 - darkAmount * u_vignetteFactor);
 
-            float gray = dot(color.rgb, vec3(${Constants.LUMINANCE_RED}, ${Constants.LUMINANCE_GREEN}, ${Constants.LUMINANCE_BLUE}));
+            float gray = dot(color.rgb, vec3($LUMINANCE_RED, $LUMINANCE_GREEN, $LUMINANCE_BLUE));
             color.rgb = mix(color.rgb, vec3(gray), u_grayscaleFactor);
 
             color.rgb *= u_adaptiveBrightnessFactor;

@@ -20,6 +20,7 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.album_view.AlbumViewScreen
 import com.anthonyla.paperize.presentation.screens.album_view.AlbumViewViewModel
@@ -28,7 +29,6 @@ import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
 import com.anthonyla.paperize.presentation.screens.wallpaper_mode_selection.WallpaperModeSelectionScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
-import com.anthonyla.paperize.service.SettingsCoordinator
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import com.anthonyla.paperize.testAlbum
 import java.lang.reflect.Proxy
@@ -53,7 +53,7 @@ class ScreenStateInstrumentedTest {
     private val coordinator = coordinator(unused())
 
     private fun coordinator(albums: AlbumRepository) =
-        SettingsCoordinator(context, settings, unused(), albums, WallpaperScheduler(context))
+        SettingsCoordinator(settings, unused(), albums, WallpaperScheduler(context), unused())
 
     private fun setContent(content: @Composable () -> Unit) =
         compose.setContent { PaperizeTheme(darkMode = null, dynamicTheming = false, content = content) }
@@ -75,7 +75,7 @@ class ScreenStateInstrumentedTest {
     @Test fun viewerOffersNothingUntilTheModeLoads() {
         val viewModel = WallpaperViewViewModel(
             SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-            context, settings
+            settings, unused()
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
