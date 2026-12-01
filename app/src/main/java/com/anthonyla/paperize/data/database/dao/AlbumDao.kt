@@ -2,7 +2,6 @@ package com.anthonyla.paperize.data.database.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
@@ -26,7 +25,7 @@ interface AlbumDao {
     @Query("SELECT * FROM albums WHERE id = :albumId")
     suspend fun getAlbumById(albumId: String): AlbumEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertAlbum(album: AlbumEntity)
 
     @Query("DELETE FROM albums WHERE id = :albumId")

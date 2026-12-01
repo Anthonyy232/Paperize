@@ -26,6 +26,7 @@ object AppIconSizes {
 object AppThumbnails {
     const val GRID_WIDTH = 300
     const val GRID_HEIGHT = 500
+    const val COVER_SIZE = 400
     const val LIST_SIZE = 150
 }
 
