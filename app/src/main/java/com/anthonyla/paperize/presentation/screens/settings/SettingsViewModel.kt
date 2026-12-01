@@ -13,6 +13,8 @@ import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import com.anthonyla.paperize.service.SettingsCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +57,7 @@ class SettingsViewModel @Inject constructor(
         launchBusy(_isResetting) {
             runCatchingCancellable {
                 coordinator.resetData(mode)
+                currentCoroutineContext().ensureActive() // a started reset finishes even after the screen is left
                 onSuccess()
             }.onFailure { e ->
                 Log.e(TAG, "Could not reset app data", e)

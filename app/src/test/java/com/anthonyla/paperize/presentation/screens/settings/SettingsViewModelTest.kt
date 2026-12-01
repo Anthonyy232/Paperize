@@ -17,10 +17,12 @@ import io.mockk.verify
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -56,6 +58,18 @@ class SettingsViewModelTest {
         assertTrue(completed)
         assertFalse(viewModel.isResetting.value)
         coVerify(exactly = 1) { coordinator.resetData(any()) }
+    }
+
+    @Test fun `a reset that outlives its screen does not navigate`() = runTest {
+        val reset = CompletableDeferred<Unit>()
+        coEvery { coordinator.resetData(WallpaperMode.LIVE) } coAnswers { withContext(NonCancellable) { reset.await() } }
+        var completed = false
+        viewModel.switchWallpaperMode(WallpaperMode.LIVE) { completed = true }
+        runCurrent()
+        viewModelRule.store.clear()
+        reset.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(completed)
     }
 
     @Test fun `failed reset is reported without navigating and can be retried`() = runTest {
