@@ -1,5 +1,5 @@
 [versions]
-androidGradlePlugin = "9.5.2"
+androidGradlePlugin = "9.5.3"
 kotlin = "2.4.21"
 hilt = "2.60.1"
 ksp = "2.3.14"
