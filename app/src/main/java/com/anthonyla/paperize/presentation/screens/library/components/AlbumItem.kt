@@ -27,6 +27,7 @@ import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.presentation.common.components.AlbumCover
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 
 @Composable
 fun AlbumItem(
@@ -52,7 +53,7 @@ fun AlbumItem(
     ) {
         AlbumCover(
             album = album,
-            thumbnailSize = 400,
+            thumbnailSize = AppThumbnails.COVER_SIZE,
             placeholderModifier = Modifier.fillMaxSize(0.4f),
             placeholderTint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier

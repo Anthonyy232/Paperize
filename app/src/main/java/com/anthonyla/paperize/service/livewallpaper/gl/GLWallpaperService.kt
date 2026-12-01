@@ -9,7 +9,6 @@ import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLContext
 import javax.microedition.khronos.egl.EGLDisplay
-import javax.microedition.khronos.egl.EGLSurface
 import javax.microedition.khronos.opengles.GL10
 
 /** GLSurfaceView's render thread, adapted to a wallpaper engine. */
@@ -77,11 +76,10 @@ abstract class GLWallpaperService : WallpaperService() {
         private var requestRender = true
         private var sizeChanged = true
 
-        private var egl: EGL10? = null
-        private var eglDisplay: EGLDisplay? = null
-        private var eglSurface: EGLSurface? = null
-        private var eglContext: EGLContext? = null
-        private var gl: GL10? = null
+        private val egl = EGLContext.getEGL() as EGL10
+        private val eglDisplay = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)
+        private var eglSurface = EGL10.EGL_NO_SURFACE
+        private var eglContext = EGL10.EGL_NO_CONTEXT
 
         fun requestRender() {
             synchronized(lock) {
@@ -128,16 +126,12 @@ abstract class GLWallpaperService : WallpaperService() {
                 shouldExit = true
                 lock.notifyAll()
             }
-            try {
-                join()
-            } catch (e: InterruptedException) {
-                Log.w(TAG, "Thread join interrupted", e)
-            }
+            join()
         }
 
         override fun run() {
             try {
-                initGL()
+                val gl = initGL()
 
                 while (true) {
                     var event: Runnable? = null
@@ -172,17 +166,9 @@ abstract class GLWallpaperService : WallpaperService() {
                         continue
                     }
 
-                    newSize?.let { (width, height) ->
-                        gl?.let { renderer.onSurfaceChanged(it, width, height) }
-                    }
-
-                    gl?.let { renderer.onDrawFrame(it) }
-
-                    egl?.let { eglInstance ->
-                        if (!eglInstance.eglSwapBuffers(eglDisplay, eglSurface)) {
-                            Log.w(TAG, "eglSwapBuffers failed")
-                        }
-                    }
+                    newSize?.let { (width, height) -> renderer.onSurfaceChanged(gl, width, height) }
+                    renderer.onDrawFrame(gl)
+                    if (!egl.eglSwapBuffers(eglDisplay, eglSurface)) Log.w(TAG, "eglSwapBuffers failed")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "GL thread error", e)
@@ -196,67 +182,31 @@ abstract class GLWallpaperService : WallpaperService() {
             }
         }
 
-        private fun initGL() {
-            egl = EGLContext.getEGL() as EGL10
-            eglDisplay = egl?.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)
+        private fun initGL(): GL10 {
+            check(egl.eglInitialize(eglDisplay, IntArray(2))) { "eglInitialize failed" }
 
-            check(eglDisplay != EGL10.EGL_NO_DISPLAY) { "eglGetDisplay failed" }
+            val eglConfig = WallpaperEglConfigChooser().chooseConfig(egl, eglDisplay)
 
-            val version = IntArray(2)
-            check(egl?.eglInitialize(eglDisplay, version) == true) { "eglInitialize failed" }
-
-            val eglConfig = WallpaperEglConfigChooser().chooseConfig(egl!!, eglDisplay!!)
-
-            val attribList = intArrayOf(
-                EGL14.EGL_CONTEXT_CLIENT_VERSION, 2,
-                EGL10.EGL_NONE
+            eglContext = egl.eglCreateContext(
+                eglDisplay, eglConfig, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE)
             )
+            check(eglContext != EGL10.EGL_NO_CONTEXT) { "eglCreateContext failed" }
 
-            eglContext = egl?.eglCreateContext(
-                eglDisplay,
-                eglConfig,
-                EGL10.EGL_NO_CONTEXT,
-                attribList
-            )
+            eglSurface = egl.eglCreateWindowSurface(eglDisplay, eglConfig, holder, null)
+            check(eglSurface != EGL10.EGL_NO_SURFACE) { "eglCreateWindowSurface failed" }
 
-            check(eglContext != null && eglContext != EGL10.EGL_NO_CONTEXT) { "eglCreateContext failed" }
+            check(egl.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) { "eglMakeCurrent failed" }
 
-            eglSurface = egl?.eglCreateWindowSurface(eglDisplay, eglConfig, holder, null)
-
-            check(eglSurface != null && eglSurface != EGL10.EGL_NO_SURFACE) { "eglCreateWindowSurface failed" }
-
-            check(egl?.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext) == true) { "eglMakeCurrent failed" }
-
-            gl = eglContext?.gl as? GL10
-
-            gl?.let { renderer.onSurfaceCreated(it, eglConfig) }
+            val gl = eglContext.gl as GL10
+            renderer.onSurfaceCreated(gl, eglConfig)
+            return gl
         }
 
         private fun cleanupGL() {
-            egl?.let { eglInstance ->
-                eglInstance.eglMakeCurrent(
-                    eglDisplay,
-                    EGL10.EGL_NO_SURFACE,
-                    EGL10.EGL_NO_SURFACE,
-                    EGL10.EGL_NO_CONTEXT
-                )
-
-                eglSurface?.let {
-                    eglInstance.eglDestroySurface(eglDisplay, it)
-                }
-
-                eglContext?.let {
-                    eglInstance.eglDestroyContext(eglDisplay, it)
-                }
-
-                eglInstance.eglTerminate(eglDisplay)
-            }
-
-            egl = null
-            eglDisplay = null
-            eglSurface = null
-            eglContext = null
-            gl = null
+            egl.eglMakeCurrent(eglDisplay, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT)
+            egl.eglDestroySurface(eglDisplay, eglSurface)
+            egl.eglDestroyContext(eglDisplay, eglContext)
+            egl.eglTerminate(eglDisplay)
         }
     }
 

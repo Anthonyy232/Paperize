@@ -2,7 +2,6 @@ package com.anthonyla.paperize.data.database.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.anthonyla.paperize.data.database.entities.FolderEntity
@@ -27,7 +26,7 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE id = :folderId")
     suspend fun getFolderById(folderId: String): FolderEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertFolder(folder: FolderEntity)
 
     @Query("""

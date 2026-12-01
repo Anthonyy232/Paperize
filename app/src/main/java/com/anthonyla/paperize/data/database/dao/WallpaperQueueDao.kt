@@ -2,7 +2,6 @@ package com.anthonyla.paperize.data.database.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.anthonyla.paperize.core.ScreenType
@@ -23,7 +22,7 @@ interface WallpaperQueueDao {
     @Query("SELECT wallpaperId FROM wallpaper_queue WHERE albumId = :albumId AND screenType = :screenType ORDER BY queuePosition ASC")
     suspend fun getQueuedWallpaperIds(albumId: String, screenType: ScreenType): List<String>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertQueueItems(items: List<WallpaperQueueEntity>)
 
     @Query("""

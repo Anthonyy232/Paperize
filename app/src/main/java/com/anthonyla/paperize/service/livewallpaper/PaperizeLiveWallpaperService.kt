@@ -329,14 +329,8 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         private fun launcherMayIgnoreParallax(): Boolean =
             Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
 
-        fun isActive(context: Context): Boolean {
-            return try {
-                WallpaperManager.getInstance(context).wallpaperInfo?.component ==
-                    ComponentName(context, PaperizeLiveWallpaperService::class.java)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error checking live wallpaper status", e)
-                false
-            }
-        }
+        fun isActive(context: Context): Boolean =
+            WallpaperManager.getInstance(context).wallpaperInfo?.component ==
+                ComponentName(context, PaperizeLiveWallpaperService::class.java)
     }
 }
