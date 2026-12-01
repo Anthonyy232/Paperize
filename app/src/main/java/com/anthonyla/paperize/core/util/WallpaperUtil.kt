@@ -277,39 +277,22 @@ private fun processBitmapGpu(
         hardwareRenderer.setContentRoot(renderNode)
         renderNode.setPosition(0, 0, w, h)
 
-        var effect: RenderEffect? = null
-
-        if (hasDarken) {
-            val factor = (100 - darkenPercent) / 100f
-            val cm = ColorMatrix().apply { setScale(factor, factor, factor, 1f) }
-            val darkenEffect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
-            effect = darkenEffect
-        }
-
-        if (hasBlur) {
-            val radius = (blurPercent / 100f) * Constants.MAX_BLUR_RADIUS
-            val blurEffect = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-            effect = if (effect != null) {
-                RenderEffect.createChainEffect(blurEffect, effect)
-            } else {
-                blurEffect
+        val effects = buildList {
+            if (hasDarken) {
+                val factor = (100 - darkenPercent) / 100f
+                val matrix = ColorMatrix().apply { setScale(factor, factor, factor, 1f) }
+                add(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)))
+            }
+            if (hasBlur) {
+                val radius = (blurPercent / 100f) * Constants.MAX_BLUR_RADIUS
+                add(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+            }
+            if (hasGrayscale) {
+                val matrix = ColorMatrix().apply { setSaturation(1 - grayscalePercent / 100f) }
+                add(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)))
             }
         }
-
-        if (hasGrayscale) {
-            val factor = grayscalePercent / 100f
-            val cm = ColorMatrix().apply { setSaturation(1 - factor) }
-            val gsEffect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
-            effect = if (effect != null) {
-                RenderEffect.createChainEffect(gsEffect, effect)
-            } else {
-                gsEffect
-            }
-        }
-
-        if (effect != null) {
-            renderNode.setRenderEffect(effect)
-        }
+        renderNode.setRenderEffect(effects.reduceOrNull { inner, outer -> RenderEffect.createChainEffect(outer, inner) })
 
         val canvas = renderNode.beginRecording()
         canvas.drawBitmap(source, 0f, 0f, null)
