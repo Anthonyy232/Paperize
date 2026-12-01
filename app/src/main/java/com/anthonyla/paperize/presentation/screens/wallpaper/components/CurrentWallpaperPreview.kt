@@ -42,7 +42,6 @@ private val PreviewHeight = 240.dp
 private const val PREVIEW_THUMBNAIL_WIDTH = 600
 private const val PREVIEW_THUMBNAIL_HEIGHT = 1200
 
-/** Source images without crop and effects: Android restricts reading the wallpaper back. */
 @Composable
 fun CurrentWallpaperPreview(
     homeWallpaper: Wallpaper?,
@@ -53,7 +52,6 @@ fun CurrentWallpaperPreview(
     if (homeWallpaper == null && lockWallpaper == null) return
     val windowSize = LocalWindowInfo.current.containerSize
 
-    // Portrait even in landscape.
     val screenAspectRatio = remember(windowSize) {
         min(windowSize.width, windowSize.height).toFloat() / max(windowSize.width, windowSize.height)
     }

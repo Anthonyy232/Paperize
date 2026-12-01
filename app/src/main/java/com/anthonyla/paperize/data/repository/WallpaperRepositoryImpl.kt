@@ -54,7 +54,6 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperQueueDao.restoreQueueItem(albumId, screenType, wallpaperId)
     }
 
-    /** Within the caller's transaction. */
     private suspend fun ensureWallpaperQueue(albumId: String, screenType: ScreenType, shuffle: Boolean) {
         if (wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) != null) return
         val otherScreen = if (shuffle) when (screenType) {

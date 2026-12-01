@@ -3,7 +3,6 @@ package com.anthonyla.paperize.data.database
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** Same library tables in versions 1–3, plus crop columns in 2–3. */
 val LIBRARY_MIGRATIONS: Array<Migration> = (1..3).map { version ->
     object : Migration(version, 4) {
         override fun migrate(db: SupportSQLiteDatabase) {

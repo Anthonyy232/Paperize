@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.core
 
-/** [STATIC] through WallpaperManager.setBitmap, [LIVE] through the app's WallpaperService. */
 enum class WallpaperMode {
     STATIC,
     LIVE;

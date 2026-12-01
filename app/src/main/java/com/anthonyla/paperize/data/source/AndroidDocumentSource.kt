@@ -52,7 +52,6 @@ class AndroidDocumentSource @Inject constructor(
     }
 }
 
-/** Only a complete query without rows proves removal. */
 private fun Uri.isDocumentMissing(contentResolver: ContentResolver): Boolean {
     if (scheme != ContentResolver.SCHEME_CONTENT) return false
     return try {
@@ -68,7 +67,6 @@ private val Cursor.isComplete: Boolean
     get() = !extras.getBoolean(DocumentsContract.EXTRA_LOADING) &&
         extras.getString(DocumentsContract.EXTRA_ERROR) == null
 
-/** Fails rather than returning a partial scan. */
 internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit): List<SourceImage> {
     val rootDocumentId = DocumentsContract.getTreeDocumentId(this)
 

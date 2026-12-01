@@ -19,7 +19,6 @@ interface SettingsRepository {
 
     fun getScheduleSettingsFlow(): Flow<ScheduleSettings>
 
-    /** Atomic edit of the stored settings. */
     suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings
 
     suspend fun clearAllSettings()

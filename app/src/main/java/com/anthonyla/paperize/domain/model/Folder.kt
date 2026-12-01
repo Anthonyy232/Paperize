@@ -16,7 +16,6 @@ data class Folder(
         get() = decodedLastSegment(name)
 }
 
-/** Part after the last '/', else after the last ':'. */
 internal fun decodedLastSegment(encoded: String): String = Uri.decode(encoded).let { decoded ->
     decoded.substringAfterLast('/', decoded.substringAfterLast(':', decoded))
 }

@@ -96,7 +96,6 @@ data class ScheduleSettings(
                liveIntervalMinutes != other.liveIntervalMinutes
     }
 
-    /** Static only: reapplied without rescheduling. */
     fun hasDisplayChanges(other: ScheduleSettings): Boolean {
         return scalingType != other.scalingType ||
                homeScrollingEnabled != other.homeScrollingEnabled ||

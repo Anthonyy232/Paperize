@@ -12,7 +12,6 @@ object BrightnessCalculator {
     private const val TARGET_BRIGHTNESS_DARK = 0.7f
     private const val TARGET_BRIGHTNESS_LIGHT = 0.4f
 
-    /** BT.709 on encoded, not linear, channels. */
     private fun calculateLuminance(pixel: Int): Double {
         val r = ((pixel shr 16) and 0xFF) / 255.0
         val g = ((pixel shr 8) and 0xFF) / 255.0
@@ -21,7 +20,7 @@ object BrightnessCalculator {
         return Constants.LUMINANCE_RED * r + Constants.LUMINANCE_GREEN * g + Constants.LUMINANCE_BLUE * b
     }
 
-    /** 0..1; whole rows at a time, as each read is a JNI call. */
+    /** Whole rows: each read is a JNI call. */
     fun calculateBitmapBrightness(bitmap: Bitmap): Float {
         val w = bitmap.width
         val h = bitmap.height

@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface WallpaperCurrentDao {
 
-    /** Null before the first apply and after the wallpaper or album is deleted. */
     @Query("""
         SELECT w.* FROM wallpapers w
         INNER JOIN wallpaper_current wc ON w.id = wc.wallpaperId

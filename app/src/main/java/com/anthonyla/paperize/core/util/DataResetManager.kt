@@ -6,7 +6,6 @@ import androidx.core.content.edit
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.anthonyla.paperize.core.constants.Constants
 
-/** One-time wipe of data from before an incompatible version; the flag is stored outside it. */
 object DataResetManager {
     private const val TAG = "DataResetManager"
 

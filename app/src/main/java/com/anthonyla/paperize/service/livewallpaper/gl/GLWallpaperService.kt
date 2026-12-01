@@ -20,7 +20,6 @@ abstract class GLWallpaperService : WallpaperService() {
         @Volatile private var glThread: GLThread? = null
         private var renderer: GLSurfaceView.Renderer? = null
 
-        /** Before the surface is created. */
         fun setRenderer(renderer: GLSurfaceView.Renderer) {
             this.renderer = renderer
         }

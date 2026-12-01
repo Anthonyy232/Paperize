@@ -54,7 +54,6 @@ class HomeViewModel @Inject constructor(
     val currentLockWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.LOCK) { it.lockAlbumId }
 
     private val _removedWallpaper = MutableStateFlow<Wallpaper?>(null)
-    /** While its undo is offered. */
     val removedWallpaper: StateFlow<Wallpaper?> = _removedWallpaper.asStateFlow()
 
     private val _message = MutableStateFlow<Int?>(null)
@@ -72,7 +71,6 @@ class HomeViewModel @Inject constructor(
         _showLiveWallpaperPrompt.value = false
     }
 
-    /** The error's string resource, or null once created. */
     suspend fun createAlbum(name: String): Int? = runCatchingCancellable { createAlbumUseCase(name) }.fold(
         onSuccess = { created -> if (created) null else R.string.album_name_exists_error },
         onFailure = { R.string.album_create_failed }

@@ -20,7 +20,6 @@ class AlbumRefreshWorker @AssistedInject constructor(
     private val refreshFolderUseCase: RefreshFolderUseCase
 ) : CoroutineWorker(appContext, workerParams) {
 
-    /** One failing album or folder does not stop the rest. */
     override suspend fun doWork(): Result {
         albumRepository.getAlbumSummariesFlow().first().forEach { album ->
             runCatchingCancellable { albumRepository.pruneMissingEntries(album.id) }

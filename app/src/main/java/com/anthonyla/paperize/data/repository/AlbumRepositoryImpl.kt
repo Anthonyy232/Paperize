@@ -118,7 +118,6 @@ class AlbumRepositoryImpl @Inject constructor(
         return additions.size
     }
 
-    /** Within the caller's transaction, so cancellation rolls back every chunk. */
     private suspend fun insertWallpapersChunked(
         wallpapers: List<Wallpaper>,
         onProgress: (saved: Int, total: Int) -> Unit
@@ -185,11 +184,9 @@ class AlbumRepositoryImpl @Inject constructor(
     private suspend fun getMissingImages(albumId: String, folderId: String?): List<String> =
         wallpaperDao.getUrisInCollection(albumId, folderId).filter { documents.isMissing(it) }
 
-    /** Within the caller's transaction. */
     private suspend fun deleteImages(albumId: String, folderId: String?, uris: List<String>): Int =
         uris.chunked(WALLPAPER_BATCH_SIZE).sumOf { wallpaperDao.deleteUrisInCollection(albumId, folderId, it) }
 
-    /** Within the caller's transaction. */
     private suspend fun refreshAlbum(albumId: String) {
         folderDao.refreshFolderCovers(albumId)
         albumDao.updateAlbumCover(albumId, wallpaperDao.getAlbumCoverUri(albumId), System.currentTimeMillis())

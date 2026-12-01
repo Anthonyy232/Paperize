@@ -8,7 +8,6 @@ import java.nio.FloatBuffer
 import kotlin.math.ceil
 import kotlin.math.min
 
-/** Split into textures within the device limit. */
 class GLPicture(
     bitmap: Bitmap,
     /** Of the unmodified bitmap; the adaptive multiplier is derived while drawing. */
@@ -75,7 +74,6 @@ class GLPicture(
         tiles = partialTiles.toTypedArray()
     }
 
-    /** The handles must belong to the bound program. */
     fun draw(
         aPositionHandle: Int,
         aTexCoordHandle: Int,
@@ -105,7 +103,6 @@ class GLPicture(
         GLES20.glDisableVertexAttribArray(aTexCoordHandle)
     }
 
-    /** On the GL thread. */
     fun recycle() {
         for (tile in tiles) {
             GLES20.glDeleteTextures(1, intArrayOf(tile.textureId), 0)

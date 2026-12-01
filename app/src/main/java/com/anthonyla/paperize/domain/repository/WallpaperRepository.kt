@@ -7,10 +7,8 @@ import kotlinx.coroutines.flow.Flow
 interface WallpaperRepository {
     suspend fun getWallpaperById(wallpaperId: String): Wallpaper?
 
-    /** Null if the album has no wallpapers; atomic with filling an empty queue. */
     suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper?
 
-    /** Fills an empty queue first. */
     suspend fun removeWallpaperFromQueue(
         albumId: String,
         screenType: ScreenType,
@@ -24,7 +22,6 @@ interface WallpaperRepository {
         wallpaperId: String
     )
 
-    /** Requeue only the album-ordered wallpapers after [wallpaperId]. */
     suspend fun startSequenceAfter(
         albumId: String,
         screenType: ScreenType,

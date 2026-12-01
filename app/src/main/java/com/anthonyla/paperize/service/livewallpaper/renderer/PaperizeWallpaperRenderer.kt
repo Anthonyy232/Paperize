@@ -30,7 +30,6 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-/** Setters from any thread, GL work on the engine's. */
 class PaperizeWallpaperRenderer(
     private val context: Context,
     private val callbacks: Callbacks,
@@ -194,10 +193,7 @@ class PaperizeWallpaperRenderer(
         draw(layer.picture)
     }
 
-    /**
-     * Effects on the whole screen, as in static mode, or they outline a Fit picture on its backdrop.
-     * Layer → FBO1 → horizontal blur → FBO2 → vertical blur → FBO1 → color effects → screen
-     */
+    /** Effects on the whole screen, as in static mode, or they outline a Fit picture on its backdrop. */
     private fun drawComposited(layer: Layer, alpha: Float, blurRadius: Float) {
         if (blurFbo1 == 0) createBlurFramebuffers(surfaceWidth, surfaceHeight)
 
@@ -387,7 +383,6 @@ class PaperizeWallpaperRenderer(
         blurTexture2 = 0
     }
 
-    /** From any thread; waits for a surface and decodes off the GL thread. */
     @Synchronized
     fun queueWallpaper(imageLoader: ImageLoader, skipCrossfade: Boolean = false) {
         requestedImageLoader = imageLoader
@@ -430,7 +425,6 @@ class PaperizeWallpaperRenderer(
         }
     }
 
-    /** On the GL thread; consumes both bitmaps. */
     private fun uploadBitmap(
         bitmap: Bitmap,
         backdrop: Bitmap,
@@ -537,10 +531,8 @@ class PaperizeWallpaperRenderer(
         const val TAG = "PaperizeWallpaperRenderer"
         const val BLUR_MIN_THRESHOLD = 0.01f
 
-        // Skia: sigma = 0.57735 * radius + 0.5
         const val SKIA_SIGMA_PER_RADIUS = 0.57735f
         const val SKIA_SIGMA_OFFSET = 0.5f
-        // BLUR_FRAGMENT_SHADER's sigma in radius units
         const val SHADER_SIGMA_PER_RADIUS = 1.815f
 
         /** Blurs as much as the static path at [percent]. */

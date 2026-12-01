@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
-/** One rounded block of [SettingsRow]s. */
 @Composable
 fun SettingsGroup(
     title: String? = null,

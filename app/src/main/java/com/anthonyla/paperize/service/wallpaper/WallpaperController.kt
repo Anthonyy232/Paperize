@@ -19,7 +19,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** [failed] if any screen failed, even when another changed. */
 data class WallpaperChangeOutcome(
     val changed: Boolean = false,
     val emptyAlbums: Set<String> = emptySet(),
@@ -72,7 +71,6 @@ class WallpaperController @Inject constructor(
         return combine(WallpaperChangeOutcome(changed = true), lockOutcome)
     }
 
-    /** Null if the album is empty. */
     private suspend fun prepareOrNull(
         albumId: String,
         screen: ScreenType,
@@ -134,7 +132,6 @@ class WallpaperController @Inject constructor(
         }
     }
 
-    /** One screen's failure does not stop the others. */
     private suspend fun attemptEach(
         screens: List<ScreenType>,
         action: suspend (ScreenType) -> WallpaperChangeOutcome

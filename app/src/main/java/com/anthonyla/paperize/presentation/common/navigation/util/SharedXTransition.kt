@@ -15,7 +15,6 @@ const val NAVIGATION_TIME = 300
 private const val FADE_OUT_MILLIS = 120
 private const val INITIAL_OFFSET = 0.175f
 
-/** Fade delayed until the outgoing screen has faded. */
 private fun sharedXTransitionIn(initial: (fullWidth: Int) -> Int): EnterTransition =
     slideInHorizontally(
         animationSpec = tween(

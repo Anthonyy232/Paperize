@@ -212,7 +212,6 @@ fun HomeScreen(
     }
 }
 
-/** Most specific picker the device has. */
 private fun openLiveWallpaperPicker(context: Context) {
     val pickers = listOf(
         Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
@@ -226,8 +225,6 @@ private fun openLiveWallpaperPicker(context: Context) {
         try {
             context.startActivity(picker)
             return
-        } catch (_: ActivityNotFoundException) {
-            // Next, more generic screen
-        }
+        } catch (_: ActivityNotFoundException) {}
     }
 }

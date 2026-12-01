@@ -58,7 +58,6 @@ object GLGeometry {
         )
     }
 
-    /** Triangle-strip order: bottom-left, bottom-right, top-left, top-right. */
     val VERTICES = floatArrayOf(
         -1.0f, -1.0f,
          1.0f, -1.0f,
@@ -66,7 +65,7 @@ object GLGeometry {
          1.0f,  1.0f
     )
 
-    /** Y-flipped; same vertex order as [VERTICES]. */
+    /** Y-flipped. */
     val TEX_COORDS = floatArrayOf(
         0.0f, 1.0f,
         1.0f, 1.0f,

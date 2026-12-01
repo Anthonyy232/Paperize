@@ -56,7 +56,6 @@ class WallpaperScheduler @Inject constructor(
         }
     }
 
-    /** New jobs wait a full interval unless [runNewJobsNow]; those in [resetCountdowns] restart theirs. */
     fun updateSchedules(
         settings: ScheduleSettings,
         mode: WallpaperMode,

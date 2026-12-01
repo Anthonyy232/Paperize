@@ -30,7 +30,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
-/** Manual changes, serialized with scheduled ones. */
 @AndroidEntryPoint
 class WallpaperChangeService : Service() {
 
@@ -151,7 +150,6 @@ class WallpaperChangeService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ERROR_NOTIFICATION_ID = 2
 
-        /** Without [screen]: every rotating screen, or the live wallpaper. */
         fun changeWallpaper(context: Context, screen: ScreenType? = null) =
             start(context, ACTION_CHANGE_WALLPAPER) { screen?.let { putExtra(EXTRA_SCREEN_TYPE, it.name) } }
 

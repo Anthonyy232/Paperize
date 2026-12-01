@@ -133,7 +133,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             )
         }
 
-        /** Null while no wallpaper is readable. */
         private suspend fun openNextWallpaper(): ImageLoader? {
             // Static mode has its own worker
             if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return EmptyImageLoader

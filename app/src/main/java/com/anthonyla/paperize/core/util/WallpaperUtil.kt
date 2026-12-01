@@ -58,7 +58,6 @@ fun getDeviceScreenSize(context: Context): Size {
         // Android 17+, inactive panels included
         builtInDisplays.asSequence()
     } else {
-        // Older releases: all but presentation and app-owned virtual displays
         displayManager.displays
             .asSequence()
             .filter { display ->
@@ -139,7 +138,6 @@ fun retrieveBitmap(
     return centerOnCanvas(bitmap, width, height, blurredBackdrop = scaling == ScalingType.FIT && blurFitBackground)
 }
 
-/** Consumes [source]. */
 private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBackdrop: Boolean): Bitmap {
     if (source.width == canvasW && source.height == canvasH) return source
     fun centered(width: Float, height: Float) =
@@ -161,7 +159,7 @@ private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBa
     return result
 }
 
-/** At most [BACKDROP_MAX_SIZE] pixels across; halved stepwise, as one large downscale leaves noise. */
+/** Halved stepwise: one large downscale leaves noise. */
 fun createBlurredBackdrop(source: Bitmap): Bitmap {
     var small = source
     while (maxOf(small.width, small.height) > BACKDROP_MAX_SIZE) {
@@ -210,7 +208,6 @@ fun getAdaptiveBrightnessMultiplier(context: Context, brightness: Float): Float 
     return BrightnessCalculator.getAdaptiveMultiplier(context.resources.configuration.isNightModeActive, brightness)
 }
 
-/** In place; [source] must be mutable. */
 fun adaptiveBrightnessAdjustment(context: Context, source: Bitmap) {
     val brightness = BrightnessCalculator.calculateBitmapBrightness(source)
     adjustBitmapBrightness(source, getAdaptiveBrightnessMultiplier(context, brightness))
@@ -331,7 +328,6 @@ private fun processBitmapCpu(
     hasVignette: Boolean, vignettePercent: Int,
     hasGrayscale: Boolean, grayscalePercent: Int
 ): Bitmap {
-    // The caller recycles [source] after a copy
     val result = if (source.isMutable) source else source.copy(source.config ?: Bitmap.Config.ARGB_8888, true)
     val canvas = Canvas(result)
     if (hasDarken || hasGrayscale) {

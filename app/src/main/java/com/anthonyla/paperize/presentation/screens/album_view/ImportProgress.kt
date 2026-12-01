@@ -5,7 +5,6 @@ sealed interface ImportProgress {
 
     sealed interface Active : ImportProgress
 
-    /** Total not yet known. */
     data class Scanning(val found: Int) : Active
 
     data class Saving(val saved: Int, val total: Int) : Active

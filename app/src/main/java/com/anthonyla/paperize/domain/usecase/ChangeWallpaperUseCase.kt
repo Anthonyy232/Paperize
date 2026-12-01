@@ -31,21 +31,16 @@ class ChangeWallpaperUseCase @Inject constructor(
             }
         } ?: error("No readable wallpaper in album $albumId")
 
-    /** Null if [wallpaper] cannot be read or processed. */
     suspend fun render(wallpaper: Wallpaper, screenType: ScreenType, settings: ScheduleSettings): Bitmap? =
         runCatchingCancellable { renderer.render(wallpaper, screenType, settings) }
             .onFailure { Log.e(TAG, "Failed to render ${wallpaper.uri}", it) }
             .getOrNull()
 
-    /** Null if there is no current wallpaper or it cannot be read or processed. */
     suspend fun renderCurrent(albumId: String, screenType: ScreenType, settings: ScheduleSettings): Bitmap? =
         wallpaperRepository.getCurrentWallpaperFlow(albumId, screenType).first()
             ?.let { render(it, screenType, settings) }
 
-    /**
-     * Skips unreadable items for this cycle.
-     * Null with the queue as it was if none opens: likely unavailable storage.
-     */
+    /** Queue left as it was if none opens: likely unavailable storage. */
     suspend fun <T : Any> dequeueReadable(
         albumId: String,
         screenType: ScreenType,
@@ -65,7 +60,6 @@ class ChangeWallpaperUseCase @Inject constructor(
                 open(candidate)?.let { return it }
             }
         } catch (e: CancellationException) {
-            // Cancelling consumes nothing
             restoreAll()
             throw e
         }
@@ -84,7 +78,6 @@ class ChangeWallpaperUseCase @Inject constructor(
         shuffle = prepared.shuffle
     )
 
-    /** Off the queue or, with [startSequenceHere] and shuffle off, the queue restarts after it. */
     suspend fun completeSpecific(
         albumId: String,
         screenType: ScreenType,

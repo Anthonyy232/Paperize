@@ -20,7 +20,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Settings edits with their side effects, one at a time in call order. */
 @Singleton
 class SettingsCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -51,10 +50,6 @@ class SettingsCoordinator @Inject constructor(
         editAlbums(settingsRepository.getWallpaperMode()) { albumIds.fold(it, ScheduleSettings::withoutAlbum) }
     }
 
-    /**
-     * New jobs run at once, scheduled ones keep their countdown.
-     * True if live mode is on but Paperize is not the active live wallpaper.
-     */
     suspend fun setChangerEnabled(enabled: Boolean): Boolean = runEdit {
         val mode = settingsRepository.getWallpaperMode()
         val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled).stoppedIfIdle(mode) }
@@ -87,7 +82,6 @@ class SettingsCoordinator @Inject constructor(
         }
     }
 
-    /** Without [screen]: every rotating screen, or the live wallpaper. */
     fun changeWallpaperNow(screen: ScreenType? = null) = WallpaperChangeService.changeWallpaper(context, screen)
 
     /** With the latest settings: they may have changed during the render. */
@@ -106,7 +100,6 @@ class SettingsCoordinator @Inject constructor(
         scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true)
     }
 
-    /** A non-null [mode] keeps the appearance settings and switches to it. */
     suspend fun resetData(mode: WallpaperMode?) = runEdit {
         // Also stops the visible live timer
         settingsRepository.updateScheduleSettings { it.copy(enableChanger = false) }

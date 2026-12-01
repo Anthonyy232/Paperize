@@ -30,7 +30,6 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
 
         createNotificationChannel()
 
-        // Process, not activity: recreation is no return to the app
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 
