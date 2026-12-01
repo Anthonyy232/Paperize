@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">ਐਲਬਮ ਖਾਲੀ ਹੋਣ ਕਾਰਨ ਵਾਲਪੇਪਰ ਬਦਲਣਾ ਬੰਦ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ।</string>
   <string name="error_no_valid_wallpaper_after_retries">ਕਈ ਕੋਸ਼ਿਸ਼ਾਂ ਤੋਂ ਬਾਅਦ ਵੀ ਕੋਈ ਵੈਧ ਵਾਲਪੇਪਰ ਨਹੀਂ ਮਿਲਿਆ</string>
   <string name="wallpaper_not_found">ਇਹ ਵਾਲਪੇਪਰ ਹੁਣ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।</string>
-  <string name="static_mode_required">ਵੱਖਰਾ ਵਾਲਪੇਪਰ ਲਗਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਸਟੈਟਿਕ ਵਾਲਪੇਪਰ ਮੋਡ ਤੇ ਜਾਓ।</string>
   <string name="parallax_may_not_work">ਹੋ ਸਕਦਾ ਹੈ ਪੈਰਾਲੈਕਸ ਪ੍ਰਭਾਵ ਤੁਹਾਡੇ OEM ਜਾਂ ਲਾਂਚਰ ਨਾਲ ਕੰਮ ਨਾ ਕਰੇ।</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d ਘੰਟਾ</item>

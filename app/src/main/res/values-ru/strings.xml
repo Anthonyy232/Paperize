@@ -139,7 +139,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Смена обоев отключена, так как альбом пуст.</string>
   <string name="error_no_valid_wallpaper_after_retries">Не удалось найти подходящие обои после нескольких попыток</string>
   <string name="wallpaper_not_found">Эти обои больше недоступны.</string>
-  <string name="static_mode_required">Перед установкой отдельных обоев переключитесь в режим статичных обоев.</string>
   <string name="parallax_may_not_work">Эффект параллакса может не работать с оболочкой вашего производителя или лаунчером.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d час</item>

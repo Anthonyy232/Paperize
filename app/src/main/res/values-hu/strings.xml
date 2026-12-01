@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">A háttérképváltó ki lett kapcsolva, mert az album üres.</string>
   <string name="error_no_valid_wallpaper_after_retries">Többszöri próbálkozás után sem található érvényes háttérkép</string>
   <string name="wallpaper_not_found">Ez a háttérkép már nem érhető el.</string>
-  <string name="static_mode_required">Egyéni háttérkép beállítása előtt váltson statikus háttérkép módra.</string>
   <string name="parallax_may_not_work">Előfordulhat, hogy a parallax-effekt nem működik az eszköz gyártójának rendszerével vagy az indítóprogrammal.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d óra</item>

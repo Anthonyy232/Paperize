@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Le changement de fond d’écran a été désactivé, car l’album est vide.</string>
   <string name="error_no_valid_wallpaper_after_retries">Aucun fond d’écran valide trouvé après plusieurs tentatives</string>
   <string name="wallpaper_not_found">Ce fond d’écran n’est plus disponible.</string>
-  <string name="static_mode_required">Passez en mode fond d’écran statique avant d’appliquer un fond d’écran individuel.</string>
   <string name="parallax_may_not_work">L’effet de parallaxe peut ne pas fonctionner avec votre appareil ou votre lanceur.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d heure</item>

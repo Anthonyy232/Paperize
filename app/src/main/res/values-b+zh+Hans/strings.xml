@@ -133,7 +133,6 @@
   <string name="wallpaper_changer_disabled_empty_album">相册为空，壁纸更换已停用。</string>
   <string name="error_no_valid_wallpaper_after_retries">多次重试后仍未找到有效壁纸</string>
   <string name="wallpaper_not_found">这张壁纸已不可用。</string>
-  <string name="static_mode_required">应用单张壁纸前，请先切换到静态壁纸模式。</string>
   <string name="parallax_may_not_work">视差效果在你的系统或桌面上可能无法生效。</string>
   <plurals name="time_unit_hours">
     <item quantity="other">%d 小时</item>

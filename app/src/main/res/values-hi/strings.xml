@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">वॉलपेपर चेंजर बंद कर दिया गया है क्योंकि एल्बम खाली है।</string>
   <string name="error_no_valid_wallpaper_after_retries">कई प्रयासों के बाद भी कोई मान्य वॉलपेपर नहीं मिला</string>
   <string name="wallpaper_not_found">यह वॉलपेपर अब उपलब्ध नहीं है।</string>
-  <string name="static_mode_required">कोई अलग वॉलपेपर लागू करने से पहले स्टैटिक वॉलपेपर मोड पर स्विच करें।</string>
   <string name="parallax_may_not_work">पैरालैक्स प्रभाव आपके डिवाइस या लॉन्चर के साथ काम नहीं कर सकता।</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d घंटा</item>

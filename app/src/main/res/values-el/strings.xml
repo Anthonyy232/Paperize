@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Η αλλαγή ταπετσαρίας απενεργοποιήθηκε επειδή το άλμπουμ είναι κενό.</string>
   <string name="error_no_valid_wallpaper_after_retries">Δεν βρέθηκε έγκυρη ταπετσαρία μετά από επαναλαμβανόμενες προσπάθειες</string>
   <string name="wallpaper_not_found">Αυτή η ταπετσαρία δεν είναι πλέον διαθέσιμη.</string>
-  <string name="static_mode_required">Μεταβείτε στη στατική λειτουργία ταπετσαρίας πριν εφαρμόσετε μεμονωμένη ταπετσαρία.</string>
   <string name="parallax_may_not_work">Το εφέ παράλλαξης ενδέχεται να μην λειτουργεί με τον κατασκευαστή ή το launcher σας.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d ώρα</item>

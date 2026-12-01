@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">A troca de papel de parede foi desativada porque o álbum está vazio.</string>
   <string name="error_no_valid_wallpaper_after_retries">Não foi possível encontrar um papel de parede válido após várias tentativas</string>
   <string name="wallpaper_not_found">Este papel de parede não está mais disponível.</string>
-  <string name="static_mode_required">Mude para o modo estático antes de aplicar um papel de parede individual.</string>
   <string name="parallax_may_not_work">O efeito de paralaxe pode não funcionar com o sistema do fabricante ou com o seu launcher.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d hora</item>

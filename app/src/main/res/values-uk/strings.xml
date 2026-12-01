@@ -139,7 +139,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Зміну шпалер вимкнено, оскільки альбом порожній.</string>
   <string name="error_no_valid_wallpaper_after_retries">Не вдалося знайти дійсні шпалери після кількох спроб</string>
   <string name="wallpaper_not_found">Ці шпалери більше недоступні.</string>
-  <string name="static_mode_required">Перейдіть у статичний режим шпалер, перш ніж застосовувати окремі шпалери.</string>
   <string name="parallax_may_not_work">Ефект паралаксу може не працювати з вашим пристроєм або лаунчером.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d година</item>
