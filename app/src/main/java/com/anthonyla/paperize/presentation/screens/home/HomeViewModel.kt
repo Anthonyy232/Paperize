@@ -48,11 +48,7 @@ class HomeViewModel @Inject constructor(
     val wallpaperMode: StateFlow<WallpaperMode?> =
         settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
-    /**
-     * Wallpaper Paperize last applied for the home / lock screen, for the in-app preview.
-     * Reading the source URI (rather than WallpaperManager.getDrawable) avoids the storage permission
-     * the preview would otherwise need.
-     */
+    /** Last applied source image: reading the wallpaper back needs a storage permission. */
     val currentHomeWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.HOME) { it.homeAlbumId }
 
     val currentLockWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.LOCK) { it.lockAlbumId }

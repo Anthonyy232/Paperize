@@ -65,7 +65,7 @@ fun WallpaperViewScreen(
     var showApplyDialog by rememberSaveable { mutableStateOf(false) }
     var continueFromHere by rememberSaveable { mutableStateOf(false) }
 
-    // black in both themes; keyed on the colours because a theme change resets the icons
+    // scrim is black in both themes; keyed on the colours because a theme change resets the icons
     // resumed only: two viewers can be composed during a transition
     val view = LocalView.current
     LifecycleResumeEffect(view, MaterialTheme.colorScheme) {
@@ -82,7 +82,6 @@ fun WallpaperViewScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            // scrim is black in both themes
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
