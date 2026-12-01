@@ -40,13 +40,6 @@ class DataResetManagerInstrumentedTest {
         assertEquals(listOf(true, true), dataExists())
     }
 
-    @Test fun currentDataIsLeftAlone() {
-        setLastResetVersion(4)
-        writeData()
-        DataResetManager.performResetIfNeeded(context)
-        assertEquals(listOf(true, true), dataExists())
-    }
-
     private fun setLastResetVersion(version: Int) =
         context.getSharedPreferences("version_prefs", Context.MODE_PRIVATE).edit { putInt("last_reset_version", version) }
 

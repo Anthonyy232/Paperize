@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.edit
 import com.anthonyla.paperize.data.repository.dataStore
 import kotlinx.coroutines.flow.first
 
-/** Replaces the whole settings store with [write] for [check], then restores it. */
 suspend fun withRawStore(context: Context, write: MutablePreferences.() -> Unit = {}, check: suspend () -> Unit) {
     val previous = context.dataStore.data.first()
     try {

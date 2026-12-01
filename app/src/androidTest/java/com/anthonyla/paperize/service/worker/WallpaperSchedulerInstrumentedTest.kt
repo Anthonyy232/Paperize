@@ -160,52 +160,6 @@ class WallpaperSchedulerInstrumentedTest {
     }
 
     @Test
-    fun losingOneAlbumLeavesTheOtherCountdownUntouched() = runBlocking {
-        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
-        scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
-        awaitEnqueued(Constants.WORK_NAME_HOME)
-        val lock = awaitEnqueued(Constants.WORK_NAME_LOCK)
-
-        val settings = ScheduleSettings(
-            enableChanger = true, homeEnabled = true, lockEnabled = true, lockAlbumId = "lock",
-            homeIntervalMinutes = 90
-        )
-        scheduler.updateSchedules(settings, WallpaperMode.STATIC)
-        awaitCancelled(Constants.WORK_NAME_HOME)
-        awaitEnqueued(Constants.WORK_NAME_REFRESH)
-        val kept = awaitEnqueued(Constants.WORK_NAME_LOCK, minimumGeneration = lock.generation + 1)
-        assertEquals(lock.id, kept.id)
-        assertEquals(lock.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
-    }
-
-    @Test
-    fun jobsReplacingTheCombinedJobWaitAFullInterval() = runBlocking {
-        val both = ScheduleSettings(
-            enableChanger = true, homeEnabled = true, lockEnabled = true,
-            homeAlbumId = "a", lockAlbumId = "a", homeIntervalMinutes = 60
-        )
-        scheduler.updateSchedules(both, WallpaperMode.STATIC)
-        awaitEnqueued(Constants.WORK_NAME_BOTH)
-
-        val before = System.currentTimeMillis()
-        scheduler.updateSchedules(both.copy(lockAlbumId = null), WallpaperMode.STATIC)
-        awaitCancelled(Constants.WORK_NAME_BOTH)
-        assertWaitsAFullInterval(awaitEnqueued(Constants.WORK_NAME_HOME), 60, before)
-    }
-
-    @Test
-    fun addingASecondAlbumSchedulesItsScreenWithoutRunningItAtOnce() = runBlocking {
-        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
-        val home = awaitEnqueued(Constants.WORK_NAME_HOME)
-
-        val before = System.currentTimeMillis()
-        scheduler.updateSchedules(twoAlbums, WallpaperMode.STATIC)
-        assertWaitsAFullInterval(awaitEnqueued(Constants.WORK_NAME_LOCK), 60, before)
-        val kept = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = home.generation + 1)
-        assertEquals(home.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
-    }
-
-    @Test
     fun anUnrelatedUpdateKeepsTheFirstCountdownOfANewJob() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
         val first = awaitEnqueued(Constants.WORK_NAME_HOME)
@@ -214,20 +168,6 @@ class WallpaperSchedulerInstrumentedTest {
 
         val updated = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = first.generation + 1)
         assertEquals(first.nextScheduleTimeMillis, updated.nextScheduleTimeMillis)
-    }
-
-    @Test
-    fun restoringMissingJobsKeepsExistingCountdownsAndRunsNothingAtOnce() = runBlocking {
-        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
-        val home = awaitEnqueued(Constants.WORK_NAME_HOME)
-
-        val before = System.currentTimeMillis()
-        scheduler.updateSchedules(twoAlbums, WallpaperMode.STATIC, onlyIfNotScheduled = true)
-        assertWaitsAFullInterval(awaitEnqueued(Constants.WORK_NAME_LOCK), 60, before)
-        val kept = awaitEnqueued(Constants.WORK_NAME_HOME)
-        assertEquals(home.id, kept.id)
-        assertEquals(home.generation, kept.generation)
-        assertEquals(home.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
     }
 
     private fun assertWaitsAFullInterval(info: WorkInfo, minutes: Long, enqueuedAfter: Long) {

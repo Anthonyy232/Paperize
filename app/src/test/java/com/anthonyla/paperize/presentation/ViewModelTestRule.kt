@@ -10,7 +10,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
-/** Runs viewModelScope on a test dispatcher and clears the view models in [store]. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelTestRule : TestWatcher() {
     val store = ViewModelStore()

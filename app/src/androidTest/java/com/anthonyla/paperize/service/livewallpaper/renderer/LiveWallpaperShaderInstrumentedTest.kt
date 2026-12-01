@@ -177,7 +177,6 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun blurredFitBackgroundFillsTheBarsTheRightWayUpWithAndWithoutBlur() {
-        // Wide, red over blue: Fit leaves bars above and below
         val bitmap = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.BLUE)
             Canvas(this).drawRect(0f, 0f, SIZE * 2f, SIZE / 2f, Paint().apply { color = Color.RED })
@@ -198,7 +197,6 @@ class LiveWallpaperShaderInstrumentedTest {
         renderer.onDrawFrame(gl)
         assertTopRedBottomBlue()
 
-        // No vignette seam between picture and backdrop
         renderer.updateEffects(WallpaperEffects(enableVignette = true, vignettePercentage = 100))
         renderer.onDrawFrame(gl)
         val inside = Color.red(readPixel(SIZE / 2, SIZE * 3 / 4 - 1))

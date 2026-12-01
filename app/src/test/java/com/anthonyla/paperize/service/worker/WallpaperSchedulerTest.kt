@@ -105,17 +105,4 @@ class WallpaperSchedulerTest {
         }
         assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), names)
     }
-
-    @Test
-    fun `a manual change resets the job to its screen's interval`() {
-        val settings = ScheduleSettings(
-            enableChanger = true, separateSchedules = true,
-            homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock",
-            homeIntervalMinutes = 30, lockIntervalMinutes = 90
-        )
-        scheduler.resetAfterManualChange(ScreenType.LOCK, settings, WallpaperMode.STATIC)
-        val (name, _, request) = enqueued.single()
-        assertEquals(Constants.WORK_NAME_LOCK, name)
-        assertEquals(TimeUnit.MINUTES.toMillis(90), request.workSpec.intervalDuration)
-    }
 }

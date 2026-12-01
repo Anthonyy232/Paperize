@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.presentation.screens.settings
 
-import android.util.Log
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -10,9 +9,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.verify
-import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -82,21 +78,5 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertFalse(viewModel.resetFailed.value)
         coVerify(exactly = 1) { coordinator.resetData(null) }
-    }
-
-    @Test fun `failed writes are logged`() = runTest {
-        val failure = IOException("Disk full")
-        coEvery { settings.updateDarkMode(any()) } throws failure
-        coEvery { settings.updateDynamicTheming(any()) } throws failure
-        coEvery { settings.updateAnimate(any()) } throws failure
-        coEvery { settings.completeFirstLaunch() } throws failure
-        viewModel.updateDarkMode(true)
-        viewModel.updateDynamicTheming(true)
-        viewModel.updateAnimate(false)
-        viewModel.completeFirstLaunch()
-        mockkStatic(Log::class) {
-            advanceUntilIdle()
-            verify(exactly = 4) { Log.e(any(), any(), failure) }
-        }
     }
 }

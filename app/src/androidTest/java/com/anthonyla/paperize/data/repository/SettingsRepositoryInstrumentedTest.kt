@@ -49,7 +49,6 @@ class SettingsRepositoryInstrumentedTest {
                 enableBlur = true, blurPercentage = 30, enableDarken = true, darkenPercentage = 20,
                 enableVignette = true, vignettePercentage = 40, enableGrayscale = true, grayscalePercentage = 50
             )
-            // Distinct effects, so swapped screens can't round-trip
             val lockEffects = effects.copy(
                 blurPercentage = 31, darkenPercentage = 21, vignettePercentage = 41, grayscalePercentage = 51,
                 enableVignette = false
@@ -68,7 +67,6 @@ class SettingsRepositoryInstrumentedTest {
             )
             preferences.updateScheduleSettings { full }
             assertEquals(full, preferences.getScheduleSettings())
-            // Every pair of live switches differs here or in full, so a swapped key fails.
             val otherSwitches = full.copy(liveDoubleTap = false, liveChangeOnScreenOff = true)
             preferences.updateScheduleSettings { otherSwitches }
             assertEquals(otherSwitches, preferences.getScheduleSettings())
