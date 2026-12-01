@@ -314,18 +314,13 @@ class PaperizeWallpaperRenderer(
     }
 
     private fun createBlurFramebuffers(width: Int, height: Int) {
-        try {
-            val (fbo1, tex1) = createFboWithTexture(width, height)
-            blurFbo1 = fbo1
-            blurTexture1 = tex1
+        val (fbo1, tex1) = createFboWithTexture(width, height)
+        blurFbo1 = fbo1
+        blurTexture1 = tex1
 
-            val (fbo2, tex2) = createFboWithTexture(width, height)
-            blurFbo2 = fbo2
-            blurTexture2 = tex2
-        } catch (e: Throwable) {
-            deleteBlurResources()
-            throw e
-        }
+        val (fbo2, tex2) = createFboWithTexture(width, height)
+        blurFbo2 = fbo2
+        blurTexture2 = tex2
     }
 
     private fun createFboWithTexture(width: Int, height: Int): Pair<Int, Int> {
@@ -333,38 +328,30 @@ class PaperizeWallpaperRenderer(
         GLES20.glGenTextures(1, textureIds, 0)
         val textureId = textureIds[0]
 
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexImage2D(
+            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
+            width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null
+        )
+
         val fboIds = IntArray(1)
-        try {
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-            GLES20.glTexImage2D(
-                GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
-                width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null
-            )
+        GLES20.glGenFramebuffers(1, fboIds, 0)
+        val fboId = fboIds[0]
 
-            GLES20.glGenFramebuffers(1, fboIds, 0)
-            val fboId = fboIds[0]
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboId)
+        GLES20.glFramebufferTexture2D(
+            GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
+            GLES20.GL_TEXTURE_2D, textureId, 0
+        )
 
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboId)
-            GLES20.glFramebufferTexture2D(
-                GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
-                GLES20.GL_TEXTURE_2D, textureId, 0
-            )
+        val status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)
+        check(status == GLES20.GL_FRAMEBUFFER_COMPLETE) { "Framebuffer not complete: $status" }
 
-            val status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)
-            check(status == GLES20.GL_FRAMEBUFFER_COMPLETE) { "Framebuffer not complete: $status" }
-
-            return Pair(fboId, textureId)
-        } catch (e: Throwable) {
-            GLES20.glDeleteFramebuffers(1, fboIds, 0)
-            GLES20.glDeleteTextures(1, textureIds, 0)
-            throw e
-        } finally {
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
-        }
+        return Pair(fboId, textureId)
     }
 
     private fun deleteBlurResources() {
