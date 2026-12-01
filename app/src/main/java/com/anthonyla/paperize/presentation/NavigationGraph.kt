@@ -1,4 +1,4 @@
-package com.anthonyla.paperize.presentation.common.navigation
+package com.anthonyla.paperize.presentation
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -15,10 +15,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.anthonyla.paperize.domain.model.Wallpaper
-import com.anthonyla.paperize.presentation.common.navigation.util.enterTransitionBackward
-import com.anthonyla.paperize.presentation.common.navigation.util.enterTransitionForward
-import com.anthonyla.paperize.presentation.common.navigation.util.exitTransitionBackward
-import com.anthonyla.paperize.presentation.common.navigation.util.exitTransitionForward
+import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
+import com.anthonyla.paperize.presentation.common.navigation.FolderRoute
+import com.anthonyla.paperize.presentation.common.navigation.HomeRoute
+import com.anthonyla.paperize.presentation.common.navigation.NotificationRoute
+import com.anthonyla.paperize.presentation.common.navigation.PrivacyRoute
+import com.anthonyla.paperize.presentation.common.navigation.SettingsRoute
+import com.anthonyla.paperize.presentation.common.navigation.StartupRoute
+import com.anthonyla.paperize.presentation.common.navigation.WallpaperModeSelectionRoute
+import com.anthonyla.paperize.presentation.common.navigation.WallpaperViewRoute
 import com.anthonyla.paperize.presentation.screens.album_view.AlbumViewScreen
 import com.anthonyla.paperize.presentation.screens.folder_view.FolderViewScreen
 import com.anthonyla.paperize.presentation.screens.home.HomeScreen

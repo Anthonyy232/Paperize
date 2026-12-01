@@ -22,3 +22,7 @@ object AppIconSizes {
     val extraLarge = 56.dp
     val huge = 64.dp
 }
+
+object AppMotion {
+    const val NAVIGATION_MILLIS = 300
+}
