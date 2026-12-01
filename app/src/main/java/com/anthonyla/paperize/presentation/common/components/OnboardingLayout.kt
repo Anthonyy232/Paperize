@@ -34,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.anthonyla.paperize.presentation.common.navigation.util.NavConstants
+import com.anthonyla.paperize.presentation.common.navigation.util.NAVIGATION_TIME
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import kotlinx.coroutines.delay
 
@@ -49,7 +49,7 @@ fun OnboardingLayout(
 
     LaunchedEffect(Unit) {
         // After the navigation transition, so the two don't overlap
-        delay(NavConstants.NAVIGATION_TIME.toLong())
+        delay(NAVIGATION_TIME.toLong())
         visible = true
     }
 
