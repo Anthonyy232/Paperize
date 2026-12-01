@@ -267,11 +267,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
         private fun handleDoubleTap() {
             engineScope.launch {
-                val settings = settingsRepository.getScheduleSettings()
-
-                val doubleTapEnabled = settings.liveDoubleTap
-
-                if (doubleTapEnabled) {
+                if (settingsRepository.getScheduleSettings().liveDoubleTap) {
                     renderController.reloadCurrentArtwork()
                     restartLiveIntervalTimer()
                 }

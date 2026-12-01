@@ -150,32 +150,16 @@ class PaperizeWallpaperRenderer(
     override fun onDrawFrame(gl: GL10) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-        if (surfaceWidth <= 0 || surfaceHeight <= 0) {
-            return
-        }
-
-        val current = currentLayer
-        val next = nextLayer
-
-        if (current == null && next == null) {
-            return
-        }
-
         val blurRadius = if (currentEffects.enableBlur) liveBlurRadius(currentEffects.blurPercentage) else 0f
 
-        val crossfadeProgress = if (next != null) {
-            val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
-            (elapsedMs / Constants.CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-
         // Current stays opaque under the next: fading both dips the brightness midway
-        current?.let { layer ->
+        currentLayer?.let { layer ->
             drawPictureWithEffects(layer, 1f, blurRadius)
         }
 
-        next?.let { layer ->
+        nextLayer?.let { layer ->
+            val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
+            val crossfadeProgress = (elapsedMs / Constants.CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
             drawPictureWithEffects(layer, crossfadeProgress, blurRadius)
 
             if (crossfadeProgress >= 1.0f) {
