@@ -9,9 +9,9 @@ fun AlbumWithDetails.toDomainModel(): Album {
         id = album.id,
         name = album.name,
         coverUri = album.coverUri,
-        wallpapers = wallpapersByFolder[null]?.map { it.toDomainModel() } ?: emptyList(),
+        wallpapers = wallpapersByFolder[null].orEmpty().map { it.toDomainModel() },
         folders = folders.map { folder ->
-            folder.toDomainModel(wallpapersByFolder[folder.id]?.map { it.toDomainModel() } ?: emptyList())
+            folder.toDomainModel(wallpapersByFolder[folder.id].orEmpty().map { it.toDomainModel() })
         }
     )
 }

@@ -63,13 +63,8 @@ class WallpaperRepositoryImpl @Inject constructor(
             else -> null
         } else null
         val otherQueue = otherScreen?.let { wallpaperQueueDao.getQueuedWallpaperIds(albumId, it) }.orEmpty()
-        val ids = if (shuffle) {
-            val available = wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
-            if (otherQueue.isEmpty()) available.shuffled()
-            else QueueBuilder.mergeWithExistingQueue(otherQueue, available)
-        } else {
-            wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
-        }
+        val ordered = wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
+        val ids = if (shuffle) QueueBuilder.mergeWithExistingQueue(otherQueue, ordered) else ordered
         wallpaperQueueDao.rebuildQueue(albumId, screenType, ids)
         if (otherScreen != null && otherQueue.isEmpty()) {
             wallpaperQueueDao.rebuildQueue(albumId, otherScreen, ids)
