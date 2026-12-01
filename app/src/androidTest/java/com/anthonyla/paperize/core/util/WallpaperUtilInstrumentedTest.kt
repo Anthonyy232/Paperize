@@ -254,6 +254,30 @@ class WallpaperUtilInstrumentedTest {
     }
 
     @Test
+    fun combinedStaticEffectsAllApply() {
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 96) for (x in 0 until 96) source.setPixel(x, y, if (x < 48) Color.BLACK else Color.RED)
+
+        val result = processBitmap(
+            source = source,
+            enableDarken = true,
+            darkenPercent = 50,
+            enableBlur = true,
+            blurPercent = 60,
+            enableGrayscale = true,
+            grayscalePercent = 100
+        )
+
+        val side = result.getPixel(95, 48)
+        val boundary = result.getPixel(48, 48)
+        assertTrue("Not gray: ${Integer.toHexString(side)}", abs(Color.red(side) - Color.green(side)) <= 2)
+        assertTrue("Not darkened: ${Integer.toHexString(side)}", Color.red(side) in 15..40)
+        assertTrue("Not blurred: ${Integer.toHexString(boundary)}", Color.red(boundary) in 2 until Color.red(side) - 2)
+        source.recycle()
+        result.recycle()
+    }
+
+    @Test
     fun staticVignetteDarkensEdgesMoreThanCenter() {
         val source = mutableBitmap(96, 96, Color.WHITE)
         val result = processBitmap(
