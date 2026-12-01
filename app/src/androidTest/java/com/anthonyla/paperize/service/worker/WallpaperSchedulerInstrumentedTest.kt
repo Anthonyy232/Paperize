@@ -113,16 +113,7 @@ class WallpaperSchedulerInstrumentedTest {
 
         scheduler.resetAfterManualChange(
             ScreenType.HOME,
-            ScheduleSettings(
-                enableChanger = true,
-                separateSchedules = true,
-                homeEnabled = true,
-                lockEnabled = true,
-                homeAlbumId = "home",
-                lockAlbumId = "lock",
-                homeIntervalMinutes = 60,
-                lockIntervalMinutes = 90
-            ),
+            twoAlbums.copy(separateSchedules = true, lockIntervalMinutes = 90),
             WallpaperMode.STATIC
         )
 

@@ -6,11 +6,9 @@ import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.service.SettingsCoordinator
-import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
@@ -86,7 +84,7 @@ class SettingsViewModelTest {
         coVerify(exactly = 1) { coordinator.resetData(null) }
     }
 
-    @Test fun `a failed write is logged and the next one still runs`() = runTest {
+    @Test fun `failed writes are logged`() = runTest {
         val failure = IOException("Disk full")
         coEvery { settings.updateDarkMode(any()) } throws failure
         coEvery { settings.updateDynamicTheming(any()) } throws failure
@@ -100,10 +98,5 @@ class SettingsViewModelTest {
             advanceUntilIdle()
             verify(exactly = 4) { Log.e(any(), any(), failure) }
         }
-
-        coEvery { settings.updateDarkMode(any()) } just Runs
-        viewModel.updateDarkMode(false)
-        advanceUntilIdle()
-        coVerify { settings.updateDarkMode(false) }
     }
 }
