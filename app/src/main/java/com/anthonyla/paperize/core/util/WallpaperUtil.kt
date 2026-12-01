@@ -51,17 +51,14 @@ fun getDeviceScreenSize(context: Context): Size {
     val metrics: WindowMetrics = windowManager.currentWindowMetrics
     val currentWindow = metrics.bounds.width() to metrics.bounds.height()
 
-    // Display.Mode dimensions are reported in the panel's natural orientation. Prefer them
-    // over currentWindowMetrics so a scheduled change while a landscape game is foregrounded
-    // cannot permanently rotate and over-crop the wallpaper bitmap.
+    // Modes keep the panel's natural orientation; window metrics rotate with a landscape game
     val displayManager = context.getSystemService(DisplayManager::class.java)
     val builtInDisplays = displayManager.getDisplays(BUILT_IN_DISPLAY_CATEGORY)
     val candidateDisplays = if (builtInDisplays.isNotEmpty()) {
-        // Android 17+ returns all built-in panels, including currently inactive panels.
+        // Android 17+, inactive panels included
         builtInDisplays.asSequence()
     } else {
-        // Compatibility fallback for releases where the built-in category is unknown.
-        // Exclude presentation and app-owned virtual displays.
+        // Older releases: all but presentation and app-owned virtual displays
         displayManager.displays
             .asSequence()
             .filter { display ->
@@ -108,7 +105,7 @@ fun retrieveBitmap(
     preserveSourceOverflow: Boolean,
     blurFitBackground: Boolean
 ): Bitmap? {
-    // ImageDecoder applies EXIF orientation and reports dimensions after it.
+    // EXIF orientation already applied by ImageDecoder
     val bitmap = try {
         val source = ImageDecoder.createSource(context.contentResolver, wallpaperUri)
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -116,7 +113,7 @@ fun retrieveBitmap(
                 info.size.width, info.size.height, width, height, scaling
             )
             decoder.setTargetSize(targetW, targetH)
-            // Crop during decode to avoid allocating fill-scale overflow.
+            // Cropped while decoding, so the overflow is never allocated
             if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
                 (targetW > width || targetH > height)
             ) {
@@ -137,7 +134,7 @@ fun retrieveBitmap(
         null
     }
 
-    // Decoded at final scale; FIT and NONE get an exact canvas so the launcher can't rescale them.
+    // Exact canvas, or the launcher rescales FIT and NONE
     if (bitmap == null || scaling == ScalingType.FILL || scaling == ScalingType.STRETCH) return bitmap
     return centerOnCanvas(bitmap, width, height, blurredBackdrop = scaling == ScalingType.FIT && blurFitBackground)
 }
@@ -164,11 +161,7 @@ private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBa
     return result
 }
 
-/**
- * A blurred copy of [source] at most [BACKDROP_MAX_SIZE] pixels across, meant to be
- * stretched over the screen. Halving step by step averages every pixel; a single large downscale
- * samples only a few and turns detailed images into noise.
- */
+/** At most [BACKDROP_MAX_SIZE] pixels across; halved stepwise, as one large downscale leaves noise. */
 fun createBlurredBackdrop(source: Bitmap): Bitmap {
     var small = source
     while (maxOf(small.width, small.height) > BACKDROP_MAX_SIZE) {
@@ -217,7 +210,7 @@ fun getAdaptiveBrightnessMultiplier(context: Context, brightness: Float): Float 
     return BrightnessCalculator.getAdaptiveMultiplier(context.resources.configuration.isNightModeActive, brightness)
 }
 
-/** Adjusts the mutable [source] in place. */
+/** In place; [source] must be mutable. */
 fun adaptiveBrightnessAdjustment(context: Context, source: Bitmap) {
     val brightness = BrightnessCalculator.calculateBitmapBrightness(source)
     adjustBitmapBrightness(source, getAdaptiveBrightnessMultiplier(context, brightness))
@@ -348,17 +341,14 @@ private fun processBitmapGpu(
     }
 }
 
-/**
- * Fallback when the GPU pipeline fails. Darken, grayscale and vignette are plain canvas
- * operations; blur requires [RenderEffect], so it is skipped here.
- */
+/** Fallback for a failed GPU pipeline; no blur, which needs [RenderEffect]. */
 private fun processBitmapCpu(
     source: Bitmap,
     hasDarken: Boolean, darkenPercent: Int,
     hasVignette: Boolean, vignettePercent: Int,
     hasGrayscale: Boolean, grayscalePercent: Int
 ): Bitmap {
-    // The caller owns and recycles [source] if a copy is returned.
+    // The caller recycles [source] after a copy
     val result = if (source.isMutable) source else source.copy(source.config ?: Bitmap.Config.ARGB_8888, true)
     val canvas = Canvas(result)
     if (hasDarken || hasGrayscale) {

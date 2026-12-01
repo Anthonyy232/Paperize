@@ -9,7 +9,7 @@ import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.util.calculateDecodeSize
 
 sealed interface ImageLoader {
-    /** Decode on a worker thread. The caller owns the returned bitmap. */
+    /** On a worker thread; the caller owns the bitmap. */
     fun load(targetWidth: Int, targetHeight: Int): Bitmap?
 }
 
@@ -25,7 +25,7 @@ class ContentUriImageLoader(
     override fun load(targetWidth: Int, targetHeight: Int): Bitmap? = try {
         val source = ImageDecoder.createSource(contentResolver, uri)
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            // ImageDecoder reports dimensions after applying EXIF orientation.
+            // EXIF orientation already applied by ImageDecoder
             val (width, height) = calculateDecodeSize(
                 info.size.width, info.size.height, targetWidth, targetHeight, scalingType
             )

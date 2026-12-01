@@ -102,7 +102,7 @@ class SystemBarsInstrumentedTest {
             show(false)
             assertEquals(true to true, scenario.darkIcons())
 
-            // Following the system, the theme recomposes on every configuration change.
+            // Following the system recomposes the theme on every configuration change
             setDark(null)
             show(true)
             scenario.changeConfiguration()

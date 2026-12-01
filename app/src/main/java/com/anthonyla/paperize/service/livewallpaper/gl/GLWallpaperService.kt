@@ -20,7 +20,7 @@ abstract class GLWallpaperService : WallpaperService() {
         @Volatile private var glThread: GLThread? = null
         private var renderer: GLSurfaceView.Renderer? = null
 
-        /** Must be called before the surface is created. */
+        /** Before the surface is created. */
         fun setRenderer(renderer: GLSurfaceView.Renderer) {
             this.renderer = renderer
         }
@@ -67,8 +67,7 @@ abstract class GLWallpaperService : WallpaperService() {
     ) : Thread("GLThread") {
 
         private val eventQueue = ArrayDeque<Runnable>()
-        // java.lang.Object is intentional: this monitor uses wait()/notifyAll(), which
-        // Kotlin's Any does not expose directly.
+        // java.lang.Object for wait() and notifyAll()
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         private val lock = Object()
 
@@ -153,7 +152,7 @@ abstract class GLWallpaperService : WallpaperService() {
                                 break
                             }
 
-                            // Run accepted events before releasing EGL so their bitmaps are recycled.
+                            // After the accepted events, so their bitmaps are recycled
                             if (shouldExit) return
 
                             if (!paused && width > 0 && height > 0 && requestRender) {
@@ -189,7 +188,7 @@ abstract class GLWallpaperService : WallpaperService() {
             } catch (e: Exception) {
                 Log.e(TAG, "GL thread error", e)
             } finally {
-                // After a renderer crash nothing drains the queue; make queueEvent refuse work.
+                // Nothing drains the queue after a crash
                 synchronized(lock) {
                     shouldExit = true
                     eventQueue.clear()

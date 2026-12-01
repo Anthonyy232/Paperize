@@ -37,11 +37,9 @@ class WallpaperScheduler @Inject constructor(
         val workRequest = PeriodicWorkRequestBuilder<WallpaperChangeWorker>(interval, TimeUnit.MINUTES)
             .setInputData(workDataOf(WallpaperChangeWorker.KEY_SCREEN_TYPE to screenType.name))
             .apply {
-                // New periodic work otherwise runs immediately. UPDATE counts this from the original
-                // enqueue and ignores it after the first run, so an unchanged interval keeps its countdown.
+                // Otherwise new work runs at once; UPDATE counts this from the first enqueue, keeping a countdown
                 if (!runNewJobNow) setInitialDelay(interval, TimeUnit.MINUTES)
-                // Unlike the delay, this one-run deadline restarts the countdown of existing work.
-                // UPDATE keeps a pending one, over any new interval, until it runs or another replaces it.
+                // Restarts the countdown of existing work; UPDATE keeps a pending one until it runs or is replaced
                 if (resetInterval) {
                     setNextScheduleTimeOverride(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(interval))
                 }
@@ -52,14 +50,13 @@ class WallpaperScheduler @Inject constructor(
         workManager.enqueueUniquePeriodicWork(workName(screenType), policy(onlyIfNotScheduled), workRequest)
     }
 
-    /** Reset only the automatic schedules affected by a successful manual change. */
     fun resetAfterManualChange(screenType: ScreenType, settings: ScheduleSettings, wallpaperMode: WallpaperMode) {
         scheduledScreensToReset(screenType, settings, wallpaperMode).forEach { scheduledScreen ->
             scheduleWallpaperChange(scheduledScreen, settings.intervalMinutes(scheduledScreen), resetInterval = true)
         }
     }
 
-    /** Reconcile all jobs with [settings]. New jobs wait a full interval unless [runNewJobsNow]; those in [resetCountdowns] restart theirs. */
+    /** New jobs wait a full interval unless [runNewJobsNow]; those in [resetCountdowns] restart theirs. */
     fun updateSchedules(
         settings: ScheduleSettings,
         mode: WallpaperMode,
@@ -89,7 +86,7 @@ class WallpaperScheduler @Inject constructor(
         workManager.cancelUniqueWork(Constants.WORK_NAME_REFRESH)
     }
 
-    /** Rescan folders now; KEEP coalesces rapid foreground transitions into one scan. */
+    /** KEEP: rapid returns to the app share one scan. */
     fun refreshAlbumsNow() {
         workManager.enqueueUniqueWork(
             FOREGROUND_REFRESH_WORK_NAME,
@@ -98,7 +95,6 @@ class WallpaperScheduler @Inject constructor(
         )
     }
 
-    /** Refresh daily, with the first run at the next 3 AM. */
     private fun scheduleDailyAlbumRefresh(onlyIfNotScheduled: Boolean) {
         val now = ZonedDateTime.now()
         val today3am = now.toLocalDate().atTime(3, 0).atZone(now.zone)

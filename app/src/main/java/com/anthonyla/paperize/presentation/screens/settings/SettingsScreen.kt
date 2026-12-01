@@ -261,12 +261,12 @@ private fun requestIgnoreBatteryOptimizations(context: Context) {
             context.startActivity(request)
             return
         } catch (_: ActivityNotFoundException) {
-            // Try the next, more generic screen.
+            // Next, more generic screen
         }
     }
 }
 
-/** Reset progress and failure, shared with onboarding where the same reset picks the first mode. */
+/** Shared with onboarding, where the same reset picks the first mode. */
 @Composable
 fun ResetStatus(resetFailed: Boolean, isResetting: Boolean) {
     if (resetFailed) Text(stringResource(R.string.reset_failed), color = MaterialTheme.colorScheme.error)

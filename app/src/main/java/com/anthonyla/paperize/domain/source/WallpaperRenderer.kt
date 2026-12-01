@@ -6,6 +6,6 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 
 interface WallpaperRenderer {
-    /** Decode [wallpaper] with [screen]'s effects. Returns null if it cannot be read. */
+    /** Null if [wallpaper] cannot be read. */
     suspend fun render(wallpaper: Wallpaper, screen: ScreenType, settings: ScheduleSettings): Bitmap?
 }

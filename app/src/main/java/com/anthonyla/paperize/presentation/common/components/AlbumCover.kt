@@ -20,7 +20,6 @@ import coil3.request.ImageRequest
 import coil3.size.Size
 import com.anthonyla.paperize.domain.model.AlbumSummary
 
-/** The album's cover image, or a placeholder icon until one loads. */
 @Composable
 fun AlbumCover(
     album: AlbumSummary,

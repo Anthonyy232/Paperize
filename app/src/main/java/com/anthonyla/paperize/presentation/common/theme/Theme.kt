@@ -15,8 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Drawn from the launcher icon: its rose sheet is the light primary, its pink ground the primary
-// container, and its black sheet the ink behind the text and dark surfaces.
+// From the launcher icon: rose sheet = light primary, pink ground = primary container, black sheet = ink
 private val LightColors = lightColorScheme(
     primary = Color(0xFFC2255C),
     onPrimary = Color(0xFFFFFFFF),

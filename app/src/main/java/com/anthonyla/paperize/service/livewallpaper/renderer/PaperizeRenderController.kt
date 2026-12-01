@@ -11,9 +11,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * All calls run on the engine's main dispatcher; its scope owns cancellation.
- * [openCurrentArtwork] returns null while no wallpaper is readable (e.g. storage still mounting
- * after boot), which keeps what is shown. A failed selection is retried with a growing delay.
+ * On the engine's main dispatcher, cancelled by its scope.
+ * [openCurrentArtwork] returns null while nothing is readable: the shown wallpaper stays, retried with a growing delay.
  */
 class PaperizeRenderController(
     private val queueWallpaper: (ImageLoader, Boolean) -> Unit,
@@ -31,7 +30,7 @@ class PaperizeRenderController(
     private var retryJob: Job? = null
     private var retryDelay = FIRST_RETRY_DELAY
 
-    /** Deferred until the wallpaper is visible and any running selection has finished. */
+    /** Deferred until visible and any running selection has finished. */
     fun reloadCurrentArtwork() {
         if (!visible || isLoading) {
             hasPendingReload = true
@@ -41,7 +40,7 @@ class PaperizeRenderController(
         executeReload()
     }
 
-    /** Prepare the next wallpaper while the screen is dark, without crossfading. */
+    /** While the screen is dark: no crossfade. */
     fun forceReloadCurrentArtwork() {
         if (isLoading) return
         hasPendingReload = false

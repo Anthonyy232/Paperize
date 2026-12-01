@@ -94,8 +94,7 @@ class WallpaperUtilInstrumentedTest {
             blurFitBackground = false
         )
 
-        // Rotated, the 20x40 source covers the canvas at scale 1. Unrotated, the 40x20 source
-        // would need scale 2 to cover the height and come back 80x40.
+        // Unrotated, the 40x20 source would come back 80x40
         assertNotNull(result)
         assertEquals(20, result?.width)
         assertEquals(40, result?.height)
@@ -172,7 +171,7 @@ class WallpaperUtilInstrumentedTest {
                     assertEquals(case, 40, result.width)
                     assertEquals(case, 80, result.height)
                     assertEquals(case, Color.GREEN, result.getPixel(20, 40))
-                    // FIT shrinks to 40x20 and keeps the red sides; NONE keeps 80x40 and crops them.
+                    // FIT keeps the red sides, NONE crops them
                     val side = if (scaling == ScalingType.FIT) Color.RED else Color.GREEN
                     assertEquals(case, side, result.getPixel(2, 40))
                     val top = result.getPixel(20, 0)

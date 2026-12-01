@@ -13,7 +13,7 @@ import androidx.compose.animation.slideOutHorizontally
 
 private val FADE_OUT_MILLIS = (NavConstants.NAVIGATION_TIME * NavConstants.FADE_OUT_FRACTION).toInt()
 
-/** Slides in with a delayed fade so the outgoing screen fades first. */
+/** Fade delayed until the outgoing screen has faded. */
 private fun sharedXTransitionIn(initial: (fullWidth: Int) -> Int): EnterTransition =
     slideInHorizontally(
         animationSpec = tween(
@@ -29,7 +29,6 @@ private fun sharedXTransitionIn(initial: (fullWidth: Int) -> Int): EnterTransiti
         )
     )
 
-/** Slides out while fading immediately to make room for the incoming screen. */
 private fun sharedXTransitionOut(target: (fullWidth: Int) -> Int): ExitTransition =
     slideOutHorizontally(
         animationSpec = tween(

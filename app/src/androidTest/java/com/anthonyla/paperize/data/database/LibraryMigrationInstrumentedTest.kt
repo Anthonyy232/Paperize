@@ -59,7 +59,7 @@ class LibraryMigrationInstrumentedTest {
                 val table = entity.getString("tableName")
                 if (table == "wallpaper_current" && version < 3) continue
                 var create = entity.getString("createSql").replace("\${TABLE_NAME}", table)
-                // Verified against the version 1, 2 and 3 entities in Git history.
+                // From the version 1–3 entities in Git history
                 if (table == "wallpapers") create = when (version) {
                     1 -> create.replace("`mediaType` TEXT NOT NULL, ", "")
                     2, 3 -> create.replace("PRIMARY KEY(`id`)", "`cropOffsetX` REAL, `cropOffsetY` REAL, `cropScale` REAL, PRIMARY KEY(`id`)")

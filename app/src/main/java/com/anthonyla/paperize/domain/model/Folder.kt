@@ -16,7 +16,7 @@ data class Folder(
         get() = decodedLastSegment(name)
 }
 
-/** Readable name of a document URI or encoded path: the part after the last '/', else after the last ':'. */
+/** Part after the last '/', else after the last ':'. */
 internal fun decodedLastSegment(encoded: String): String = Uri.decode(encoded).let { decoded ->
     decoded.substringAfterLast('/', decoded.substringAfterLast(':', decoded))
 }

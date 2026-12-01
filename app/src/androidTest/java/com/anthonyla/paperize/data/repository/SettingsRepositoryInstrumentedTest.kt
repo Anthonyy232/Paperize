@@ -49,7 +49,7 @@ class SettingsRepositoryInstrumentedTest {
                 enableBlur = true, blurPercentage = 30, enableDarken = true, darkenPercentage = 20,
                 enableVignette = true, vignettePercentage = 40, enableGrayscale = true, grayscalePercentage = 50
             )
-            // Each screen gets distinct effects so a cross-screen key swap cannot round-trip.
+            // Distinct effects, so swapped screens can't round-trip
             val lockEffects = effects.copy(
                 blurPercentage = 31, darkenPercentage = 21, vignettePercentage = 41, grayscalePercentage = 51,
                 enableVignette = false
@@ -107,7 +107,7 @@ class SettingsRepositoryInstrumentedTest {
                 this[intPreferencesKey("${screen}_vignette")] = base + 3
                 this[booleanPreferencesKey("${screen}_enable_grayscale")] = screen != "home"
                 this[intPreferencesKey("${screen}_grayscale")] = base + 4
-                // Releases also wrote these for home and lock; only the live ones mean anything.
+                // Also written by releases for home and lock; only live counts
                 val live = screen == "live"
                 this[booleanPreferencesKey("${screen}_enable_double_tap")] = live
                 this[booleanPreferencesKey("${screen}_enable_change_on_screen_off")] = !live

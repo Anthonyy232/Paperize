@@ -338,7 +338,7 @@ fun WallpaperScreen(
                     onCheckedChange = { enabled ->
                         onUpdateScheduleSettings { it.copy(liveParallax = enabled) }
                     },
-                    bothEnabled = false, // Never separate in Live Mode
+                    bothEnabled = false,
                     percentage = scheduleSettings.liveParallaxIntensity,
                     onPercentageChange = { percentage ->
                         onUpdateScheduleSettings { it.copy(liveParallaxIntensity = percentage) }
@@ -443,7 +443,6 @@ private fun AlbumSelector(albumId: String?, albums: List<AlbumSummary>, label: S
     }
 }
 
-/** One adjustable image effect: a toggle plus a percentage within [WallpaperEffects]. */
 private class ImageEffect(
     @StringRes val title: Int,
     @StringRes val description: Int,

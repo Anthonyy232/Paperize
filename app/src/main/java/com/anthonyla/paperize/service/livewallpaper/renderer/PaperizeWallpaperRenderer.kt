@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-/** Settings setters may be called from any thread; GL work runs on the engine's GL thread. */
+/** Setters from any thread, GL work on the engine's. */
 class PaperizeWallpaperRenderer(
     private val context: Context,
     private val callbacks: Callbacks,
@@ -94,8 +94,7 @@ class PaperizeWallpaperRenderer(
 
     @Volatile private var blurFitBackground = false
 
-    // Retain the latest request, including images still decoding or waiting for upload,
-    // so a fold/unfold cannot replace it with the previously displayed wallpaper.
+    // Latest request even before its upload, so a fold can't bring back the previous wallpaper
     private var requestedImageLoader: ImageLoader? = null
 
     private val mvpMatrix = FloatArray(16)
@@ -106,7 +105,7 @@ class PaperizeWallpaperRenderer(
     private val loadGeneration = AtomicLong()
 
     override fun onSurfaceCreated(gl: GL10, config: EGLConfig) {
-        // A recreated surface has a new EGL context; old handles no longer belong to it.
+        // New EGL context: old handles are invalid
         surfaceSize.value = null
         currentLayer = null
         nextLayer = null
@@ -171,8 +170,7 @@ class PaperizeWallpaperRenderer(
             0f
         }
 
-        // The current layer stays opaque while the next fades over it; fading both
-        // produces a visible brightness dip at the midpoint.
+        // Current stays opaque under the next: fading both dips the brightness midway
         current?.let { layer ->
             drawPictureWithEffects(layer, 1f, blurRadius)
         }
@@ -213,12 +211,8 @@ class PaperizeWallpaperRenderer(
     }
 
     /**
-     * Blur and color effects run on the whole screen, as in static mode, so they cross the edges
-     * between a Fit picture and its backdrop instead of outlining the picture.
-     * Pass 1: Layer → FBO1, unblurred
-     * Pass 2: FBO1 → Horizontal blur → FBO2
-     * Pass 3: FBO2 → Vertical blur → FBO1
-     * Pass 4: FBO1 → Color effects → Screen
+     * Effects on the whole screen, as in static mode, or they outline a Fit picture on its backdrop.
+     * Layer → FBO1 → horizontal blur → FBO2 → vertical blur → FBO1 → color effects → screen
      */
     private fun drawComposited(layer: Layer, alpha: Float, blurRadius: Float) {
         if (blurFbo1 == 0) createBlurFramebuffers(surfaceWidth, surfaceHeight)
@@ -231,7 +225,7 @@ class PaperizeWallpaperRenderer(
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, blurFbo1)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glUniform1f(blurRadiusHandle, 0f)
-        // Each framebuffer-to-framebuffer quad flips the image and three follow, so start upside down.
+        // Upside down, as each of the three quads that follow flips it
         drawLayer(layer, flipY = true) {
             it.draw(blurPositionHandle, blurTexCoordHandle, mvpMatrix, blurMvpMatrixHandle)
         }
@@ -296,7 +290,7 @@ class PaperizeWallpaperRenderer(
         val halfHeight = if (flipY) -viewHeight / 2f else viewHeight / 2f
         Matrix.orthoM(matrix, 0, -viewWidth / 2f, viewWidth / 2f, -halfHeight, halfHeight, -1f, 1f)
         Matrix.translateM(matrix, 0, transform.horizontalOffset, 0f, 0f)
-        // The quad spans -1..1, so scale by half the displayed image dimensions.
+        // Quad spans -1..1
         Matrix.scaleM(
             matrix,
             0,
@@ -409,7 +403,7 @@ class PaperizeWallpaperRenderer(
         blurTexture2 = 0
     }
 
-    /** Thread-safe request; waits for a surface and decodes off the GL thread. */
+    /** From any thread; waits for a surface and decodes off the GL thread. */
     @Synchronized
     fun queueWallpaper(imageLoader: ImageLoader, skipCrossfade: Boolean = false) {
         requestedImageLoader = imageLoader
@@ -429,7 +423,7 @@ class PaperizeWallpaperRenderer(
                 val backdrop: Bitmap
                 try {
                     sourceBrightness = BrightnessCalculator.calculateBitmapBrightness(bitmap)
-                    // Can throw on an image without a colour space or a failed copy.
+                    // Throws without a colour space or on a failed copy
                     backdrop = createBlurredBackdrop(bitmap)
                 } catch (e: Throwable) {
                     bitmap.recycle()
@@ -452,7 +446,7 @@ class PaperizeWallpaperRenderer(
         }
     }
 
-    /** Consumes [bitmap] and [backdrop] on the GL thread, then swaps or crossfades to them. */
+    /** On the GL thread; consumes both bitmaps. */
     private fun uploadBitmap(
         bitmap: Bitmap,
         backdrop: Bitmap,
@@ -559,13 +553,13 @@ class PaperizeWallpaperRenderer(
         const val TAG = "PaperizeWallpaperRenderer"
         const val BLUR_MIN_THRESHOLD = 0.01f
 
-        // Skia turns a RenderEffect blur radius into sigma = 0.57735 * radius + 0.5.
+        // Skia: sigma = 0.57735 * radius + 0.5
         const val SKIA_SIGMA_PER_RADIUS = 0.57735f
         const val SKIA_SIGMA_OFFSET = 0.5f
-        // BLUR_FRAGMENT_SHADER's kernel has a sigma of 1.815 radius units.
+        // BLUR_FRAGMENT_SHADER's sigma in radius units
         const val SHADER_SIGMA_PER_RADIUS = 1.815f
 
-        /** The shader radius that blurs as much as the static path does at [percent]. */
+        /** Blurs as much as the static path at [percent]. */
         fun liveBlurRadius(percent: Int): Float {
             if (percent == 0) return 0f
             val staticRadius = percent / 100f * Constants.MAX_BLUR_RADIUS

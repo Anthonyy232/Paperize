@@ -42,7 +42,7 @@ private val PreviewHeight = 240.dp
 private const val PREVIEW_THUMBNAIL_WIDTH = 600
 private const val PREVIEW_THUMBNAIL_HEIGHT = 1200
 
-/** Source images, without the applied crop and effects: Android restricts reading the wallpaper back. */
+/** Source images without crop and effects: Android restricts reading the wallpaper back. */
 @Composable
 fun CurrentWallpaperPreview(
     homeWallpaper: Wallpaper?,
@@ -121,7 +121,7 @@ private fun WallpaperPreviewBox(
             modifier = Modifier
                 .height(PreviewHeight)
                 .aspectRatio(aspectRatio)
-                // A phone bezel, so it stays black in every theme.
+                // Phone bezel: black in every theme
                 .border(width = 3.dp, color = Color.Black, shape = MaterialTheme.shapes.medium)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)

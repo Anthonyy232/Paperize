@@ -30,8 +30,7 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
 
         createNotificationChannel()
 
-        // Process lifecycle distinguishes real background/foreground transitions from activity
-        // recreation, so folder-backed albums are refreshed whenever the user returns to the app.
+        // Process, not activity: recreation is no return to the app
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 

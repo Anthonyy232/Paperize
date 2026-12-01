@@ -15,7 +15,7 @@ internal fun calculateDecodeSize(
     val scale = when (scaling) {
         ScalingType.FILL -> maxOf(widthRatio, heightRatio)
         ScalingType.FIT -> minOf(widthRatio, heightRatio)
-        // Keep native size unless decoding would exceed twice the screen size.
+        // Native size, up to twice the screen
         ScalingType.NONE -> minOf(1f, widthRatio * 2, heightRatio * 2)
         ScalingType.STRETCH -> return targetWidth to targetHeight
     }

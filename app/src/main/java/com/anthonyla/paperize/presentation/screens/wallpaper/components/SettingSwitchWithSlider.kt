@@ -24,10 +24,7 @@ import com.anthonyla.paperize.presentation.common.components.SettingsRow
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import kotlin.math.roundToInt
 
-/**
- * Effect control with either one switch/slider or independent HOME and LOCK controls.
- * A slider reports its value once, when released.
- */
+/** One control or, with [bothEnabled], one each for home and lock; sliders report on release. */
 @Composable
 fun SettingSwitchWithSlider(
     @StringRes title: Int,

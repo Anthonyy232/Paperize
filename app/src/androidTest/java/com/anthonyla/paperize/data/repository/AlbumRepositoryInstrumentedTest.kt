@@ -208,7 +208,7 @@ class AlbumRepositoryInstrumentedTest {
             val home = queue(ScreenType.HOME)
             assertFalse(applied.wallpaper.id in home)
             assertFalse(applied.wallpaper.id in queue(ScreenType.LOCK))
-            // Both queues are built on the first change, and HOME again when it runs out on the 8th.
+            // Built on the first change, and HOME again once it runs out on the 8th
             if (it == 0 || it == 7) assertEquals(all - applied.wallpaper.id, home.toSet())
         }
     }
@@ -346,7 +346,7 @@ class AlbumRepositoryInstrumentedTest {
 
         albums.syncFolderWallpapers("folder", images.drop(1))
         assertTrue(albums.getFolderByIdFlow("folder").first()!!.removedWallpapers.isEmpty())
-        // The file coming back later is a new image, not a removed one.
+        // Back later: a new image, not a removed one
         albums.syncFolderWallpapers("folder", images)
         assertEquals(2, db.wallpaperDao().getUrisInCollection("album", "folder").size)
     }

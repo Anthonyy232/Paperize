@@ -14,17 +14,12 @@ object GLShaders {
         void main() {
             gl_Position = u_mvpMatrix * a_position;
             v_texCoord = a_texCoord;
-            // a_position spans the complete picture even when its texture is split
-            // into tiles. Keep a global image coordinate so image-wide effects do
-            // not restart at every tile boundary.
+            // Of the whole picture, so effects don't restart at each tile
             v_imageCoord = vec2(a_position.x * 0.5 + 0.5, 0.5 - a_position.y * 0.5);
         }
     """
 
-    /**
-     * Half-unit steps avoid banding and ghosting at high radii.
-     * Weights: sigma 1.815 sampled at 0, 0.5, ... 4 units.
-     */
+    /** Half-unit steps against banding; weights: sigma 1.815 at 0, 0.5, … 4 units. */
     const val BLUR_FRAGMENT_SHADER = """
         precision mediump float;
         uniform sampler2D u_texture;

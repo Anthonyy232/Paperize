@@ -8,14 +8,10 @@ import java.nio.FloatBuffer
 import kotlin.math.ceil
 import kotlin.math.min
 
-/** Splits large images into textures within the device limit. Geometry is allocated once per tile. */
+/** Split into textures within the device limit. */
 class GLPicture(
     bitmap: Bitmap,
-    /**
-     * Luminance of the unmodified source bitmap. The renderer derives the adaptive
-     * brightness multiplier at draw time so toggling the setting affects the image
-     * that is already on screen.
-     */
+    /** Of the unmodified bitmap; the adaptive multiplier is derived while drawing. */
     val sourceBrightness: Float
 ) {
 
@@ -25,7 +21,7 @@ class GLPicture(
     private val tiles: Array<Tile>
 
     init {
-        // Some drivers misreport GL_MAX_TEXTURE_SIZE; 4096 is safe on every device.
+        // Some drivers misreport the limit; 4096 is safe everywhere
         val tileSize = minOf(GLUtil.getMaxTextureSize(), MAX_TILE_SIZE)
 
         val cols = ceil(width.toFloat() / tileSize).toInt()
@@ -79,7 +75,7 @@ class GLPicture(
         tiles = partialTiles.toTypedArray()
     }
 
-    /** Draws with the currently bound program; the handles must belong to it. */
+    /** The handles must belong to the bound program. */
     fun draw(
         aPositionHandle: Int,
         aTexCoordHandle: Int,
@@ -109,7 +105,7 @@ class GLPicture(
         GLES20.glDisableVertexAttribArray(aTexCoordHandle)
     }
 
-    /** Must be called on the GL thread. */
+    /** On the GL thread. */
     fun recycle() {
         for (tile in tiles) {
             GLES20.glDeleteTextures(1, intArrayOf(tile.textureId), 0)

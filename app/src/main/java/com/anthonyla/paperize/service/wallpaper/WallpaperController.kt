@@ -19,14 +19,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** [failed] if any screen could not be changed, even when another was. */
+/** [failed] if any screen failed, even when another changed. */
 data class WallpaperChangeOutcome(
     val changed: Boolean = false,
     val emptyAlbums: Set<String> = emptySet(),
     val failed: Boolean = false
 )
 
-/** Call while holding WallpaperChangeLock so applying and resetting schedules stay ordered. */
+/** Only while holding WallpaperChangeLock, so applies and schedule resets stay ordered. */
 class WallpaperController @Inject constructor(
     private val wallpaperManager: WallpaperManager,
     private val prepare: ChangeWallpaperUseCase,
@@ -89,7 +89,7 @@ class WallpaperController @Inject constructor(
             currentCoroutineContext().ensureActive()
             wallpaperManager.setBitmapChecked(prepared.bitmap, screen.flags())
             accepted = true
-            // Once Android accepts the bitmap, cancellation must not leave our current item stale.
+            // Applied: cancellation must not leave the record stale
             withContext(NonCancellable) {
                 screen.staticScreens().forEach { prepare.complete(prepared, it) }
             }

@@ -48,7 +48,7 @@ fun OnboardingLayout(
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        // Let the navigation transition finish so the two animations don't overlap.
+        // After the navigation transition, so the two don't overlap
         delay(NavConstants.NAVIGATION_TIME.toLong())
         visible = true
     }

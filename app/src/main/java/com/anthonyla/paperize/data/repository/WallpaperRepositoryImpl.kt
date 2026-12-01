@@ -40,7 +40,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         shuffle: Boolean
     ) {
         database.withTransaction {
-            // Fill first, or a fresh queue would bring the wallpaper back.
+            // Filled first, or a fresh queue brings the wallpaper back
             ensureWallpaperQueue(albumId, screenType, shuffle)
             wallpaperQueueDao.deleteQueueItem(albumId, screenType, wallpaperId)
         }

@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
-/** Related [SettingsRow]s drawn as one rounded block, split by hairline gaps instead of nested cards. */
+/** One rounded block of [SettingsRow]s. */
 @Composable
 fun SettingsGroup(
     title: String? = null,
@@ -77,7 +77,7 @@ fun SettingSwitchItem(
     }
 }
 
-/** A null [onCheckedChange] leaves toggling to a parent that handles the whole row. */
+/** Null [onCheckedChange]: the parent row toggles. */
 @Composable
 fun SettingSwitchRow(
     title: String,

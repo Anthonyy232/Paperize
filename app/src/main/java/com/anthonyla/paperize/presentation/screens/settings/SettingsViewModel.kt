@@ -27,7 +27,7 @@ class SettingsViewModel @Inject constructor(
     private val coordinator: SettingsCoordinator
 ) : ViewModel() {
 
-    // Eager so the first frame already knows whether to show onboarding.
+    // Eager: the first frame depends on it
     val appSettings: StateFlow<AppSettings?> =
         settingsRepository.getAppSettingsFlow().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
