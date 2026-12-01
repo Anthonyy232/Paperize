@@ -32,9 +32,6 @@ data class ScheduleSettings(
     val liveParallaxIntensity: Int = 50,
     val adaptiveBrightness: Boolean = false
 ) {
-    val effectiveLockIntervalMinutes: Int
-        get() = if (homeEnabled && lockEnabled && separateSchedules) lockIntervalMinutes else homeIntervalMinutes
-
     fun activeScreens(mode: WallpaperMode): Set<ScreenType> {
         if (mode == WallpaperMode.LIVE) return if (liveAlbumId != null) setOf(ScreenType.LIVE) else emptySet()
         val home = homeEnabled && homeAlbumId != null
@@ -73,7 +70,7 @@ data class ScheduleSettings(
 
     fun intervalMinutes(screen: ScreenType): Int = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeIntervalMinutes
-        ScreenType.LOCK -> effectiveLockIntervalMinutes
+        ScreenType.LOCK -> if (homeEnabled && lockEnabled && separateSchedules) lockIntervalMinutes else homeIntervalMinutes
         ScreenType.LIVE -> liveIntervalMinutes
     }
 
@@ -100,15 +97,13 @@ data class ScheduleSettings(
                liveIntervalMinutes != other.liveIntervalMinutes
     }
 
-    /** Display changes reapply the current wallpaper without rescheduling periodic work. */
+    /** Display changes reapply the current static wallpaper without rescheduling periodic work. */
     fun hasDisplayChanges(other: ScheduleSettings): Boolean {
         return scalingType != other.scalingType ||
                homeScrollingEnabled != other.homeScrollingEnabled ||
                blurFitBackground != other.blurFitBackground ||
                homeEffects != other.homeEffects ||
                lockEffects != other.lockEffects ||
-               liveEffects != other.liveEffects ||
-               liveScalingType != other.liveScalingType ||
                adaptiveBrightness != other.adaptiveBrightness
     }
 }

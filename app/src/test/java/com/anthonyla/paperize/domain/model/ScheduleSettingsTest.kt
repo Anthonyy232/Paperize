@@ -99,12 +99,10 @@ class ScheduleSettingsTest {
         val effects = WallpaperEffects(enableBlur = true)
         listOf(
             current.copy(scalingType = ScalingType.FIT),
-            current.copy(liveScalingType = ScalingType.NONE),
             current.copy(homeScrollingEnabled = true),
             current.copy(blurFitBackground = true),
             current.copy(homeEffects = effects),
             current.copy(lockEffects = effects),
-            current.copy(liveEffects = effects),
             current.copy(adaptiveBrightness = true)
         ).forEach { edited ->
             assertTrue("Display: $edited", current.hasDisplayChanges(edited))
