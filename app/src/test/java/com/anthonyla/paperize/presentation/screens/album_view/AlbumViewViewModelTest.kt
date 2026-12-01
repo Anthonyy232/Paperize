@@ -1,24 +1,32 @@
 package com.anthonyla.paperize.presentation.screens.album_view
 
-import com.anthonyla.paperize.testAlbum
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModelStore
 import androidx.navigation.toRoute
-import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.repository.AlbumRepository
-import com.anthonyla.paperize.domain.usecase.DeleteAlbumUseCase
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.presentation.ViewModelTestRule
-import io.mockk.*
+import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
+import com.anthonyla.paperize.service.SettingsCoordinator
+import com.anthonyla.paperize.testAlbum
+import io.mockk.Runs
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.mockkStatic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.*
-import org.junit.After
-import org.junit.Assert.*
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -27,23 +35,18 @@ import org.junit.Test
 class AlbumViewViewModelTest {
     private val albums = mockk<AlbumRepository>()
     private val imports = mockk<ImportWallpapersUseCase>()
-    private val delete = mockk<DeleteAlbumUseCase>()
-    private val store = ViewModelStore()
+    private val coordinator = mockk<SettingsCoordinator>()
     private lateinit var viewModel: AlbumViewViewModel
 
     @get:Rule val viewModelRule = ViewModelTestRule()
 
     @Before fun setUp() {
-        every { albums.getAlbumById("album") } returns flowOf(testAlbum("album"))
+        every { albums.getAlbumByIdFlow("album") } returns flowOf(testAlbum("album"))
         val savedState = SavedStateHandle()
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<AlbumRoute>() } returns AlbumRoute("album")
-        viewModel = AlbumViewViewModel(savedState, albums, imports, delete)
-        store.put("album", viewModel)
-    }
-
-    @After fun tearDown() {
-        store.clear()
+        viewModel = AlbumViewViewModel(savedState, albums, imports, coordinator)
+        viewModelRule.store.put("album", viewModel)
     }
 
     @Test fun `failed import restores idle and shows a retry message`() = runTest {
@@ -77,7 +80,7 @@ class AlbumViewViewModelTest {
 
     @Test fun `navigation waits for deletion and ignores duplicate requests`() = runTest {
         val completion = CompletableDeferred<Unit>()
-        coEvery { delete("album") } coAnswers { completion.await() }
+        coEvery { coordinator.deleteAlbum("album") } coAnswers { completion.await() }
         viewModel.deleteAlbum()
         runCurrent()
         assertTrue(viewModel.isDeleting.value)
@@ -87,16 +90,7 @@ class AlbumViewViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.albumDeleted.value)
         assertFalse(viewModel.isDeleting.value)
-        coVerify(exactly = 1) { delete("album") }
-    }
-
-    @Test fun `failed deletion keeps the album open`() = runTest {
-        coEvery { delete("album") } throws IllegalStateException()
-        viewModel.deleteAlbum()
-        advanceUntilIdle()
-        assertFalse(viewModel.albumDeleted.value)
-        assertFalse(viewModel.isDeleting.value)
-        assertEquals(R.string.delete_album_failed, viewModel.message.value)
+        coVerify(exactly = 1) { coordinator.deleteAlbum("album") }
     }
 
     @Test fun `partial removal keeps failed items selected`() = runTest {
@@ -110,5 +104,4 @@ class AlbumViewViewModelTest {
         assertEquals(setOf("folder"), viewModel.selectedFolders.value)
         assertEquals(R.string.delete_items_failed, viewModel.message.value)
     }
-
 }

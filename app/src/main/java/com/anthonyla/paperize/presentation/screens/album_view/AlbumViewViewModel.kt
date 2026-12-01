@@ -9,11 +9,11 @@ import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.repository.AlbumRepository
-import com.anthonyla.paperize.domain.usecase.DeleteAlbumUseCase
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.presentation.common.launchBusy
 import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
+import com.anthonyla.paperize.service.SettingsCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -28,16 +28,12 @@ class AlbumViewViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val albumRepository: AlbumRepository,
     private val importWallpapersUseCase: ImportWallpapersUseCase,
-    private val deleteAlbumUseCase: DeleteAlbumUseCase
+    private val coordinator: SettingsCoordinator
 ) : ViewModel() {
-
-    companion object {
-        private const val TAG = "AlbumViewViewModel"
-    }
 
     private val albumId = savedStateHandle.toRoute<AlbumRoute>().albumId
 
-    val album: StateFlow<Album?> = albumRepository.getAlbumById(albumId)
+    val album: StateFlow<Album?> = albumRepository.getAlbumByIdFlow(albumId)
         .stateWhileSubscribed(viewModelScope, null)
 
     private val _selectedWallpapers = MutableStateFlow<Set<String>>(emptySet())
@@ -104,7 +100,7 @@ class AlbumViewViewModel @Inject constructor(
         if (_isDeleting.value || importJob?.isCompleted == false) return
         _message.value = null
         launchBusy(_isDeleting) {
-            runCatchingCancellable { deleteAlbumUseCase(albumId) }
+            runCatchingCancellable { coordinator.deleteAlbum(albumId) }
                 .onSuccess { _albumDeleted.value = true }
                 .onFailure { e ->
                     Log.e(TAG, "Error deleting album", e)
@@ -152,5 +148,9 @@ class AlbumViewViewModel @Inject constructor(
                     .onFailure { _message.value = R.string.delete_items_failed }
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "AlbumViewViewModel"
     }
 }

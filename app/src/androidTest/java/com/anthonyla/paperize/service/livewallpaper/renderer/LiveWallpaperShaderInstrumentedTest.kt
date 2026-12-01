@@ -1,8 +1,11 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -11,14 +14,25 @@ import android.opengl.EGLSurface
 import android.opengl.GLES20
 import android.opengl.GLUtils
 import android.opengl.Matrix
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.core.util.processBitmap
+import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.service.livewallpaper.gl.GLUtil
+import com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser
+import java.io.File
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import javax.microedition.khronos.egl.EGL10
+import javax.microedition.khronos.egl.EGLContext as KhronosEGLContext
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.abs
 import org.junit.After
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +42,17 @@ class LiveWallpaperShaderInstrumentedTest {
     private lateinit var display: EGLDisplay
     private lateinit var context: EGLContext
     private lateinit var surface: EGLSurface
+    private lateinit var gl: GL10
+
+    private val app = ApplicationProvider.getApplicationContext<Context>()
+    private val files = mutableListOf<File>()
+    private val uploads = LinkedBlockingQueue<() -> Unit>()
+    private var renderRequests = 0
+    private var nowNanos = TimeUnit.SECONDS.toNanos(10)
+    private val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
+        override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
+        override fun requestRender() { renderRequests++ }
+    }, nanoTime = { nowNanos })
 
     @Before
     fun createGlContext() {
@@ -89,12 +114,17 @@ class LiveWallpaperShaderInstrumentedTest {
         EGL14.eglTerminate(display)
     }
 
+    @After
+    fun releaseRenderer() {
+        renderer.cancelLoading()
+        files.forEach(File::delete)
+    }
+
     @Test
     fun wallpaperConfigSupportsEs2WindowSurfaces() {
-        val egl = javax.microedition.khronos.egl.EGLContext.getEGL() as javax.microedition.khronos.egl.EGL10
+        val egl = KhronosEGLContext.getEGL() as EGL10
         val eglDisplay = egl.eglGetCurrentDisplay()
-        val config = com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser()
-            .chooseConfig(egl, eglDisplay)
+        val config = WallpaperEglConfigChooser().chooseConfig(egl, eglDisplay)
         val attribute = IntArray(1)
         assertTrue(egl.eglGetConfigAttrib(eglDisplay, config, EGL14.EGL_RENDERABLE_TYPE, attribute))
         assertTrue(attribute[0] and EGL14.EGL_OPENGL_ES2_BIT != 0)
@@ -104,133 +134,78 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun rendererSurvivesSupersededUploadsCrossfadeResizeAndContextLoss() {
-        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val uploads = java.util.concurrent.LinkedBlockingQueue<() -> Unit>()
-        var renderRequests = 0
-        val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
-            override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
-            override fun requestRender() { renderRequests++ }
-        })
-        val egl = javax.microedition.khronos.egl.EGLContext.getEGL() as javax.microedition.khronos.egl.EGL10
-        val gl = egl.eglGetCurrentContext().gl as javax.microedition.khronos.opengles.GL10
-        val config = com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser()
-            .chooseConfig(egl, egl.eglGetCurrentDisplay())
-        val file = java.io.File.createTempFile("live-renderer", ".png", app.cacheDir)
-        val replacement = java.io.File.createTempFile("live-renderer-next", ".png", app.cacheDir)
-        try {
-            val bitmap = solidBitmap(Color.WHITE)
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            bitmap.recycle()
-            val loader = ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(file))
-            renderer.onSurfaceCreated(gl, config)
-            renderer.onSurfaceChanged(gl, SIZE, SIZE)
-            renderer.queueWallpaper(loader)
-            val staleUpload = checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS))
-            renderer.queueWallpaper(loader)
-            val activeUpload = checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS))
-            staleUpload()
-            assertEquals(0, renderRequests)
-            activeUpload()
-            renderer.onDrawFrame(gl)
-            android.os.SystemClock.sleep(com.anthonyla.paperize.core.constants.Constants.CROSSFADE_DURATION_MS.toLong() + 50L)
-            val requestsBeforeFinalFrame = renderRequests
-            renderer.onDrawFrame(gl)
-            assertEquals(requestsBeforeFinalFrame, renderRequests)
-            assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 253)
+        createRendererSurface()
+        val loader = pngLoader(solidBitmap(Color.WHITE))
+        renderer.queueWallpaper(loader)
+        val staleUpload = nextUpload()
+        renderer.queueWallpaper(loader)
+        val activeUpload = nextUpload()
+        staleUpload()
+        assertEquals(0, renderRequests)
+        activeUpload()
+        val requestsBeforeFade = renderRequests
+        renderer.onDrawFrame(gl)
+        assertTrue(renderRequests > requestsBeforeFade)
+        nowNanos += TimeUnit.MILLISECONDS.toNanos(Constants.CROSSFADE_DURATION_MS.toLong())
+        val requestsBeforeFinalFrame = renderRequests
+        renderer.onDrawFrame(gl)
+        assertEquals(requestsBeforeFinalFrame, renderRequests)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 253)
 
-            renderer.updateEffects(com.anthonyla.paperize.domain.model.WallpaperEffects(
-                enableBlur = true, blurPercentage = 50
-            ))
-            renderer.onDrawFrame(gl)
-            assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 253)
+        renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = 50))
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 253)
 
-            val red = solidBitmap(Color.RED)
-            replacement.outputStream().use { red.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            red.recycle()
-            renderer.queueWallpaper(ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(replacement)))
-            val uploadBeforeResize = checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS))
-            renderer.onSurfaceChanged(gl, SIZE, SIZE - 2)
-            uploadBeforeResize()
-            checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS)).invoke()
-            renderer.onDrawFrame(gl)
-            assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 253)
-            assertTrue(Color.green(readPixel(SIZE / 2, SIZE / 2)) <= 2)
+        renderer.queueWallpaper(pngLoader(solidBitmap(Color.RED)))
+        val uploadBeforeResize = nextUpload()
+        renderer.onSurfaceChanged(gl, SIZE, SIZE - 2)
+        uploadBeforeResize()
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 253)
+        assertTrue(Color.green(readPixel(SIZE / 2, SIZE / 2)) <= 2)
 
-            destroyGlContext()
-            createGlContext()
-            renderer.onSurfaceCreated(gl, config)
-            renderer.onSurfaceChanged(gl, SIZE, SIZE)
-            checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS)).invoke()
-            renderer.onDrawFrame(gl)
-            assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 253)
-            assertTrue(Color.green(readPixel(SIZE / 2, SIZE / 2)) <= 2)
-            GLUtil.checkGLError("recreated wallpaper surface")
-        } finally {
-            renderer.cancelLoading()
-            file.delete()
-            replacement.delete()
-        }
+        destroyGlContext()
+        createGlContext()
+        createRendererSurface()
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 253)
+        assertTrue(Color.green(readPixel(SIZE / 2, SIZE / 2)) <= 2)
+        GLUtil.checkGLError("recreated wallpaper surface")
     }
 
     @Test
     fun blurredFitBackgroundFillsTheBarsTheRightWayUpWithAndWithoutBlur() {
-        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val uploads = java.util.concurrent.LinkedBlockingQueue<() -> Unit>()
-        val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
-            override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
-            override fun requestRender() = Unit
-        })
-        val egl = javax.microedition.khronos.egl.EGLContext.getEGL() as javax.microedition.khronos.egl.EGL10
-        val gl = egl.eglGetCurrentContext().gl as javax.microedition.khronos.opengles.GL10
-        val config = com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser()
-            .chooseConfig(egl, egl.eglGetCurrentDisplay())
-        val file = java.io.File.createTempFile("fit-backdrop", ".png", app.cacheDir)
-        try {
-            // Wide image, red over blue, so Fit leaves bars above and below it.
-            val bitmap = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply {
-                eraseColor(Color.BLUE)
-                Canvas(this).drawRect(0f, 0f, SIZE * 2f, SIZE / 2f, android.graphics.Paint().apply { color = Color.RED })
-            }
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            bitmap.recycle()
-            renderer.onSurfaceCreated(gl, config)
-            renderer.onSurfaceChanged(gl, SIZE, SIZE)
-            renderer.updateScalingType(com.anthonyla.paperize.core.ScalingType.FIT)
-            renderer.queueWallpaper(
-                ContentUriImageLoader(
-                    app.contentResolver,
-                    android.net.Uri.fromFile(file),
-                    com.anthonyla.paperize.core.ScalingType.FIT
-                ),
-                skipCrossfade = true
-            )
-            checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS)).invoke()
-
-            renderer.onDrawFrame(gl)
-            assertEquals(Color.BLACK, readPixel(SIZE / 2, SIZE - 2))
-
-            renderer.updateBlurFitBackground(true)
-            renderer.onDrawFrame(gl)
-            assertTopRedBottomBlue()
-
-            renderer.updateEffects(com.anthonyla.paperize.domain.model.WallpaperEffects(enableBlur = true, blurPercentage = 10))
-            renderer.onDrawFrame(gl)
-            assertTopRedBottomBlue()
-
-            // A vignette over the whole screen leaves no seam where the picture meets the backdrop.
-            renderer.updateEffects(com.anthonyla.paperize.domain.model.WallpaperEffects(enableVignette = true, vignettePercentage = 100))
-            renderer.onDrawFrame(gl)
-            val inside = Color.red(readPixel(SIZE / 2, SIZE * 3 / 4 - 1))
-            val outside = Color.red(readPixel(SIZE / 2, SIZE * 3 / 4 + 1))
-            assertTrue("inside=$inside outside=$outside", kotlin.math.abs(inside - outside) <= 20)
-            GLUtil.checkGLError("blurred fit background")
-        } finally {
-            renderer.cancelLoading()
-            file.delete()
+        val bitmap = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.BLUE)
+            Canvas(this).drawRect(0f, 0f, SIZE * 2f, SIZE / 2f, Paint().apply { color = Color.RED })
         }
+        createRendererSurface()
+        renderer.updateScalingType(ScalingType.FIT)
+        renderer.queueWallpaper(pngLoader(bitmap, ScalingType.FIT), skipCrossfade = true)
+        nextUpload().invoke()
+
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.BLACK, readPixel(SIZE / 2, SIZE - 2))
+
+        renderer.updateBlurFitBackground(true)
+        renderer.onDrawFrame(gl)
+        assertTopRedBottomBlue()
+
+        renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = 10))
+        renderer.onDrawFrame(gl)
+        assertTopRedBottomBlue()
+
+        renderer.updateEffects(WallpaperEffects(enableVignette = true, vignettePercentage = 100))
+        renderer.onDrawFrame(gl)
+        val inside = Color.red(readPixel(SIZE / 2, SIZE * 3 / 4 - 1))
+        val outside = Color.red(readPixel(SIZE / 2, SIZE * 3 / 4 + 1))
+        assertTrue("inside=$inside outside=$outside", abs(inside - outside) <= 20)
+        GLUtil.checkGLError("blurred fit background")
     }
 
-    // glReadPixels counts rows from the bottom of the surface.
+    // glReadPixels rows start at the bottom
     private fun assertTopRedBottomBlue() {
         val top = readPixel(SIZE / 2, SIZE - 2)
         val bottom = readPixel(SIZE / 2, 1)
@@ -255,8 +230,8 @@ class LiveWallpaperShaderInstrumentedTest {
 
             drawEffects(program, texture, grayscale = 1f)
             val gray = readPixel(SIZE / 2, SIZE / 2)
-            assertTrue(kotlin.math.abs(Color.red(gray) - Color.green(gray)) <= 2)
-            assertTrue(kotlin.math.abs(Color.green(gray) - Color.blue(gray)) <= 2)
+            assertTrue(abs(Color.red(gray) - Color.green(gray)) <= 2)
+            assertTrue(abs(Color.green(gray) - Color.blue(gray)) <= 2)
 
             drawEffects(program, texture, adaptiveBrightness = 0.5f)
             val dimmed = readPixel(SIZE / 2, SIZE / 2)
@@ -297,44 +272,40 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun liveBlurSpreadsAnEdgeAsFarAsStaticBlur() {
-        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val uploads = java.util.concurrent.LinkedBlockingQueue<() -> Unit>()
-        val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
-            override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
-            override fun requestRender() = Unit
-        })
-        val egl = javax.microedition.khronos.egl.EGLContext.getEGL() as javax.microedition.khronos.egl.EGL10
-        val gl = egl.eglGetCurrentContext().gl as javax.microedition.khronos.opengles.GL10
-        val config = com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser()
-            .chooseConfig(egl, egl.eglGetCurrentDisplay())
-        val file = java.io.File.createTempFile("blur-edge", ".png", app.cacheDir)
-        val static = com.anthonyla.paperize.core.util.processBitmap(
+        val static = processBitmap(
             boundaryBitmap(horizontalBoundary = true), enableBlur = true, blurPercent = 100
         )
         try {
-            val edge = boundaryBitmap(horizontalBoundary = true)
-            file.outputStream().use { edge.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            edge.recycle()
-            renderer.onSurfaceCreated(gl, config)
-            renderer.onSurfaceChanged(gl, SIZE, SIZE)
-            renderer.updateEffects(com.anthonyla.paperize.domain.model.WallpaperEffects(enableBlur = true, blurPercentage = 100))
-            renderer.queueWallpaper(
-                ContentUriImageLoader(app.contentResolver, android.net.Uri.fromFile(file)),
-                skipCrossfade = true
-            )
-            checkNotNull(uploads.poll(5, java.util.concurrent.TimeUnit.SECONDS)).invoke()
+            createRendererSurface()
+            renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = 100))
+            renderer.queueWallpaper(pngLoader(boundaryBitmap(horizontalBoundary = true)), skipCrossfade = true)
+            nextUpload().invoke()
             renderer.onDrawFrame(gl)
 
             for (x in listOf(20, 24, 28, 36, 40, 44)) {
                 val live = Color.red(readPixel(x, SIZE / 2))
                 val expected = Color.red(static.getPixel(x, SIZE / 2))
-                assertTrue("x=$x live=$live static=$expected", kotlin.math.abs(live - expected) <= 16)
+                assertTrue("x=$x live=$live static=$expected", abs(live - expected) <= 16)
             }
         } finally {
-            renderer.cancelLoading()
             static.recycle()
-            file.delete()
         }
+    }
+
+    private fun createRendererSurface() {
+        val egl = KhronosEGLContext.getEGL() as EGL10
+        gl = egl.eglGetCurrentContext().gl as GL10
+        renderer.onSurfaceCreated(gl, WallpaperEglConfigChooser().chooseConfig(egl, egl.eglGetCurrentDisplay()))
+        renderer.onSurfaceChanged(gl, SIZE, SIZE)
+    }
+
+    private fun nextUpload() = checkNotNull(uploads.poll(5, TimeUnit.SECONDS))
+
+    private fun pngLoader(bitmap: Bitmap, scalingType: ScalingType = ScalingType.FILL): ContentUriImageLoader {
+        val file = File.createTempFile("live-renderer", ".png", app.cacheDir).also(files::add)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        return ContentUriImageLoader(app.contentResolver, Uri.fromFile(file), scalingType)
     }
 
     private fun drawEffects(
@@ -386,14 +357,21 @@ class LiveWallpaperShaderInstrumentedTest {
         val textureCoordinate = GLES20.glGetAttribLocation(program, "a_texCoord")
         GLES20.glEnableVertexAttribArray(position)
         GLES20.glEnableVertexAttribArray(textureCoordinate)
-        GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, floatBuffer(VERTICES))
+        GLES20.glVertexAttribPointer(
+            position,
+            2,
+            GLES20.GL_FLOAT,
+            false,
+            0,
+            GLGeometry.createFloatBuffer(GLGeometry.VERTICES)
+        )
         GLES20.glVertexAttribPointer(
             textureCoordinate,
             2,
             GLES20.GL_FLOAT,
             false,
             0,
-            floatBuffer(TEXTURE_COORDINATES)
+            GLGeometry.createFloatBuffer(GLGeometry.TEX_COORDS)
         )
     }
 
@@ -414,7 +392,7 @@ class LiveWallpaperShaderInstrumentedTest {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-        if (!bitmap.isRecycled) bitmap.recycle()
+        bitmap.recycle()
         return texture[0]
     }
 
@@ -442,18 +420,7 @@ class LiveWallpaperShaderInstrumentedTest {
             }
         }
 
-    private fun floatBuffer(values: FloatArray): FloatBuffer =
-        ByteBuffer.allocateDirect(values.size * Float.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
-            .apply {
-                put(values)
-                position(0)
-            }
-
     private companion object {
         const val SIZE = 64
-        val VERTICES = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
-        val TEXTURE_COORDINATES = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
     }
 }

@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.core.util
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
@@ -7,11 +8,13 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
 import java.io.File
+import kotlin.math.abs
+import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,7 +22,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WallpaperUtilInstrumentedTest {
 
-    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val context = ApplicationProvider.getApplicationContext<Context>()
     private val files = mutableListOf<File>()
 
     @After
@@ -32,7 +35,7 @@ class WallpaperUtilInstrumentedTest {
         val image = createJpeg(width = 1, height = 1000)
         val uri = Uri.fromFile(image)
         for (scaling in listOf(ScalingType.FIT, ScalingType.NONE)) {
-            val live = com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader(
+            val live = ContentUriImageLoader(
                 context.contentResolver, uri, scaling
             ).load(20, 20)
             assertNotNull(live)
@@ -40,12 +43,33 @@ class WallpaperUtilInstrumentedTest {
             assertEquals(if (scaling == ScalingType.FIT) 20 else 40, live?.height)
             live?.recycle()
 
-            val static = retrieveBitmap(context, uri, 20, 20, scaling)
+            val static = retrieveBitmap(context, uri, 20, 20, scaling, false, false)
             assertNotNull(static)
             assertEquals(20, static?.width)
             assertEquals(20, static?.height)
             static?.recycle()
         }
+    }
+
+    @Test
+    fun truncatedImagesOpenInBothDecodePaths() {
+        val source = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val random = Random(0)
+        source.setPixels(IntArray(64 * 64) { random.nextInt() }, 0, 64, 0, 0, 64, 64)
+        val image = createPng(source)
+        source.recycle()
+        image.writeBytes(image.readBytes().let { it.copyOf(it.size / 2) })
+        val uri = Uri.fromFile(image)
+
+        val static = retrieveBitmap(context, uri, 64, 64, ScalingType.FILL, false, false)
+        val live = ContentUriImageLoader(
+            context.contentResolver, uri, ScalingType.FILL
+        ).load(64, 64)
+
+        assertNotNull(static)
+        assertNotNull(live)
+        static?.recycle()
+        live?.recycle()
     }
 
     @Test
@@ -65,11 +89,11 @@ class WallpaperUtilInstrumentedTest {
             width = 20,
             height = 40,
             scaling = ScalingType.FILL,
-            preserveSourceOverflow = true
+            preserveSourceOverflow = true,
+            blurFitBackground = false
         )
 
-        // Rotated, the 20x40 source covers the canvas at scale 1. Unrotated, the 40x20 source
-        // would need scale 2 to cover the height and come back 80x40.
+        // Unrotated, the 40x20 source would come back 80x40
         assertNotNull(result)
         assertEquals(20, result?.width)
         assertEquals(40, result?.height)
@@ -86,7 +110,8 @@ class WallpaperUtilInstrumentedTest {
             width = 100,
             height = 200,
             scaling = ScalingType.FILL,
-            preserveSourceOverflow = true
+            preserveSourceOverflow = true,
+            blurFitBackground = false
         )
         val exactCanvas = retrieveBitmap(
             context = context,
@@ -94,7 +119,8 @@ class WallpaperUtilInstrumentedTest {
             width = 100,
             height = 200,
             scaling = ScalingType.FILL,
-            preserveSourceOverflow = false
+            preserveSourceOverflow = false,
+            blurFitBackground = false
         )
 
         assertEquals(400, scrolling?.width)
@@ -106,58 +132,34 @@ class WallpaperUtilInstrumentedTest {
     }
 
     @Test
-    fun everyStaticScalingModeProducesOneExactScreenCanvas() {
-        val image = createJpeg(width = 160, height = 90)
-
-        ScalingType.entries.forEach { scaling ->
-            val result = retrieveBitmap(
-                context = context,
-                wallpaperUri = Uri.fromFile(image),
-                width = 120,
-                height = 200,
-                scaling = scaling,
-                preserveSourceOverflow = false
-            )
-
-            assertNotNull("Expected a bitmap for $scaling", result)
-            assertEquals("Unexpected width for $scaling", 120, result?.width)
-            assertEquals("Unexpected height for $scaling", 200, result?.height)
-            result?.recycle()
+    fun fitAndNoneAreCentredOnTheCanvasWithTheBackdropOnlyBehindFit() {
+        val source = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.RED)
+            for (y in 0 until 40) for (x in 20 until 60) setPixel(x, y, Color.GREEN)
         }
-    }
+        val uri = Uri.fromFile(createPng(source))
+        source.recycle()
 
-    @Test
-    fun fallbackBitmapsUseTheRequestedScalingAndCenterCrop() {
-        ScalingType.entries.forEach { scaling ->
-            val source = mutableBitmap(80, 40, Color.RED)
-            for (y in 0 until 40) {
-                for (x in 20 until 60) source.setPixel(x, y, Color.GREEN)
+        for (scaling in listOf(ScalingType.FIT, ScalingType.NONE)) {
+            for (backdrop in listOf(false, true)) {
+                val case = "$scaling, backdrop $backdrop"
+                val result = checkNotNull(retrieveBitmap(context, uri, 40, 80, scaling, false, backdrop))
+                try {
+                    assertEquals(case, 40, result.width)
+                    assertEquals(case, 80, result.height)
+                    assertEquals(case, Color.GREEN, result.getPixel(20, 40))
+                    val side = if (scaling == ScalingType.FIT) Color.RED else Color.GREEN
+                    assertEquals(case, side, result.getPixel(2, 40))
+                    val top = result.getPixel(20, 0)
+                    if (scaling == ScalingType.FIT && backdrop) {
+                        assertTrue(case, Color.green(top) > 128)
+                    } else {
+                        assertEquals(case, Color.BLACK, top)
+                    }
+                } finally {
+                    result.recycle()
+                }
             }
-            val result = finalizeToCanvas(source, 40, 80, scaling)
-            try {
-                assertTrue(source.isRecycled)
-                assertEquals(40, result.width)
-                assertEquals(80, result.height)
-                assertEquals("Center for $scaling", Color.GREEN, result.getPixel(20, 40))
-                val top = if (scaling == ScalingType.FIT || scaling == ScalingType.NONE) Color.BLACK else Color.GREEN
-                assertEquals("Top for $scaling", top, result.getPixel(20, 0))
-                val side = if (scaling == ScalingType.FIT || scaling == ScalingType.STRETCH) Color.RED else Color.GREEN
-                assertEquals("Side for $scaling", side, result.getPixel(2, 40))
-            } finally {
-                result.recycle()
-            }
-        }
-    }
-
-    @Test
-    fun blurredFitBackgroundFillsTheBarsFromTheImage() {
-        val source = mutableBitmap(80, 40, Color.RED)
-        val result = finalizeToCanvas(source, 40, 80, ScalingType.FIT, blurFitBackground = true)
-        try {
-            assertEquals(Color.RED, result.getPixel(20, 0))
-            assertEquals(Color.RED, result.getPixel(20, 40))
-        } finally {
-            result.recycle()
         }
     }
 
@@ -182,49 +184,27 @@ class WallpaperUtilInstrumentedTest {
     }
 
     @Test
-    fun disabledStaticEffectsLeaveBitmapUntouched() {
-        val source = mutableBitmap(32, 32, Color.rgb(240, 80, 20))
+    fun combinedStaticEffectsAllApply() {
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 96) for (x in 0 until 96) source.setPixel(x, y, if (x < 48) Color.BLACK else Color.RED)
 
         val result = processBitmap(
             source = source,
-            enableDarken = false,
-            darkenPercent = 100,
-            enableBlur = false,
-            blurPercent = 100,
-            enableVignette = false,
-            vignettePercent = 100,
-            enableGrayscale = false,
-            grayscalePercent = 100
-        )
-
-        assertSame(source, result)
-        assertEquals(Color.rgb(240, 80, 20), result.getPixel(16, 16))
-        result.recycle()
-    }
-
-    @Test
-    fun staticDarkenAndGrayscaleEffectsChangePixels() {
-        val white = mutableBitmap(32, 32, Color.WHITE)
-        val darkened = processBitmap(
-            source = white,
             enableDarken = true,
-            darkenPercent = 100
-        )
-        assertTrue(Color.red(darkened.getPixel(16, 16)) <= 2)
-        if (darkened !== white) white.recycle()
-        darkened.recycle()
-
-        val red = mutableBitmap(32, 32, Color.RED)
-        val grayscale = processBitmap(
-            source = red,
+            darkenPercent = 50,
+            enableBlur = true,
+            blurPercent = 60,
             enableGrayscale = true,
             grayscalePercent = 100
         )
-        val grayPixel = grayscale.getPixel(16, 16)
-        assertTrue(kotlin.math.abs(Color.red(grayPixel) - Color.green(grayPixel)) <= 2)
-        assertTrue(kotlin.math.abs(Color.green(grayPixel) - Color.blue(grayPixel)) <= 2)
-        if (grayscale !== red) red.recycle()
-        grayscale.recycle()
+
+        val side = result.getPixel(95, 48)
+        val boundary = result.getPixel(48, 48)
+        assertTrue("Not gray: ${Integer.toHexString(side)}", abs(Color.red(side) - Color.green(side)) <= 2)
+        assertTrue("Not darkened: ${Integer.toHexString(side)}", Color.red(side) in 15..40)
+        assertTrue("Not blurred: ${Integer.toHexString(boundary)}", Color.red(boundary) in 2 until Color.red(side) - 2)
+        source.recycle()
+        result.recycle()
     }
 
     @Test
@@ -243,27 +223,6 @@ class WallpaperUtilInstrumentedTest {
         result.recycle()
     }
 
-    @Test
-    fun staticBlurSoftensSharpBoundary() {
-        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        for (y in 0 until source.height) {
-            for (x in 0 until source.width) {
-                source.setPixel(x, y, if (x < 48) Color.BLACK else Color.WHITE)
-            }
-        }
-
-        val result = processBitmap(
-            source = source,
-            enableBlur = true,
-            blurPercent = 60
-        )
-
-        val boundary = Color.red(result.getPixel(48, 48))
-        assertTrue("Expected blurred boundary, got $boundary", boundary in 2..253)
-        if (result !== source) source.recycle()
-        result.recycle()
-    }
-
     private fun mutableBitmap(width: Int, height: Int, color: Int): Bitmap =
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
             eraseColor(color)
@@ -278,6 +237,15 @@ class WallpaperUtilInstrumentedTest {
             check(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output))
         }
         bitmap.recycle()
+        return file
+    }
+
+    private fun createPng(bitmap: Bitmap): File {
+        val file = File.createTempFile("paperize-test-", ".png", context.cacheDir)
+        files += file
+        file.outputStream().use { output ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+        }
         return file
     }
 }

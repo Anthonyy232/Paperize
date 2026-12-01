@@ -2,15 +2,16 @@ package com.anthonyla.paperize.service.wallpaper
 
 import android.app.WallpaperManager
 import android.graphics.Bitmap
+import android.util.Log
 import com.anthonyla.paperize.core.EmptyAlbumException
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.core.util.setBitmapChecked
 import com.anthonyla.paperize.domain.model.PreparedWallpaper
 import com.anthonyla.paperize.domain.model.ScheduleSettings
-import com.anthonyla.paperize.domain.repository.SettingsRepository
+import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
-import com.anthonyla.paperize.domain.usecase.ReapplyEffectsUseCase
 import com.anthonyla.paperize.service.LiveWallpaperReload
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -18,58 +19,66 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-data class WallpaperChangeOutcome(val changed: Boolean = false, val emptyAlbum: Boolean = false)
+data class WallpaperChangeOutcome(
+    val changed: Boolean = false,
+    val emptyAlbums: Set<String> = emptySet(),
+    val failed: Boolean = false
+)
 
-/** Call while holding WallpaperChangeLock so applying and resetting schedules stay ordered. */
+/** Only while holding WallpaperChangeLock, so applies and schedule resets stay ordered. */
 class WallpaperController @Inject constructor(
     private val wallpaperManager: WallpaperManager,
     private val prepare: ChangeWallpaperUseCase,
-    private val render: ReapplyEffectsUseCase,
-    private val settingsRepository: SettingsRepository,
     private val liveWallpaperReload: LiveWallpaperReload
 ) {
-    suspend fun change(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome = when (screen) {
-        ScreenType.LIVE -> {
-            liveWallpaperReload.request()
-            WallpaperChangeOutcome(changed = true)
-        }
-        ScreenType.HOME, ScreenType.LOCK -> changeSelected(settings.albumId(screen), screen)
-        ScreenType.BOTH -> {
-            val home = settings.homeAlbumId
-            if (home != null && home == settings.lockAlbumId && !settings.separateSchedules) {
-                changeSynchronized(home, settings)
-            } else {
-                combine(changeSelected(home, ScreenType.HOME), changeSelected(settings.lockAlbumId, ScreenType.LOCK))
+    suspend fun change(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome {
+        return when {
+            screen == ScreenType.LIVE -> {
+                liveWallpaperReload.request()
+                WallpaperChangeOutcome(changed = true)
             }
+            screen == ScreenType.BOTH && screen in settings.activeScreens(WallpaperMode.STATIC) ->
+                attempt(screen) { changeSynchronized(settings.albumId(screen)!!, settings) }
+            else -> attemptEach(screen.staticScreens()) { changeSelected(settings.albumId(it), it, settings) }
         }
     }
 
-    private suspend fun changeSelected(albumId: String?, screen: ScreenType): WallpaperChangeOutcome {
+    private suspend fun changeSelected(
+        albumId: String?,
+        screen: ScreenType,
+        settings: ScheduleSettings
+    ): WallpaperChangeOutcome {
         if (albumId == null) return WallpaperChangeOutcome()
-        val prepared = prepareOrDisable(albumId, screen) ?: return WallpaperChangeOutcome(emptyAlbum = true)
+        val prepared = prepareOrNull(albumId, screen, settings)
+            ?: return WallpaperChangeOutcome(emptyAlbums = setOf(albumId))
         applyPrepared(prepared, screen)
         return WallpaperChangeOutcome(changed = true)
     }
 
     private suspend fun changeSynchronized(albumId: String, settings: ScheduleSettings): WallpaperChangeOutcome {
-        val prepared = prepareOrDisable(albumId, ScreenType.BOTH) ?: return WallpaperChangeOutcome(emptyAlbum = true)
+        val prepared = prepareOrNull(albumId, ScreenType.HOME, settings)
+            ?: return WallpaperChangeOutcome(emptyAlbums = setOf(albumId))
         if (settings.sameStaticPresentation()) {
             applyPrepared(prepared, ScreenType.BOTH)
-        } else {
-            applyPrepared(prepared, ScreenType.HOME)
-            val lockBitmap = render(albumId, ScreenType.LOCK, prepared.wallpaperId)
-            applyBitmap(lockBitmap, ScreenType.LOCK) { prepare.complete(prepared, ScreenType.LOCK) }
+            return WallpaperChangeOutcome(changed = true)
         }
-        return WallpaperChangeOutcome(changed = true)
+        applyPrepared(prepared, ScreenType.HOME)
+        val lockOutcome = attempt(ScreenType.LOCK) {
+            val lockBitmap = renderOrThrow(prepared.wallpaper, ScreenType.LOCK, settings)
+            applyBitmap(lockBitmap, ScreenType.LOCK) { prepare.complete(prepared, ScreenType.LOCK) }
+            WallpaperChangeOutcome(changed = true)
+        }
+        return combine(WallpaperChangeOutcome(changed = true), lockOutcome)
     }
 
-    private suspend fun prepareOrDisable(albumId: String, screen: ScreenType): PreparedWallpaper? {
-        try {
-            return prepare(albumId, if (screen == ScreenType.BOTH) ScreenType.HOME else screen)
-        } catch (_: EmptyAlbumException) {
-            settingsRepository.clearEmptyAlbumSelection(albumId, screen)
-            return null
-        }
+    private suspend fun prepareOrNull(
+        albumId: String,
+        screen: ScreenType,
+        settings: ScheduleSettings
+    ): PreparedWallpaper? = try {
+        prepare(albumId, screen, settings)
+    } catch (_: EmptyAlbumException) {
+        null
     }
 
     private suspend fun applyPrepared(prepared: PreparedWallpaper, screen: ScreenType) {
@@ -78,7 +87,7 @@ class WallpaperController @Inject constructor(
             currentCoroutineContext().ensureActive()
             wallpaperManager.setBitmapChecked(prepared.bitmap, screen.flags())
             accepted = true
-            // Once Android accepts the bitmap, cancellation must not leave our current item stale.
+            // Applied: cancellation must not leave the record stale
             withContext(NonCancellable) {
                 screen.staticScreens().forEach { prepare.complete(prepared, it) }
             }
@@ -91,40 +100,53 @@ class WallpaperController @Inject constructor(
     }
 
     suspend fun applySpecific(
-        albumId: String,
-        wallpaperId: String,
+        wallpaper: Wallpaper,
         screen: ScreenType,
         settings: ScheduleSettings,
         startSequenceHere: Boolean
-    ) {
+    ): WallpaperChangeOutcome {
         val targets = if (screen == ScreenType.BOTH && !settings.sameStaticPresentation()) {
             listOf(ScreenType.HOME, ScreenType.LOCK)
         } else listOf(screen)
-        for (target in targets) {
+        return attemptEach(targets) { target ->
             val renderScreen = if (target == ScreenType.BOTH) ScreenType.HOME else target
-            val bitmap = render(albumId, renderScreen, wallpaperId)
+            val bitmap = renderOrThrow(wallpaper, renderScreen, settings)
             applyBitmap(bitmap, target) {
                 target.staticScreens().forEach {
-                    prepare.completeSpecific(albumId, it, wallpaperId, settings.shuffleEnabled, startSequenceHere)
+                    prepare.completeSpecific(wallpaper.albumId, it, wallpaper.id, settings.shuffleEnabled, startSequenceHere)
                 }
             }
+            WallpaperChangeOutcome(changed = true)
         }
     }
 
     suspend fun reapply(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome {
         if (screen == ScreenType.LIVE) return WallpaperChangeOutcome()
-        var outcome = WallpaperChangeOutcome()
-        for (target in screen.staticScreens()) {
-            val albumId = settings.albumId(target) ?: continue
-            val bitmap = runCatchingCancellable { render(albumId, target) }.getOrNull()
-            val result = if (bitmap == null) changeSelected(albumId, target) else {
+        return attemptEach(screen.staticScreens()) { target ->
+            val albumId = settings.albumId(target) ?: return@attemptEach WallpaperChangeOutcome()
+            val bitmap = prepare.renderCurrent(albumId, target, settings)
+            if (bitmap == null) changeSelected(albumId, target, settings) else {
                 applyBitmap(bitmap, target)
                 WallpaperChangeOutcome(changed = true)
             }
-            outcome = combine(outcome, result)
         }
-        return outcome
     }
+
+    private suspend fun attemptEach(
+        screens: List<ScreenType>,
+        action: suspend (ScreenType) -> WallpaperChangeOutcome
+    ): WallpaperChangeOutcome = screens.map { attempt(it) { action(it) } }.reduce(::combine)
+
+    private suspend fun attempt(
+        screen: ScreenType,
+        action: suspend () -> WallpaperChangeOutcome
+    ): WallpaperChangeOutcome = runCatchingCancellable { action() }.getOrElse { e ->
+        Log.e(TAG, "Error changing $screen wallpaper", e)
+        WallpaperChangeOutcome(failed = true)
+    }
+
+    private suspend fun renderOrThrow(wallpaper: Wallpaper, screen: ScreenType, settings: ScheduleSettings): Bitmap =
+        prepare.render(wallpaper, screen, settings) ?: error("Unreadable wallpaper ${wallpaper.uri}")
 
     private suspend fun applyBitmap(bitmap: Bitmap, screen: ScreenType, onApplied: suspend () -> Unit = {}) {
         try {
@@ -137,11 +159,13 @@ class WallpaperController @Inject constructor(
     }
 
     private fun combine(first: WallpaperChangeOutcome, second: WallpaperChangeOutcome) = WallpaperChangeOutcome(
-        changed = first.changed || second.changed, emptyAlbum = first.emptyAlbum || second.emptyAlbum
+        changed = first.changed || second.changed,
+        emptyAlbums = first.emptyAlbums + second.emptyAlbums,
+        failed = first.failed || second.failed
     )
 
     private fun ScheduleSettings.sameStaticPresentation() =
-        homeEffects == lockEffects && homeScalingType == lockScalingType && !homeScrollingEnabled
+        homeEffects == lockEffects && !homeScrollingEnabled
 
     private fun ScreenType.staticScreens() = if (this == ScreenType.BOTH) listOf(ScreenType.HOME, ScreenType.LOCK) else listOf(this)
 
@@ -150,5 +174,9 @@ class WallpaperController @Inject constructor(
         ScreenType.LOCK -> WallpaperManager.FLAG_LOCK
         ScreenType.BOTH -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
         ScreenType.LIVE -> error("Live wallpaper is applied by its engine")
+    }
+
+    private companion object {
+        const val TAG = "WallpaperController"
     }
 }

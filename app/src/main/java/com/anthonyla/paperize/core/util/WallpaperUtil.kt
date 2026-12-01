@@ -28,10 +28,8 @@ import android.util.Size
 import android.view.Display
 import android.view.WindowManager
 import android.view.WindowMetrics
-import androidx.compose.ui.util.fastRoundToInt
 import androidx.core.graphics.scale
 import com.anthonyla.paperize.core.ScalingType
-import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.constants.Constants
 import kotlin.math.hypot
 
@@ -39,31 +37,33 @@ private const val TAG = "WallpaperUtil"
 private const val BUILT_IN_DISPLAY_CATEGORY =
     "android.hardware.display.category.BUILT_IN_DISPLAYS"
 
+private const val BACKDROP_MAX_SIZE = 64
+private const val BACKDROP_BLUR_PERCENT = 25
+
+private const val VIGNETTE_DIVISOR = 150f
+private const val VIGNETTE_MIN_RADIUS = 1f  // guards against zero-radius RadialGradient crash
+private const val VIGNETTE_INNER_ALPHA = 0.1f
+private const val VIGNETTE_OUTER_ALPHA = 0.8f
+private val VIGNETTE_GRADIENT_POSITIONS = floatArrayOf(0f, 0.7f, 1f)
+
 fun getDeviceScreenSize(context: Context): Size {
     val windowManager = context.getSystemService(WindowManager::class.java)
     val metrics: WindowMetrics = windowManager.currentWindowMetrics
     val currentWindow = metrics.bounds.width() to metrics.bounds.height()
 
-    // Display.Mode dimensions are reported in the panel's natural orientation. Prefer them
-    // over currentWindowMetrics so a scheduled change while a landscape game is foregrounded
-    // cannot permanently rotate and over-crop the wallpaper bitmap.
+    // Modes keep the panel's natural orientation; window metrics rotate with a landscape game
     val displayManager = context.getSystemService(DisplayManager::class.java)
-    val builtInDisplays = displayManager
-        ?.getDisplays(BUILT_IN_DISPLAY_CATEGORY)
-        .orEmpty()
+    val builtInDisplays = displayManager.getDisplays(BUILT_IN_DISPLAY_CATEGORY)
     val candidateDisplays = if (builtInDisplays.isNotEmpty()) {
-        // Android 17+ returns all built-in panels, including currently inactive panels.
+        // Android 17+, inactive panels included
         builtInDisplays.asSequence()
     } else {
-        // Compatibility fallback for releases where the built-in category is unknown.
-        // Exclude presentation and app-owned virtual displays.
-        displayManager?.displays
-            ?.asSequence()
-            ?.filter { display ->
+        displayManager.displays
+            .asSequence()
+            .filter { display ->
                 display.flags and Display.FLAG_PRESENTATION == 0 &&
                     display.flags and Display.FLAG_PRIVATE == 0
             }
-            .orEmpty()
     }
     val supportedModes = candidateDisplays
         .flatMap { display ->
@@ -95,31 +95,16 @@ internal fun selectLargestDisplayDimensions(
         )
     )
 
-/**
- * Whether a static wallpaper should retain source overflow for launcher-managed scrolling.
- *
- * FIT/STRETCH/NONE use an exact launcher canvas so Android cannot rescale them into FILL.
- */
-internal fun usesLauncherManagedScrolling(
-    screenType: ScreenType,
-    scaling: ScalingType,
-    scrollingEnabled: Boolean
-): Boolean =
-    scrollingEnabled &&
-        (screenType == ScreenType.HOME ||
-        screenType == ScreenType.BOTH) &&
-        scaling == ScalingType.FILL
-
 fun retrieveBitmap(
     context: Context,
     wallpaperUri: Uri,
     width: Int,
     height: Int,
-    scaling: ScalingType = ScalingType.FIT,
-    preserveSourceOverflow: Boolean = false,
-    blurFitBackground: Boolean = false
+    scaling: ScalingType,
+    preserveSourceOverflow: Boolean,
+    blurFitBackground: Boolean
 ): Bitmap? {
-    // ImageDecoder applies EXIF orientation and reports dimensions after it.
+    // EXIF orientation already applied by ImageDecoder
     val bitmap = try {
         val source = ImageDecoder.createSource(context.contentResolver, wallpaperUri)
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -127,12 +112,12 @@ fun retrieveBitmap(
                 info.size.width, info.size.height, width, height, scaling
             )
             decoder.setTargetSize(targetW, targetH)
-            // Crop during decode to avoid allocating fill-scale overflow.
+            // Cropped while decoding, so the overflow is never allocated
             if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
                 (targetW > width || targetH > height)
             ) {
-                val cropX = ((targetW - width) / 2).coerceAtLeast(0)
-                val cropY = ((targetH - height) / 2).coerceAtLeast(0)
+                val cropX = (targetW - width) / 2
+                val cropY = (targetH - height) / 2
                 decoder.setCrop(Rect(cropX, cropY, cropX + width, cropY + height))
             }
 
@@ -141,99 +126,49 @@ fun retrieveBitmap(
             decoder.setOnPartialImageListener { true }
         }
     } catch (e: Exception) {
-        Log.w(TAG, "Could not decode $wallpaperUri: $e")
+        Log.w(TAG, "Could not decode $wallpaperUri", e)
         null
     } catch (e: OutOfMemoryError) {
-        Log.e(TAG, "OOM during retrieveBitmap for $wallpaperUri: $e")
+        Log.e(TAG, "OOM during retrieveBitmap for $wallpaperUri", e)
         null
     }
 
-    // An exact canvas prevents the launcher from undoing the selected scaling mode.
-    return bitmap?.let {
-        if (preserveSourceOverflow && scaling == ScalingType.FILL) {
-            scaleToFillPreservingOverflow(it, width, height)
-        } else {
-            finalizeToCanvas(it, width, height, scaling, blurFitBackground)
-        }
-    }
+    // Exact canvas, or the launcher rescales FIT and NONE
+    if (bitmap == null || scaling == ScalingType.FILL || scaling == ScalingType.STRETCH) return bitmap
+    return centerOnCanvas(bitmap, width, height, blurredBackdrop = scaling == ScalingType.FIT && blurFitBackground)
 }
 
-/**
- * Scale [source] just enough to cover one screen while retaining any overflow.
- *
- * The returned bitmap may be wider than [width] or taller than [height]. That overflow is what a
- * launcher uses to scroll a static wallpaper without moving past the source image's real edge.
- */
-private fun scaleToFillPreservingOverflow(
-    source: Bitmap,
-    width: Int,
-    height: Int
-): Bitmap {
-    val scale = maxOf(
-        width.toFloat() / source.width,
-        height.toFloat() / source.height
-    )
-    val targetW = (source.width * scale).fastRoundToInt()
-    val targetH = (source.height * scale).fastRoundToInt()
-    if (targetW == source.width && targetH == source.height) return source
-
-    val scaled = source.scale(targetW, targetH)
-    if (scaled !== source) source.recycle()
-    return scaled
-}
-
-/** Render the decoded bitmap onto the requested canvas; consumes [source]. */
-internal fun finalizeToCanvas(
-    source: Bitmap,
-    canvasW: Int,
-    canvasH: Int,
-    scaling: ScalingType,
-    blurFitBackground: Boolean = false
-): Bitmap {
+private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBackdrop: Boolean): Bitmap {
     if (source.width == canvasW && source.height == canvasH) return source
     fun centered(width: Float, height: Float) =
         RectF((canvasW - width) / 2f, (canvasH - height) / 2f, (canvasW + width) / 2f, (canvasH + height) / 2f)
-    fun scaled(bitmap: Bitmap, mode: ScalingType): RectF {
-        if (mode == ScalingType.STRETCH) return centered(canvasW.toFloat(), canvasH.toFloat())
-        val widthRatio = canvasW.toFloat() / bitmap.width
-        val heightRatio = canvasH.toFloat() / bitmap.height
-        val scale = when (mode) {
-            ScalingType.FILL -> maxOf(widthRatio, heightRatio)
-            ScalingType.FIT -> minOf(widthRatio, heightRatio)
-            ScalingType.NONE, ScalingType.STRETCH -> 1f
-        }
-        return centered(bitmap.width * scale, bitmap.height * scale)
-    }
     val result = createBitmap(canvasW, canvasH)
     val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     Canvas(result).apply {
-        if (scaling == ScalingType.FIT && blurFitBackground) {
+        if (blurredBackdrop) {
             val backdrop = createBlurredBackdrop(source)
-            drawBitmap(backdrop, null, scaled(backdrop, ScalingType.FILL), paint)
+            val cover = maxOf(canvasW.toFloat() / backdrop.width, canvasH.toFloat() / backdrop.height)
+            drawBitmap(backdrop, null, centered(backdrop.width * cover, backdrop.height * cover), paint)
             backdrop.recycle()
         } else {
             drawColor(Color.BLACK)
         }
-        drawBitmap(source, null, scaled(source, scaling), paint)
+        drawBitmap(source, null, centered(source.width.toFloat(), source.height.toFloat()), paint)
     }
     source.recycle()
     return result
 }
 
-/**
- * A blurred copy of [source] at most [Constants.BACKDROP_MAX_SIZE] pixels across, meant to be
- * stretched over the screen. Halving step by step averages every pixel; a single large downscale
- * samples only a few and turns detailed images into noise.
- */
+/** Halved stepwise: one large downscale leaves noise. */
 fun createBlurredBackdrop(source: Bitmap): Bitmap {
     var small = source
-    while (maxOf(small.width, small.height) > Constants.BACKDROP_MAX_SIZE) {
+    while (maxOf(small.width, small.height) > BACKDROP_MAX_SIZE) {
         val half = small.scale(maxOf(1, small.width / 2), maxOf(1, small.height / 2))
         if (small !== source) small.recycle()
         small = half
     }
     if (small === source) small = source.copy(Bitmap.Config.ARGB_8888, false)
-    val blurred = processBitmap(small, enableBlur = true, blurPercent = Constants.BACKDROP_BLUR_PERCENT)
+    val blurred = processBitmap(small, enableBlur = true, blurPercent = BACKDROP_BLUR_PERCENT)
     if (blurred !== small) small.recycle()
     return blurred
 }
@@ -242,31 +177,24 @@ private fun drawVignette(canvas: Canvas, width: Int, height: Int, percent: Int) 
     val centerX = width / 2f
     val centerY = height / 2f
     val radius = (hypot(centerX, centerY) *
-        (1 - percent.coerceIn(0, 100) / Constants.VIGNETTE_DIVISOR))
-        .coerceAtLeast(Constants.VIGNETTE_MIN_RADIUS)
+        (1 - percent / VIGNETTE_DIVISOR))
+        .coerceAtLeast(VIGNETTE_MIN_RADIUS)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = RadialGradient(
             centerX, centerY, radius,
             intArrayOf(
                 Color.TRANSPARENT,
-                Color.argb((Constants.VIGNETTE_INNER_ALPHA * 255).toInt(), 0, 0, 0),
-                Color.argb((Constants.VIGNETTE_OUTER_ALPHA * 255).toInt(), 0, 0, 0)
+                Color.argb((VIGNETTE_INNER_ALPHA * 255).toInt(), 0, 0, 0),
+                Color.argb((VIGNETTE_OUTER_ALPHA * 255).toInt(), 0, 0, 0)
             ),
-            Constants.VIGNETTE_GRADIENT_POSITIONS, Shader.TileMode.CLAMP
+            VIGNETTE_GRADIENT_POSITIONS, Shader.TileMode.CLAMP
         )
     }
     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
 }
 
-fun adjustBitmapBrightness(source: Bitmap, brightnessFactor: Float): Bitmap {
-    if (brightnessFactor == 1.0f) return source
-    if (!source.isMutable) {
-        Log.w(TAG, "adjustBitmapBrightness received an immutable bitmap. Returning a copy.")
-        val mutableCopy = source.copy(source.config ?: Bitmap.Config.ARGB_8888, true)
-        // Do not recycle source here — caller owns the lifecycle and handles recycling
-        return adjustBitmapBrightness(mutableCopy, brightnessFactor)
-    }
-
+private fun adjustBitmapBrightness(source: Bitmap, brightnessFactor: Float) {
+    if (brightnessFactor == 1.0f) return
     val paint = Paint().apply {
         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
             setScale(brightnessFactor, brightnessFactor, brightnessFactor, 1f)
@@ -274,16 +202,15 @@ fun adjustBitmapBrightness(source: Bitmap, brightnessFactor: Float): Bitmap {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
     }
     Canvas(source).drawBitmap(source, 0f, 0f, paint)
-    return source
 }
 
 fun getAdaptiveBrightnessMultiplier(context: Context, brightness: Float): Float {
     return BrightnessCalculator.getAdaptiveMultiplier(context.resources.configuration.isNightModeActive, brightness)
 }
 
-fun adaptiveBrightnessAdjustment(context: Context, source: Bitmap): Bitmap {
+fun adaptiveBrightnessAdjustment(context: Context, source: Bitmap) {
     val brightness = BrightnessCalculator.calculateBitmapBrightness(source)
-    return adjustBitmapBrightness(source, getAdaptiveBrightnessMultiplier(context, brightness))
+    adjustBitmapBrightness(source, getAdaptiveBrightnessMultiplier(context, brightness))
 }
 
 fun processBitmap(
@@ -312,9 +239,9 @@ fun processBitmap(
             hasGrayscale, grayscalePercent
         )
     } catch (e: Exception) {
-        Log.w(TAG, "GPU effects pipeline failed, falling back to CPU: $e")
+        Log.w(TAG, "GPU effects pipeline failed, falling back to CPU", e)
     } catch (e: OutOfMemoryError) {
-        Log.w(TAG, "OOM in GPU effects pipeline, falling back to CPU: $e")
+        Log.w(TAG, "OOM in GPU effects pipeline, falling back to CPU", e)
     }
 
     return processBitmapCpu(
@@ -325,12 +252,6 @@ fun processBitmap(
     )
 }
 
-/**
- * GPU-accelerated effects pipeline.
- *
- * Chains darken, blur, and grayscale as [RenderEffect]s on a single [RenderNode],
- * draws the vignette overlay on the same canvas, and reads back the result once.
- */
 private fun processBitmapGpu(
     source: Bitmap,
     hasDarken: Boolean, darkenPercent: Int,
@@ -353,39 +274,22 @@ private fun processBitmapGpu(
         hardwareRenderer.setContentRoot(renderNode)
         renderNode.setPosition(0, 0, w, h)
 
-        var effect: RenderEffect? = null
-
-        if (hasDarken) {
-            val factor = (100 - darkenPercent.coerceIn(0, 100)) / 100f
-            val cm = ColorMatrix().apply { setScale(factor, factor, factor, 1f) }
-            val darkenEffect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
-            effect = darkenEffect
-        }
-
-        if (hasBlur) {
-            val radius = (blurPercent.coerceIn(0, 100) / 100f) * Constants.MAX_BLUR_RADIUS
-            val blurEffect = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-            effect = if (effect != null) {
-                RenderEffect.createChainEffect(blurEffect, effect)
-            } else {
-                blurEffect
+        val effects = buildList {
+            if (hasDarken) {
+                val factor = (100 - darkenPercent) / 100f
+                val matrix = ColorMatrix().apply { setScale(factor, factor, factor, 1f) }
+                add(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)))
+            }
+            if (hasBlur) {
+                val radius = (blurPercent / 100f) * Constants.MAX_BLUR_RADIUS
+                add(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+            }
+            if (hasGrayscale) {
+                val matrix = ColorMatrix().apply { setSaturation(1 - grayscalePercent / 100f) }
+                add(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)))
             }
         }
-
-        if (hasGrayscale) {
-            val factor = grayscalePercent.coerceIn(0, 100) / 100f
-            val cm = ColorMatrix().apply { setSaturation(1 - factor) }
-            val gsEffect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
-            effect = if (effect != null) {
-                RenderEffect.createChainEffect(gsEffect, effect)
-            } else {
-                gsEffect
-            }
-        }
-
-        if (effect != null) {
-            renderNode.setRenderEffect(effect)
-        }
+        renderNode.setRenderEffect(effects.reduceOrNull { inner, outer -> RenderEffect.createChainEffect(outer, inner) })
 
         val canvas = renderNode.beginRecording()
         canvas.drawBitmap(source, 0f, 0f, null)
@@ -417,24 +321,20 @@ private fun processBitmapGpu(
     }
 }
 
-/**
- * Fallback when the GPU pipeline fails. Darken, grayscale and vignette are plain canvas
- * operations; blur requires [RenderEffect], so it is skipped here.
- */
+/** Fallback for a failed GPU pipeline; no blur, which needs [RenderEffect]. */
 private fun processBitmapCpu(
     source: Bitmap,
     hasDarken: Boolean, darkenPercent: Int,
     hasVignette: Boolean, vignettePercent: Int,
     hasGrayscale: Boolean, grayscalePercent: Int
 ): Bitmap {
-    // The caller owns and recycles [source] if a copy is returned.
     val result = if (source.isMutable) source else source.copy(source.config ?: Bitmap.Config.ARGB_8888, true)
     val canvas = Canvas(result)
     if (hasDarken || hasGrayscale) {
         val colorMatrix = ColorMatrix()
-        if (hasGrayscale) colorMatrix.setSaturation(1 - grayscalePercent.coerceIn(0, 100) / 100f)
+        if (hasGrayscale) colorMatrix.setSaturation(1 - grayscalePercent / 100f)
         if (hasDarken) {
-            val factor = (100 - darkenPercent.coerceIn(0, 100)) / 100f
+            val factor = (100 - darkenPercent) / 100f
             colorMatrix.postConcat(ColorMatrix().apply { setScale(factor, factor, factor, 1f) })
         }
         val paint = Paint().apply {

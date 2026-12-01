@@ -3,7 +3,6 @@
 package com.anthonyla.paperize.service.worker
 
 import android.content.Context
-import android.util.Log
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.Operation
 import androidx.work.PeriodicWorkRequest
@@ -15,7 +14,6 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
-import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -23,7 +21,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlinx.coroutines.test.runTest
 
 class WallpaperSchedulerTest {
     private val context = mockk<Context>()
@@ -36,9 +33,7 @@ class WallpaperSchedulerTest {
     @Before
     fun setUp() {
         mockkObject(WorkManager.Companion)
-        mockkStatic(Log::class)
         every { WorkManager.getInstance(context) } returns workManager
-        every { Log.d(any(), any()) } returns 0
         every { workManager.enqueueUniquePeriodicWork(any(), any(), any()) } answers {
             enqueued += Triple(firstArg(), secondArg(), thirdArg())
             operation
@@ -53,9 +48,24 @@ class WallpaperSchedulerTest {
     @After
     fun tearDown() = unmockkAll()
 
-    @Test fun `missing required album cancels every schedule including refresh`() = runTest {
+    @Test
+    fun `a screen without an album leaves the other screen on its own schedule`() {
         scheduler.updateSchedules(
-            ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "home"),
+            ScheduleSettings(
+                enableChanger = true, separateSchedules = true, homeEnabled = true, lockEnabled = true, lockAlbumId = "lock",
+                homeIntervalMinutes = 30, lockIntervalMinutes = 90
+            ),
+            WallpaperMode.STATIC
+        )
+        assertEquals(listOf(Constants.WORK_NAME_LOCK, Constants.WORK_NAME_REFRESH), enqueued.map { it.first })
+        assertEquals(TimeUnit.MINUTES.toMillis(90), enqueued.first().third.workSpec.intervalDuration)
+        assertEquals(setOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), cancelled.toSet())
+    }
+
+    @Test
+    fun `no selected album cancels every schedule including refresh`() {
+        scheduler.updateSchedules(
+            ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true),
             WallpaperMode.STATIC
         )
         assertTrue(enqueued.isEmpty())
@@ -63,7 +73,8 @@ class WallpaperSchedulerTest {
             Constants.WORK_NAME_LIVE, Constants.WORK_NAME_REFRESH), cancelled.toSet())
     }
 
-    @Test fun `short live intervals cancel static jobs and keep only library refresh`() = runTest {
+    @Test
+    fun `short live intervals cancel static jobs and keep only library refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, liveAlbumId = "live", liveIntervalMinutes = 1),
             WallpaperMode.LIVE, onlyIfNotScheduled = true
@@ -75,71 +86,23 @@ class WallpaperSchedulerTest {
     }
 
     @Test
-    fun `manual resets defer the next run for a full interval for every target`() {
-        val intervalMillis = TimeUnit.MINUTES.toMillis(60)
-        ScreenType.entries.forEach { screen ->
-            val enqueueTime = System.currentTimeMillis()
-            scheduler.scheduleWallpaperChange(screen, 60, resetInterval = true)
-
-            val (_, policy, request) = enqueued.last()
-            assertEquals(ExistingPeriodicWorkPolicy.UPDATE, policy)
-            assertEquals(screen.name, request.workSpec.input.getString(Constants.EXTRA_SCREEN_TYPE))
-            request.workSpec.lastEnqueueTime = enqueueTime
-            val nextRun = request.workSpec.calculateNextRunTime()
-            assertTrue(nextRun >= enqueueTime + intervalMillis)
-            assertTrue(nextRun <= System.currentTimeMillis() + intervalMillis)
+    fun `a new job waits a full interval unless asked to run now`() {
+        val settings = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a", homeIntervalMinutes = 60)
+        listOf(true to 0L, false to TimeUnit.MINUTES.toMillis(60)).forEach { (runNow, delay) ->
+            enqueued.clear()
+            scheduler.updateSchedules(settings, WallpaperMode.STATIC, onlyIfNotScheduled = true, runNewJobsNow = runNow)
+            assertEquals(delay, enqueued.first().third.workSpec.initialDelay)
         }
     }
 
     @Test
-    fun `ordinary scheduling retains update policy and immediate first activation`() {
-        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
-
-        val (_, policy, request) = enqueued.single()
-        assertEquals(ExistingPeriodicWorkPolicy.UPDATE, policy)
-        assertEquals(0L, request.workSpec.initialDelay)
-        assertEquals(Long.MAX_VALUE, request.workSpec.nextScheduleTimeOverride)
-    }
-
-    @Test
-    fun `manual reset delay uses the same minimum as the periodic interval`() {
-        val before = System.currentTimeMillis()
-        scheduler.scheduleWallpaperChange(ScreenType.HOME, 1, resetInterval = true)
-
-        val request = enqueued.single().third
-        val minimumMillis = TimeUnit.MINUTES.toMillis(15)
-        assertEquals(minimumMillis, request.workSpec.intervalDuration)
-        assertTrue(request.workSpec.calculateNextRunTime() >= before + minimumMillis)
-        assertTrue(request.workSpec.calculateNextRunTime() <= System.currentTimeMillis() + minimumMillis)
-    }
-
-    @Test
-    fun `manual lock reset honors the shared interval even with a stale independent value`() {
-        scheduler.resetAfterManualChange(
-            ScreenType.LOCK,
-            ScheduleSettings(
-                enableChanger = true, separateSchedules = false,
-                homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock",
-                homeIntervalMinutes = 30, lockIntervalMinutes = 90
-            ),
-            WallpaperMode.STATIC
-        )
-        val (name, _, request) = enqueued.single()
-        assertEquals(Constants.WORK_NAME_LOCK, name)
-        assertEquals(TimeUnit.MINUTES.toMillis(30), request.workSpec.intervalDuration)
-    }
-
-    @Test
-    fun `lock-only reset uses the interval shown by the single picker`() {
-        scheduler.resetAfterManualChange(
-            ScreenType.LOCK,
-            ScheduleSettings(
-                enableChanger = true, separateSchedules = true,
-                homeEnabled = false, lockEnabled = true, lockAlbumId = "lock",
-                homeIntervalMinutes = 30, lockIntervalMinutes = 90
-            ),
-            WallpaperMode.STATIC
-        )
-        assertEquals(TimeUnit.MINUTES.toMillis(30), enqueued.single().third.workSpec.intervalDuration)
+    fun `each screen schedules its own job and tells the worker which screen to change`() {
+        val names = ScreenType.entries.map { screen ->
+            scheduler.scheduleWallpaperChange(screen, 60)
+            val (name, _, request) = enqueued.last()
+            assertEquals(screen.name, request.workSpec.input.getString(WallpaperChangeWorker.KEY_SCREEN_TYPE))
+            name
+        }
+        assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), names)
     }
 }

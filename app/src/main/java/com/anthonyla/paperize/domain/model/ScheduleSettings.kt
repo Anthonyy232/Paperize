@@ -5,6 +5,8 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.constants.Constants
 
+private const val DEFAULT_INTERVAL_MINUTES = 60
+
 data class ScheduleSettings(
     val enableChanger: Boolean = false,
     val separateSchedules: Boolean = false,
@@ -13,11 +15,10 @@ data class ScheduleSettings(
     val lockEnabled: Boolean = false,
     val homeAlbumId: String? = null,
     val lockAlbumId: String? = null,
-    val homeIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
-    val lockIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
-    val liveIntervalMinutes: Int = Constants.DEFAULT_INTERVAL_MINUTES,
-    val homeScalingType: ScalingType = ScalingType.FILL,
-    val lockScalingType: ScalingType = ScalingType.FILL,
+    val homeIntervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
+    val lockIntervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
+    val liveIntervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
+    val scalingType: ScalingType = ScalingType.FILL,
     val homeScrollingEnabled: Boolean = false,
     val blurFitBackground: Boolean = false,
     val homeEffects: WallpaperEffects = WallpaperEffects(),
@@ -25,17 +26,12 @@ data class ScheduleSettings(
     val liveAlbumId: String? = null,
     val liveScalingType: ScalingType = ScalingType.FILL,
     val liveEffects: WallpaperEffects = WallpaperEffects(),
+    val liveDoubleTap: Boolean = false,
+    val liveChangeOnScreenOff: Boolean = false,
+    val liveParallax: Boolean = false,
+    val liveParallaxIntensity: Int = 50,
     val adaptiveBrightness: Boolean = false
 ) {
-    val effectiveLockIntervalMinutes: Int
-        get() = if (homeEnabled && lockEnabled && separateSchedules) lockIntervalMinutes else homeIntervalMinutes
-
-    fun hasRequiredAlbums(mode: WallpaperMode): Boolean = when (mode) {
-        WallpaperMode.LIVE -> liveAlbumId != null
-        WallpaperMode.STATIC -> (homeEnabled || lockEnabled) &&
-            (!homeEnabled || homeAlbumId != null) && (!lockEnabled || lockAlbumId != null)
-    }
-
     fun activeScreens(mode: WallpaperMode): Set<ScreenType> {
         if (mode == WallpaperMode.LIVE) return if (liveAlbumId != null) setOf(ScreenType.LIVE) else emptySet()
         val home = homeEnabled && homeAlbumId != null
@@ -47,7 +43,10 @@ data class ScheduleSettings(
         }
     }
 
-    fun isRotating(mode: WallpaperMode): Boolean = enableChanger && hasRequiredAlbums(mode)
+    fun stoppedIfIdle(mode: WallpaperMode): ScheduleSettings =
+        if (activeScreens(mode).isEmpty()) copy(enableChanger = false) else this
+
+    fun isRotating(mode: WallpaperMode): Boolean = enableChanger && activeScreens(mode).isNotEmpty()
 
     fun albumId(screen: ScreenType): String? = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeAlbumId
@@ -55,9 +54,22 @@ data class ScheduleSettings(
         ScreenType.LIVE -> liveAlbumId
     }
 
+    fun withAlbumId(screen: ScreenType, albumId: String?): ScheduleSettings = when (screen) {
+        ScreenType.HOME -> copy(homeAlbumId = albumId)
+        ScreenType.LOCK -> copy(lockAlbumId = albumId)
+        ScreenType.BOTH -> copy(homeAlbumId = albumId, lockAlbumId = albumId)
+        ScreenType.LIVE -> copy(liveAlbumId = albumId)
+    }
+
+    fun withoutAlbum(albumId: String): ScheduleSettings = copy(
+        homeAlbumId = homeAlbumId.takeUnless { it == albumId },
+        lockAlbumId = lockAlbumId.takeUnless { it == albumId },
+        liveAlbumId = liveAlbumId.takeUnless { it == albumId }
+    )
+
     fun intervalMinutes(screen: ScreenType): Int = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeIntervalMinutes
-        ScreenType.LOCK -> effectiveLockIntervalMinutes
+        ScreenType.LOCK -> if (homeEnabled && lockEnabled && separateSchedules) lockIntervalMinutes else homeIntervalMinutes
         ScreenType.LIVE -> liveIntervalMinutes
     }
 
@@ -67,7 +79,8 @@ data class ScheduleSettings(
         liveIntervalMinutes = liveIntervalMinutes.coerceAtLeast(Constants.MIN_LIVE_INTERVAL_MINUTES),
         homeEffects = homeEffects.validate(),
         lockEffects = lockEffects.validate(),
-        liveEffects = liveEffects.validate()
+        liveEffects = liveEffects.validate(),
+        liveParallaxIntensity = liveParallaxIntensity.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE)
     )
 
     fun hasSchedulingChanges(other: ScheduleSettings): Boolean {
@@ -83,24 +96,16 @@ data class ScheduleSettings(
                liveIntervalMinutes != other.liveIntervalMinutes
     }
 
-    /** Display changes reapply the current wallpaper without rescheduling periodic work. */
     fun hasDisplayChanges(other: ScheduleSettings): Boolean {
-        return homeScalingType != other.homeScalingType ||
-               lockScalingType != other.lockScalingType ||
+        return scalingType != other.scalingType ||
                homeScrollingEnabled != other.homeScrollingEnabled ||
                blurFitBackground != other.blurFitBackground ||
                homeEffects != other.homeEffects ||
                lockEffects != other.lockEffects ||
-               liveEffects != other.liveEffects ||
-               liveScalingType != other.liveScalingType ||
                adaptiveBrightness != other.adaptiveBrightness
     }
-
 }
 
-/**
- * WorkManager cannot run periodic jobs more often than every 15 minutes. Short live-wallpaper
- * intervals are therefore driven by the visible wallpaper engine and stop when it is hidden.
- */
+/** Below WorkManager's 15-minute minimum: timed by the engine while visible. */
 fun usesVisibleLiveTimer(intervalMinutes: Int): Boolean =
     intervalMinutes in Constants.MIN_LIVE_INTERVAL_MINUTES until Constants.MIN_INTERVAL_MINUTES

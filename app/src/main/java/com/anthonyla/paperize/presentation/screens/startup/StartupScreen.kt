@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.presentation.screens.startup
 
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.graphics.drawable.toBitmap
@@ -32,27 +31,23 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 @Composable
 fun StartupScreen(
     onAgree: () -> Unit,
-    onPrivacyClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onNavigateToPrivacy: () -> Unit
 ) {
-    val context = LocalContext.current
-    val appIcon = remember(context) {
-        AppCompatResources.getDrawable(context, R.mipmap.ic_launcher_round)
-            ?.toBitmap(width = 384, height = 384)
-            ?.asImageBitmap()
+    val resources = LocalResources.current
+    val appIcon = remember(resources) {
+        resources.getDrawable(R.mipmap.ic_launcher, null)
+            .toBitmap(width = 384, height = 384)
+            .asImageBitmap()
     }
 
     OnboardingLayout(
         title = stringResource(R.string.app_name),
-        modifier = modifier,
         iconContent = {
-            if (appIcon != null) {
-                Image(
-                    bitmap = appIcon,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            Image(
+                bitmap = appIcon,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize()
+            )
         },
         content = {
             Column(
@@ -67,7 +62,7 @@ fun StartupScreen(
                 )
 
                 SettingsGroup {
-                    SettingsRow(onClick = onPrivacyClick) {
+                    SettingsRow(onClick = onNavigateToPrivacy) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),

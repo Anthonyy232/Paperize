@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">A troca de papel de parede foi desativada porque o álbum está vazio.</string>
   <string name="error_no_valid_wallpaper_after_retries">Não foi possível encontrar um papel de parede válido após várias tentativas</string>
   <string name="wallpaper_not_found">Este papel de parede não está mais disponível.</string>
-  <string name="static_mode_required">Mude para o modo estático antes de aplicar um papel de parede individual.</string>
   <string name="parallax_may_not_work">O efeito de paralaxe pode não funcionar com o sistema do fabricante ou com o seu launcher.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d hora</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">Não foi possível manter o acesso a esta seleção. Selecione os arquivos ou a pasta novamente em um local acessível.</string>
   <string name="import_already_added">Esta seleção já está no álbum.</string>
   <string name="delete_album_failed">Não foi possível excluir o álbum. Tente novamente.</string>
-  <string name="deleting_album">Excluindo…</string>
   <string name="delete_items_failed">Alguns itens não puderam ser removidos. Eles continuam selecionados para você tentar novamente.</string>
   <string name="album_empty_hint">Adicione imagens ou uma pasta para começar a montar sua coleção de papéis de parede.</string>
   <string name="folder_empty_title">Nenhum papel de parede ainda</string>

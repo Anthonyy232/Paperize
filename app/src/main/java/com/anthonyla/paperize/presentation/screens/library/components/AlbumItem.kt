@@ -31,8 +31,7 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 @Composable
 fun AlbumItem(
     album: AlbumSummary,
-    onAlbumViewClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -42,12 +41,12 @@ fun AlbumItem(
     )
 
     Column(
-        modifier = modifier
+        modifier = Modifier
             .clip(MaterialTheme.shapes.large)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                onClick = onAlbumViewClick
+                onClick = onClick
             ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
     ) {

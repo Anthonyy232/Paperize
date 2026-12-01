@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">अल्बम रिकामा असल्यामुळे वॉलपेपर बदलणे बंद केले आहे.</string>
   <string name="error_no_valid_wallpaper_after_retries">अनेकदा प्रयत्न करूनही वैध वॉलपेपर सापडला नाही</string>
   <string name="wallpaper_not_found">हा वॉलपेपर आता उपलब्ध नाही.</string>
-  <string name="static_mode_required">एखादा वॉलपेपर स्वतंत्रपणे लावण्यापूर्वी स्थिर वॉलपेपर मोडवर जा.</string>
   <string name="parallax_may_not_work">पॅरॅलॅक्स इफेक्ट तुमच्या फोन कंपनीच्या सिस्टीमवर किंवा लाँचरवर कदाचित काम करणार नाही.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d तास</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">या निवडीचा ॲक्सेस कायम ठेवता आला नाही. ॲक्सेस करता येणाऱ्या ठिकाणाहून फाइल्स किंवा फोल्डर पुन्हा निवडा.</string>
   <string name="import_already_added">ही निवड आधीपासून अल्बममध्ये आहे.</string>
   <string name="delete_album_failed">अल्बम हटवता आला नाही. कृपया पुन्हा प्रयत्न करा.</string>
-  <string name="deleting_album">हटवत आहे…</string>
   <string name="delete_items_failed">काही आयटम काढता आले नाहीत. ते अजूनही निवडलेले आहेत, त्यामुळे तुम्ही पुन्हा प्रयत्न करू शकता.</string>
   <string name="album_empty_hint">तुमचा वॉलपेपर संग्रह तयार करण्यासाठी इमेज किंवा फोल्डर जोडा.</string>
   <string name="folder_empty_title">अजून कोणतेही वॉलपेपर नाहीत</string>

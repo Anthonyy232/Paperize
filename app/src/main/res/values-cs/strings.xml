@@ -139,7 +139,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Změna tapety byla vypnuta, protože je album prázdné.</string>
   <string name="error_no_valid_wallpaper_after_retries">Ani po opakovaných pokusech se nepodařilo najít platnou tapetu</string>
   <string name="wallpaper_not_found">Tato tapeta už není dostupná.</string>
-  <string name="static_mode_required">Před nastavením jednotlivé tapety přepněte do režimu statické tapety.</string>
   <string name="parallax_may_not_work">Paralaxní efekt nemusí na vašem zařízení nebo launcheru fungovat.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d hodina</item>
@@ -191,7 +190,6 @@
   <string name="import_permission_error">Přístup k tomuto výběru se nepodařilo zachovat. Vyberte soubory nebo složku znovu z dostupného umístění.</string>
   <string name="import_already_added">Tento výběr už v albu je.</string>
   <string name="delete_album_failed">Album se nepodařilo smazat. Zkuste to prosím znovu.</string>
-  <string name="deleting_album">Mazání…</string>
   <string name="delete_items_failed">Některé položky se nepodařilo odebrat. Zůstávají vybrané, abyste to mohli zkusit znovu.</string>
   <string name="album_empty_hint">Přidejte obrázky nebo složku a začněte budovat svou sbírku tapet.</string>
   <string name="folder_empty_title">Zatím žádné tapety</string>

@@ -26,13 +26,10 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
     override fun onCreate() {
         super<Application>.onCreate()
 
-        // Must run before any other initialization that accesses DB/preferences
         DataResetManager.performResetIfNeeded(this)
 
         createNotificationChannel()
 
-        // Process lifecycle distinguishes real background/foreground transitions from activity
-        // recreation, so folder-backed albums are refreshed whenever the user returns to the app.
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 

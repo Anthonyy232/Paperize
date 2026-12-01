@@ -1,45 +1,79 @@
 package com.anthonyla.paperize.presentation
 
-import com.anthonyla.paperize.testAlbumSummary
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
-import com.anthonyla.paperize.domain.model.AlbumSummary
-import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
-import java.io.File
-import androidx.compose.runtime.mutableIntStateOf
-import com.anthonyla.paperize.core.constants.Constants
-import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeIntervalPicker
-import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertRangeInfoEquals
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
-import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
-import com.anthonyla.paperize.presentation.common.components.SortOption
-import com.anthonyla.paperize.presentation.common.components.WallpaperItem
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import org.junit.Assert.*
-import org.junit.Rule
-import org.junit.Test
-import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
-import kotlinx.coroutines.CompletableDeferred
-import androidx.compose.ui.semantics.SemanticsActions
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
+import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
+import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
 import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
+import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeIntervalPicker
+import com.anthonyla.paperize.testAlbumSummary
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
 
 class AlbumUiInstrumentedTest {
     @get:Rule val compose = createComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    @Test fun effectSlidersRouteDraftChangesToEnabledScreensAndLiveMode() {
+    private fun showWallpaperScreen(
+        settings: () -> ScheduleSettings,
+        onEdit: ((ScheduleSettings) -> ScheduleSettings) -> Unit,
+        mode: () -> WallpaperMode = { WallpaperMode.STATIC }
+    ) = compose.setContent {
+        PaperizeTheme(false, false) {
+            WallpaperScreen(
+                albums = emptyList(), scheduleSettings = settings(),
+                animate = true, wallpaperMode = mode(),
+                onToggleChanger = {}, onSelectAlbum = { _, _ -> }, onUpdateScheduleSettings = onEdit,
+                onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null, onRemoveWallpaper = {}
+            )
+        }
+    }
+
+    private fun slider(index: Int = 0) =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[index].performScrollTo()
+
+    private fun slide(index: Int, percentage: Float) {
+        slider(index).performSemanticsAction(SemanticsActions.SetProgress) { it(percentage) }
+    }
+
+    @Test fun effectSlidersRouteReleasedValuesToEnabledScreensAndLiveMode() {
         val settings = mutableStateOf(ScheduleSettings(
             homeEnabled = true, lockEnabled = true,
             homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
@@ -47,44 +81,69 @@ class AlbumUiInstrumentedTest {
             liveEffects = WallpaperEffects(enableBlur = true, blurPercentage = 80)
         ))
         val mode = mutableStateOf(WallpaperMode.STATIC)
-        var latest = settings.value
-        compose.setContent {
-            PaperizeTheme(false, false) {
-                WallpaperScreen(
-                    albums = emptyList(), persistedScheduleSettings = settings.value,
-                    animate = true, wallpaperMode = mode.value,
-                    onToggleChanger = {}, onSelectAlbum = { _, _ -> },
-                    onUpdateScheduleSettings = { latest = it },
-                    onUpdateScheduleSettingsDebounced = { latest = it },
-                    onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null, onRemoveWallpaper = {}
-                )
-            }
-        }
-        fun slide(index: Int, percentage: Float) {
-            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[index]
-                .performScrollTo()
-                .performSemanticsAction(SemanticsActions.SetProgress) { it(percentage) }
-        }
+        showWallpaperScreen({ settings.value }, { settings.value = it(settings.value) }, { mode.value })
         slide(0, 20f)
         slide(1, 75f)
         compose.runOnIdle {
-            assertEquals(20, latest.homeEffects.blurPercentage)
-            assertEquals(75, latest.lockEffects.blurPercentage)
-            settings.value = latest.copy(homeEnabled = false)
+            assertEquals(20, settings.value.homeEffects.blurPercentage)
+            assertEquals(75, settings.value.lockEffects.blurPercentage)
+            settings.value = settings.value.copy(homeEnabled = false)
         }
         slide(0, 55f)
         compose.runOnIdle {
-            assertEquals(20, latest.homeEffects.blurPercentage)
-            assertEquals(55, latest.lockEffects.blurPercentage)
-            settings.value = latest
+            assertEquals(20, settings.value.homeEffects.blurPercentage)
+            assertEquals(55, settings.value.lockEffects.blurPercentage)
             mode.value = WallpaperMode.LIVE
         }
         slide(0, 40f)
         compose.runOnIdle {
-            assertEquals(20, latest.homeEffects.blurPercentage)
-            assertEquals(55, latest.lockEffects.blurPercentage)
-            assertEquals(40, latest.liveEffects.blurPercentage)
+            assertEquals(20, settings.value.homeEffects.blurPercentage)
+            assertEquals(55, settings.value.lockEffects.blurPercentage)
+            assertEquals(40, settings.value.liveEffects.blurPercentage)
         }
+    }
+
+    @Test fun effectSliderCommitsOnReleaseAndFollowsOutsideChanges() {
+        val settings = mutableStateOf(ScheduleSettings(
+            homeEnabled = true, homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45)
+        ))
+        val commits = mutableListOf<Int>()
+        showWallpaperScreen({ settings.value }, { edit ->
+            settings.value = edit(settings.value)
+            commits.add(settings.value.homeEffects.blurPercentage)
+        })
+        slider().performTouchInput { down(center); moveTo(centerRight) }
+        compose.onNodeWithText("100%").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(commits.isEmpty()) }
+        slider().performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf(100), commits) }
+
+        slide(0, 30f)
+        compose.runOnIdle {
+            assertEquals(listOf(100, 30), commits)
+            settings.value = settings.value.copy(homeEffects = settings.value.homeEffects.copy(blurPercentage = 70))
+        }
+        compose.onNodeWithText("70%").assertIsDisplayed()
+        slider().assertRangeInfoEquals(ProgressBarRangeInfo(70f, 0f..100f, Constants.SLIDER_EFFECT_STEPS))
+    }
+
+    @Test fun sliderEditSurvivesAnOutsideChangeAndAnotherEdit() {
+        var store = ScheduleSettings(homeEnabled = true, homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45))
+        val shown = store
+        showWallpaperScreen({ shown }, { store = it(store) })
+        slide(0, 20f)
+        compose.runOnIdle { store = store.copy(enableChanger = true) }
+        compose.onNodeWithText(context.getString(R.string.shuffle)).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(20, store.homeEffects.blurPercentage)
+            assertTrue(store.shuffleEnabled)
+            assertTrue(store.enableChanger)
+        }
+    }
+
+    @Test fun changerToggleShowsWhenOnlyOneOfTwoScreensHasAnAlbum() {
+        showWallpaperScreen({ ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album") }, {})
+        compose.onNodeWithText(context.getString(R.string.wallpaper_changer)).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun failedAlbumCreationKeepsNameAndAllowsRetryAfterPendingSave() {
@@ -110,28 +169,6 @@ class AlbumUiInstrumentedTest {
         compose.runOnIdle { assertEquals(2, attempts) }
     }
 
-    @Test fun sortSheetExposesCurrentSelectionAndAppliesNewChoice() {
-        var chosen: SortOption? = null
-        var dismissed = false
-        compose.setContent {
-            PaperizeTheme(false, false) {
-                SortBottomSheet(SortOption.DATE_ADDED_DESC, { chosen = it }, { dismissed = true })
-            }
-        }
-        compose.onNodeWithText(context.getString(R.string.sort_date_added_desc)).assertIsSelected()
-        compose.onNodeWithText(context.getString(R.string.sort_name_asc)).performClick()
-        compose.runOnIdle { assertEquals(SortOption.NAME_ASC, chosen); assertTrue(dismissed) }
-    }
-
-    @Test fun wallpaperThumbnailsExposeNameAndSelection() {
-        compose.setContent {
-            PaperizeTheme(false, false) {
-                WallpaperItem("content://test/image", "Mountains.jpg", true, true, {}, {}, Modifier.size(160.dp))
-            }
-        }
-        compose.onNodeWithContentDescription("Mountains.jpg")
-            .assertIsSelected().assertHasClickAction()
-    }
     @Test fun albumCoverLoadsThroughCoilAndFallsBackForMissingFiles() {
         val file = File.createTempFile("album-cover", ".png", context.cacheDir)
         val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
@@ -142,7 +179,9 @@ class AlbumUiInstrumentedTest {
         try {
             compose.setContent {
                 PaperizeTheme(false, false) {
-                    AlbumItem(testAlbumSummary("album").copy(name = "Cover", coverUri = uri.value), {}, Modifier.size(180.dp))
+                    Box(Modifier.size(180.dp)) {
+                        AlbumItem(testAlbumSummary("album", "Cover").copy(coverUri = uri.value)) {}
+                    }
                 }
             }
             fun centerColor(): Int {
@@ -181,5 +220,4 @@ class AlbumUiInstrumentedTest {
         compose.runOnIdle { assertEquals(1, changes.size) }
         compose.onNodeWithText(context.getString(R.string.hours_txt)).assertTextContains("2")
     }
-
 }

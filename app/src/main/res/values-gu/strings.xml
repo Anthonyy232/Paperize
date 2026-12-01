@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">આલ્બમ ખાલી હોવાથી વૉલપેપર ચેન્જર બંધ કરવામાં આવ્યું છે.</string>
   <string name="error_no_valid_wallpaper_after_retries">ફરી પ્રયાસ કર્યા પછી પણ માન્ય વૉલપેપર મળ્યું નથી</string>
   <string name="wallpaper_not_found">આ વૉલપેપર હવે ઉપલબ્ધ નથી.</string>
-  <string name="static_mode_required">અલગ વૉલપેપર લાગુ કરતા પહેલા સ્ટૅટિક વૉલપેપર મોડ પર સ્વિચ કરો.</string>
   <string name="parallax_may_not_work">પેરેલેક્સ ઇફેક્ટ તમારા OEM અથવા લૉન્ચર સાથે કામ ન કરે તેવું બની શકે.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d કલાક</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">આ પસંદગીની ઍક્સેસ જાળવી શકાઈ નથી. ઍક્સેસ કરી શકાય તેવા સ્થાનેથી ફાઇલો કે ફોલ્ડર ફરીથી પસંદ કરો.</string>
   <string name="import_already_added">આ પસંદગી પહેલેથી આલ્બમમાં છે.</string>
   <string name="delete_album_failed">આલ્બમ કાઢી શકાયું નથી. કૃપા કરીને ફરી પ્રયાસ કરો.</string>
-  <string name="deleting_album">કાઢી રહ્યા છીએ…</string>
   <string name="delete_items_failed">કેટલીક આઇટમ દૂર કરી શકાઈ નથી. તે હજુ પસંદ કરેલી છે, જેથી તમે ફરી પ્રયાસ કરી શકો.</string>
   <string name="album_empty_hint">તમારો વૉલપેપર સંગ્રહ બનાવવાનું શરૂ કરવા માટે છબીઓ અથવા ફોલ્ડર ઉમેરો.</string>
   <string name="folder_empty_title">હજુ કોઈ વૉલપેપર નથી</string>

@@ -14,6 +14,7 @@ import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 
 @HiltViewModel
@@ -27,9 +28,10 @@ class WallpaperViewViewModel @Inject constructor(
     val wallpaperUri = route.wallpaperUri
     val wallpaperName = route.wallpaperName
 
-    val wallpaperMode = settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, WallpaperMode.STATIC)
+    val wallpaperMode: StateFlow<WallpaperMode?> =
+        settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
-    /** Null until settings load, so the ordered-only option does not flash while shuffling. */
+    /** Null until loaded, or the ordered-only option flashes while shuffling. */
     val shuffleEnabled = settingsRepository.getScheduleSettingsFlow()
         .map<_, Boolean?> { it.shuffleEnabled }
         .stateWhileSubscribed(viewModelScope, null)

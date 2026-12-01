@@ -139,7 +139,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Zmiana tapety została wyłączona, ponieważ album jest pusty.</string>
   <string name="error_no_valid_wallpaper_after_retries">Nie znaleziono poprawnej tapety po kilku próbach</string>
   <string name="wallpaper_not_found">Ta tapeta nie jest już dostępna.</string>
-  <string name="static_mode_required">Przełącz na tryb tapety statycznej, zanim zastosujesz pojedynczą tapetę.</string>
   <string name="parallax_may_not_work">Efekt paralaksy może nie działać na urządzeniach Twojego producenta lub z Twoim launcherem.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d godzina</item>
@@ -191,7 +190,6 @@
   <string name="import_permission_error">Nie udało się zachować dostępu do tego wyboru. Wybierz pliki lub folder ponownie z dostępnej lokalizacji.</string>
   <string name="import_already_added">Ten wybór jest już w albumie.</string>
   <string name="delete_album_failed">Nie udało się usunąć albumu. Spróbuj ponownie.</string>
-  <string name="deleting_album">Usuwanie…</string>
   <string name="delete_items_failed">Nie udało się usunąć niektórych elementów. Pozostały zaznaczone, więc możesz spróbować ponownie.</string>
   <string name="album_empty_hint">Dodaj obrazy lub folder, aby zacząć budować kolekcję tapet.</string>
   <string name="folder_empty_title">Brak tapet</string>

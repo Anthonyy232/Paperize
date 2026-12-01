@@ -1,4 +1,4 @@
-package com.anthonyla.paperize.core.util
+package com.anthonyla.paperize.data.source
 
 import android.content.ContentProvider
 import android.content.ContentResolver
@@ -12,22 +12,19 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.anthonyla.paperize.data.database.PaperizeDatabase
-import com.anthonyla.paperize.data.database.entities.AlbumEntity
-import com.anthonyla.paperize.data.database.entities.WallpaperEntity
-import com.anthonyla.paperize.data.source.isDocumentMissing
-import com.anthonyla.paperize.data.source.scanFolderImages
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class DocumentAccessInstrumentedTest {
@@ -37,23 +34,24 @@ class DocumentAccessInstrumentedTest {
     private val context = object : ContextWrapper(appContext) {
         override fun getContentResolver(): ContentResolver = resolver
     }
-    private val documentUri = Uri.parse("content://test/document/image")
+    private val documents = AndroidDocumentSource(context)
+    private val documentUri = "content://test/document/image"
     private val treeUri = Uri.parse("content://test/tree/root")
 
-    @Test fun missingRequiresACompleteSuccessfulQuery() {
+    @Test fun missingRequiresACompleteSuccessfulQuery() = runBlocking {
         provider.answer = { MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)) }
-        assertTrue(documentUri.isDocumentMissing(resolver))
+        assertTrue(documents.isMissing(documentUri))
         provider.answer = { MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf<Any>("photo")) } }
-        assertFalse(documentUri.isDocumentMissing(resolver))
+        assertFalse(documents.isMissing(documentUri))
         provider.answer = { null }
-        assertFalse(documentUri.isDocumentMissing(resolver))
+        assertFalse(documents.isMissing(documentUri))
         provider.answer = { throw SecurityException("Permission revoked") }
-        assertFalse(documentUri.isDocumentMissing(resolver))
+        assertFalse(documents.isMissing(documentUri))
         provider.answer = { throw IllegalStateException("Offline") }
-        assertFalse(documentUri.isDocumentMissing(resolver))
+        assertFalse(documents.isMissing(documentUri))
     }
 
-    @Test fun loadingAndErrorResponsesDoNotProveDeletion() {
+    @Test fun loadingAndErrorResponsesDoNotProveDeletion() = runBlocking {
         for (metadata in listOf(
             Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) },
             Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "Offline") }
@@ -61,7 +59,7 @@ class DocumentAccessInstrumentedTest {
             provider.answer = {
                 MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { extras = metadata }
             }
-            assertFalse(documentUri.isDocumentMissing(resolver))
+            assertFalse(documents.isMissing(documentUri))
         }
     }
 
@@ -71,10 +69,7 @@ class DocumentAccessInstrumentedTest {
             extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
         }
         provider.answer = { cursor }
-        try {
-            treeUri.scanFolderImages(context)
-            fail("Expected incomplete scan failure")
-        } catch (_: java.io.IOException) { }
+        assertTrue(runCatching { treeUri.scanFolderImages(context) {} }.exceptionOrNull() is IOException)
         assertTrue(cursor.isClosed)
     }
 
@@ -91,7 +86,7 @@ class DocumentAccessInstrumentedTest {
                 }
             }
         }
-        val found = treeUri.scanFolderImages(context)
+        val found = treeUri.scanFolderImages(context) {}
         assertEquals(1, found.size)
         assertEquals("photo.PNG", found.single().name)
         assertEquals(42L, found.single().modifiedAt)
@@ -115,8 +110,24 @@ class DocumentAccessInstrumentedTest {
                 else -> directoryCursor()
             }
         }
-        val found = treeUri.scanFolderImages(context)
+        val found = treeUri.scanFolderImages(context) {}
         assertEquals(setOf("photo.jpg", "wall.png"), found.map { it.name }.toSet())
+    }
+
+    @Test fun folderImagesAreReadInUriOrder() = runBlocking {
+        provider.answer = { uri ->
+            directoryCursor().apply {
+                if (DocumentsContract.getDocumentId(uri) == "root") {
+                    addRow(arrayOf<Any>("c", "c.png", "image/png", 1L))
+                    addRow(arrayOf<Any>("b", "b", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                    addRow(arrayOf<Any>("a", "a.png", "image/png", 1L))
+                } else {
+                    addRow(arrayOf<Any>("b/image", "image.png", "image/png", 1L))
+                }
+            }
+        }
+        val images = documents.readFolder(treeUri.toString()).images
+        assertEquals(listOf("a.png", "image.png", "c.png"), images.map { it.name })
     }
 
     @Test fun failureInChildFolderDoesNotReturnPartialImport() = runBlocking {
@@ -126,10 +137,7 @@ class DocumentAccessInstrumentedTest {
                 addRow(arrayOf<Any>("child", "Child", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
             } else null
         }
-        try {
-            treeUri.scanFolderImages(context)
-            fail("Expected child folder failure")
-        } catch (_: java.io.IOException) { }
+        assertTrue(runCatching { treeUri.scanFolderImages(context) {} }.exceptionOrNull() is IOException)
     }
 
     @Test fun cancellingAnActiveScanCancelsTheProviderQuery() = runBlocking {
@@ -141,58 +149,11 @@ class DocumentAccessInstrumentedTest {
             check(cancelled.await(5, TimeUnit.SECONDS)) { "Provider query was not cancelled" }
             signal?.throwIfCanceled()
         }
-        val scan = launch(Dispatchers.IO) { treeUri.scanFolderImages(context) }
+        val scan = launch(Dispatchers.IO) { treeUri.scanFolderImages(context) {} }
         assertTrue(started.await(5, TimeUnit.SECONDS))
         scan.cancel()
         scan.join()
         assertEquals(0L, cancelled.count)
-    }
-
-    @Test fun cleanupHandlesDuplicateUrisAndConcurrentReorderingWithoutTouchingOtherAlbums() = runBlocking {
-        val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
-        try {
-            db.albumDao().insertAlbum(AlbumEntity("one", "One", documentUri.toString(), 0L, 0L))
-            db.albumDao().insertAlbum(AlbumEntity("two", "Two", null, 0L, 0L))
-            val uri = documentUri.toString()
-            val missing = WallpaperEntity("first", "one", null, uri, "photo.png", 0L)
-            db.wallpaperDao().insertWallpapers((0..504).map { missing.copy(id = "missing-$it") })
-            db.wallpaperDao().insertWallpapers(listOf(missing.copy(id = "other-album", albumId = "two")))
-            provider.answer = {
-                if (provider.queries == 1) {
-                    // Move an unread image before the first page while that page is being scanned.
-                    db.openHelper.writableDatabase.execSQL("UPDATE wallpapers SET displayOrder = -1 WHERE id = 'missing-99'")
-                }
-                MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME))
-            }
-            val repository = com.anthonyla.paperize.data.repository.AlbumRepositoryImpl(
-                com.anthonyla.paperize.data.source.AndroidDocumentSource(context), db)
-            assertEquals(505, repository.pruneMissingEntries("one"))
-            assertEquals(0, db.wallpaperDao().getWallpaperIdsByAlbum("one").size)
-            assertNull(db.albumDao().getAlbumById("one")?.coverUri)
-            assertNotNull(db.wallpaperDao().getWallpaperById("other-album"))
-        } finally { db.close() }
-    }
-
-    @Test fun cancelledCleanupDoesNotLeavePartialDeletions() = runBlocking {
-        val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
-        try {
-            db.albumDao().insertAlbum(AlbumEntity("album", "Album", "content://test/document/first"))
-            db.wallpaperDao().insertWallpapers(listOf("first", "second").map {
-                WallpaperEntity(it, "album", null, "content://test/document/$it", "$it.png", 0L)
-            })
-            provider.answer = {
-                if (provider.queries == 2) throw kotlinx.coroutines.CancellationException()
-                MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME))
-            }
-            val repository = com.anthonyla.paperize.data.repository.AlbumRepositoryImpl(
-                com.anthonyla.paperize.data.source.AndroidDocumentSource(context), db)
-            try {
-                repository.pruneMissingEntries("album")
-                fail("Expected cancellation")
-            } catch (_: kotlinx.coroutines.CancellationException) { }
-            assertEquals(2, db.wallpaperDao().getWallpaperIdsByAlbum("album").size)
-            assertEquals("content://test/document/first", db.albumDao().getAlbumById("album")?.coverUri)
-        } finally { db.close() }
     }
 
     private fun directoryCursor() = MatrixCursor(arrayOf(

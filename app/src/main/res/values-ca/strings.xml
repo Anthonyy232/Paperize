@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">El canvi de fons de pantalla s\'ha desactivat perquè l\'àlbum és buit.</string>
   <string name="error_no_valid_wallpaper_after_retries">No s\'ha trobat cap fons de pantalla vàlid després de diversos intents</string>
   <string name="wallpaper_not_found">Aquest fons de pantalla ja no està disponible.</string>
-  <string name="static_mode_required">Canvia al mode de fons de pantalla estàtic abans d\'aplicar un fons de pantalla individual.</string>
   <string name="parallax_may_not_work">És possible que l\'efecte de paral·laxi no funcioni amb el teu fabricant o iniciador.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d hora</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">No s\'ha pogut mantenir l\'accés a aquesta selecció. Torna a seleccionar els fitxers o la carpeta des d\'una ubicació accessible.</string>
   <string name="import_already_added">Aquesta selecció ja és a l\'àlbum.</string>
   <string name="delete_album_failed">No s\'ha pogut suprimir l\'àlbum. Torna-ho a provar.</string>
-  <string name="deleting_album">Suprimint…</string>
   <string name="delete_items_failed">Alguns elements no s\'han pogut eliminar. Continuen seleccionats perquè ho puguis tornar a provar.</string>
   <string name="album_empty_hint">Afegeix imatges o una carpeta per començar a crear la teva col·lecció de fons de pantalla.</string>
   <string name="folder_empty_title">Encara no hi ha fons de pantalla</string>

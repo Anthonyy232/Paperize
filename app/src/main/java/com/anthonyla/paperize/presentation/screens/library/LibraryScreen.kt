@@ -30,13 +30,11 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
 import kotlinx.coroutines.launch
 
-/** [onCreateAlbum] returns the string resource of the error to show, or null once the album exists. */
 @Composable
 fun LibraryScreen(
     albums: List<AlbumSummary>,
-    onViewAlbum: (String) -> Unit,
-    onCreateAlbum: suspend (String) -> Int?,
-    modifier: Modifier = Modifier
+    onNavigateToAlbum: (String) -> Unit,
+    onCreateAlbum: suspend (String) -> Int?
 ) {
     var showAddAlbumDialog by rememberSaveable { mutableStateOf(false) }
     var albumNameError by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -44,7 +42,7 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddAlbumDialog = true }) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_album))
@@ -70,7 +68,7 @@ fun LibraryScreen(
                 items(albums, key = { album -> album.id }) { album ->
                     AlbumItem(
                         album = album,
-                        onAlbumViewClick = { onViewAlbum(album.id) }
+                        onClick = { onNavigateToAlbum(album.id) }
                     )
                 }
             }

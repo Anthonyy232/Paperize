@@ -1,5 +1,7 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
+import com.anthonyla.paperize.core.constants.Constants
+
 object GLShaders {
 
     const val VERTEX_SHADER = """
@@ -12,19 +14,12 @@ object GLShaders {
         void main() {
             gl_Position = u_mvpMatrix * a_position;
             v_texCoord = a_texCoord;
-            // a_position spans the complete picture even when its texture is split
-            // into tiles. Keep a global image coordinate so image-wide effects do
-            // not restart at every tile boundary.
+            // Of the whole picture, so effects don't restart at each tile
             v_imageCoord = vec2(a_position.x * 0.5 + 0.5, 0.5 - a_position.y * 0.5);
         }
     """
 
-    /**
-     * Fragment shader for directional Gaussian blur pass.
-     * Uses 17-tap kernel (half-integer steps) to eliminate banding/ghosting at high blur radii.
-     * Weights are pre-computed for sigma ~= 1.815 sampled at {0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4} steps.
-     * Branchless: when blurRadius is 0, all offsets are 0 so all samples collapse to center.
-     */
+    /** Half-unit steps against banding; weights: sigma 1.815 at 0, 0.5, … 4 units. */
     const val BLUR_FRAGMENT_SHADER = """
         precision mediump float;
         uniform sampler2D u_texture;
@@ -69,16 +64,13 @@ object GLShaders {
         uniform float u_adaptiveBrightnessFactor;
         varying vec2 v_texCoord;
         varying vec2 v_imageCoord;
- 
+
         void main() {
             vec4 color = texture2D(u_texture, v_texCoord);
- 
+
             color.rgb *= (1.0 - u_darkenFactor);
- 
-            // Vignette: darkening ramps to 10% at 70% of the radius and 80% at the edge,
-            // scaled by u_vignetteFactor over a fixed radius of 0.5 in image coordinates.
-            // The static path (drawVignette in WallpaperUtil) instead shrinks its radius
-            // with the percentage, so the two looks do not match.
+
+            // Fixed radius; the static drawVignette shrinks its radius instead.
             vec2 vignetteCenter = v_imageCoord - 0.5;
             float dist = length(vignetteCenter);
             float t = clamp(dist / 0.5, 0.0, 1.0);
@@ -86,16 +78,13 @@ object GLShaders {
             float outerDark = smoothstep(0.7, 1.0, t) * 0.7;
             float darkAmount = innerDark + outerDark;
             color.rgb *= (1.0 - darkAmount * u_vignetteFactor);
- 
-            // Grayscale (branchless - mix handles factor 0 correctly)
-            // ITU-R BT.709 standard luminance calculation
-            float gray = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+
+            float gray = dot(color.rgb, vec3(${Constants.LUMINANCE_RED}, ${Constants.LUMINANCE_GREEN}, ${Constants.LUMINANCE_BLUE}));
             color.rgb = mix(color.rgb, vec3(gray), u_grayscaleFactor);
- 
+
             color.rgb *= u_adaptiveBrightnessFactor;
 
             gl_FragColor = vec4(color.rgb, color.a * u_alpha);
         }
     """
-
 }

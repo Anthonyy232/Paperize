@@ -2,7 +2,6 @@ package com.anthonyla.paperize.service.worker
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkInfo
@@ -35,6 +34,10 @@ class WallpaperSchedulerInstrumentedTest {
         ScreenType.BOTH to Constants.WORK_NAME_BOTH,
         ScreenType.LIVE to Constants.WORK_NAME_LIVE
     )
+    private val twoAlbums = ScheduleSettings(
+        enableChanger = true, homeEnabled = true, lockEnabled = true,
+        homeAlbumId = "a", lockAlbumId = "b", homeIntervalMinutes = 60
+    )
 
     @Before
     @After
@@ -45,26 +48,20 @@ class WallpaperSchedulerInstrumentedTest {
     }
 
     @Test
-    fun manualResetJobsRemainInTheirFirstPeriodUntilTheFullDelay() = runBlocking {
-        val delayMillis = TimeUnit.MINUTES.toMillis(15)
-        val jobs = targets.map { (screen, name) ->
+    fun newJobsRemainInTheirFirstPeriodUntilTheFullDelay() = runBlocking {
+        targets.forEach { (screen, name) ->
+            val before = System.currentTimeMillis()
+            scheduler.scheduleWallpaperChange(screen, 15)
+            assertWaitsAFullInterval(awaitEnqueued(name), 15, before)
+        }
+    }
+
+    @Test
+    fun manuallyResetNewJobsRemainInTheirFirstPeriodUntilTheFullDelay() = runBlocking {
+        targets.forEach { (screen, name) ->
             val before = System.currentTimeMillis()
             scheduler.scheduleWallpaperChange(screen, 15, resetInterval = true)
-            val info = awaitEnqueued(name)
-            assertTrue(info.nextScheduleTimeMillis >= before + delayMillis)
-            info.id to before
-        }
-
-        // Checking only the next countdown can miss an immediate first run: after that run,
-        // periodic work also shows a full interval. Inspect the persisted first-period state.
-        SystemClock.sleep(2_000)
-        jobs.forEach { (id, before) ->
-            val spec = requireNotNull(workManager.workDatabase.workSpecDao().getWorkSpec(id.toString()))
-            assertEquals(delayMillis, spec.intervalDuration)
-            assertEquals(0, spec.periodCount)
-            assertEquals(WorkInfo.State.ENQUEUED, spec.state)
-            assertTrue(spec.calculateNextRunTime() >= before + delayMillis)
-            assertTrue(spec.calculateNextRunTime() <= System.currentTimeMillis() + delayMillis)
+            assertWaitsAFullInterval(awaitEnqueued(name), 15, before)
         }
     }
 
@@ -83,6 +80,30 @@ class WallpaperSchedulerInstrumentedTest {
     }
 
     @Test
+    fun anIntervalEditReplacesOnlyItsOwnPendingManualResetDeadline() = runBlocking {
+        val settings = twoAlbums.copy(separateSchedules = true, lockIntervalMinutes = 90)
+        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
+        scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
+        var home = awaitEnqueued(Constants.WORK_NAME_HOME)
+        var lock = awaitEnqueued(Constants.WORK_NAME_LOCK)
+
+        for (minutes in listOf(15, 60)) {
+            val before = System.currentTimeMillis()
+            scheduler.updateSchedules(
+                settings.copy(homeIntervalMinutes = minutes), WallpaperMode.STATIC, resetCountdowns = setOf(ScreenType.HOME)
+            )
+            val edited = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = home.generation + 1)
+            assertEquals(home.id, edited.id)
+            assertWaitsAFullInterval(edited, minutes.toLong(), before)
+            val kept = awaitEnqueued(Constants.WORK_NAME_LOCK, minimumGeneration = lock.generation + 1)
+            assertEquals(lock.id, kept.id)
+            assertEquals(lock.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
+            home = edited
+            lock = kept
+        }
+    }
+
+    @Test
     fun repeatedHomeResetLeavesTheIndependentLockCountdownUntouched() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
         scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
@@ -92,16 +113,7 @@ class WallpaperSchedulerInstrumentedTest {
 
         scheduler.resetAfterManualChange(
             ScreenType.HOME,
-            ScheduleSettings(
-                enableChanger = true,
-                separateSchedules = true,
-                homeEnabled = true,
-                lockEnabled = true,
-                homeAlbumId = "home",
-                lockAlbumId = "lock",
-                homeIntervalMinutes = 60,
-                lockIntervalMinutes = 90
-            ),
+            twoAlbums.copy(separateSchedules = true, lockIntervalMinutes = 90),
             WallpaperMode.STATIC
         )
 
@@ -114,7 +126,7 @@ class WallpaperSchedulerInstrumentedTest {
     }
 
     @Test
-    fun startupKeepsExistingCountdownsAndSwitchesBetweenCombinedAndSeparateJobs() = runBlocking {
+    fun resumeKeepsExistingCountdownsAndSwitchesBetweenCombinedAndSeparateJobs() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
         scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
         val home = awaitEnqueued(Constants.WORK_NAME_HOME)
@@ -145,6 +157,27 @@ class WallpaperSchedulerInstrumentedTest {
         awaitCancelled(Constants.WORK_NAME_BOTH)
         assertTrue(home.id != newHome.id)
         assertTrue(lock.id != newLock.id)
+    }
+
+    @Test
+    fun anUnrelatedUpdateKeepsTheFirstCountdownOfANewJob() = runBlocking {
+        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
+        val first = awaitEnqueued(Constants.WORK_NAME_HOME)
+
+        scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
+
+        val updated = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = first.generation + 1)
+        assertEquals(first.nextScheduleTimeMillis, updated.nextScheduleTimeMillis)
+    }
+
+    private fun assertWaitsAFullInterval(info: WorkInfo, minutes: Long, enqueuedAfter: Long) {
+        val interval = TimeUnit.MINUTES.toMillis(minutes)
+        val spec = requireNotNull(workManager.workDatabase.workSpecDao().getWorkSpec(info.id.toString()))
+        assertEquals(interval, spec.intervalDuration)
+        // An immediate run also ends with a full countdown, but in the second period.
+        assertEquals(0, spec.periodCount)
+        assertEquals(WorkInfo.State.ENQUEUED, spec.state)
+        assertTrue(spec.calculateNextRunTime() in enqueuedAfter + interval..System.currentTimeMillis() + interval)
     }
 
     private suspend fun awaitCancelled(name: String) = withTimeout(10_000) {

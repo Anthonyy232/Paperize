@@ -11,29 +11,29 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 
-private val FADE_OUT_MILLIS = (NavConstants.NAVIGATION_TIME * NavConstants.FADE_OUT_FRACTION).toInt()
+const val NAVIGATION_TIME = 300
+private const val FADE_OUT_MILLIS = 120
+private const val INITIAL_OFFSET = 0.175f
 
-/** Slides in with a delayed fade so the outgoing screen fades first. */
 private fun sharedXTransitionIn(initial: (fullWidth: Int) -> Int): EnterTransition =
     slideInHorizontally(
         animationSpec = tween(
-            durationMillis = NavConstants.NAVIGATION_TIME,
+            durationMillis = NAVIGATION_TIME,
             easing = FastOutSlowInEasing
         ),
         initialOffsetX = initial
     ) + fadeIn(
         animationSpec = tween(
-            durationMillis = NavConstants.NAVIGATION_TIME - FADE_OUT_MILLIS,
+            durationMillis = NAVIGATION_TIME - FADE_OUT_MILLIS,
             delayMillis = FADE_OUT_MILLIS,
             easing = LinearOutSlowInEasing
         )
     )
 
-/** Slides out while fading immediately to make room for the incoming screen. */
 private fun sharedXTransitionOut(target: (fullWidth: Int) -> Int): ExitTransition =
     slideOutHorizontally(
         animationSpec = tween(
-            durationMillis = NavConstants.NAVIGATION_TIME,
+            durationMillis = NAVIGATION_TIME,
             easing = FastOutSlowInEasing
         ),
         targetOffsetX = target
@@ -45,17 +45,17 @@ private fun sharedXTransitionOut(target: (fullWidth: Int) -> Int): ExitTransitio
     )
 
 fun enterTransitionForward(): EnterTransition = sharedXTransitionIn(
-    initial = { fullWidth -> (fullWidth * NavConstants.INITIAL_OFFSET).toInt() }
+    initial = { fullWidth -> (fullWidth * INITIAL_OFFSET).toInt() }
 )
 
 fun exitTransitionForward(): ExitTransition = sharedXTransitionOut(
-    target = { fullWidth -> -(fullWidth * NavConstants.INITIAL_OFFSET).toInt() }
+    target = { fullWidth -> -(fullWidth * INITIAL_OFFSET).toInt() }
 )
 
 fun enterTransitionBackward(): EnterTransition = sharedXTransitionIn(
-    initial = { fullWidth -> -(fullWidth * NavConstants.INITIAL_OFFSET).toInt() }
+    initial = { fullWidth -> -(fullWidth * INITIAL_OFFSET).toInt() }
 )
 
 fun exitTransitionBackward(): ExitTransition = sharedXTransitionOut(
-    target = { fullWidth -> (fullWidth * NavConstants.INITIAL_OFFSET).toInt() }
+    target = { fullWidth -> (fullWidth * INITIAL_OFFSET).toInt() }
 )

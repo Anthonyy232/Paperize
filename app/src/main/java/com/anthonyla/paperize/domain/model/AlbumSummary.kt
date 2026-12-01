@@ -1,16 +1,8 @@
 package com.anthonyla.paperize.domain.model
 
-/**
- * Lightweight summary of an Album for list displays.
- * Prevents loading potentially thousands of Wallpaper objects into memory
- * when just displaying a list of albums.
- */
 data class AlbumSummary(
     val id: String,
     val name: String,
     val coverUri: String?,
-    val wallpaperCount: Int,
-    val folderCount: Int,
-    val createdAt: Long,
-    val modifiedAt: Long
+    val wallpaperCount: Int
 )

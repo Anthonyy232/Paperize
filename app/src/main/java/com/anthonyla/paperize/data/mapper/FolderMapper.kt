@@ -3,10 +3,11 @@ package com.anthonyla.paperize.data.mapper
 import com.anthonyla.paperize.data.database.entities.FolderEntity
 import com.anthonyla.paperize.data.database.relations.FolderWithWallpapers
 import com.anthonyla.paperize.domain.model.Folder
+import com.anthonyla.paperize.domain.model.FolderSummary
 import com.anthonyla.paperize.domain.model.Wallpaper
 
 fun FolderEntity.toDomainModel(
-    wallpapers: List<Wallpaper> = emptyList(),
+    wallpapers: List<Wallpaper>,
     removedWallpapers: List<Wallpaper> = emptyList()
 ): Folder = Folder(
     id = id,
@@ -14,12 +15,12 @@ fun FolderEntity.toDomainModel(
     name = name,
     uri = uri,
     coverUri = coverUri,
-    dateModified = dateModified,
-    displayOrder = displayOrder,
     wallpapers = wallpapers,
     removedWallpapers = removedWallpapers,
     addedAt = addedAt
 )
+
+fun FolderEntity.toSummary(): FolderSummary = FolderSummary(id = id, albumId = albumId, name = name, uri = uri)
 
 fun Folder.toEntity(): FolderEntity = FolderEntity(
     id = id,
@@ -27,8 +28,6 @@ fun Folder.toEntity(): FolderEntity = FolderEntity(
     name = name,
     uri = uri,
     coverUri = coverUri,
-    dateModified = dateModified,
-    displayOrder = displayOrder,
     addedAt = addedAt
 )
 

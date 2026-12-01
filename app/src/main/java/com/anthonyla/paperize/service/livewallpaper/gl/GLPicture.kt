@@ -3,27 +3,16 @@ package com.anthonyla.paperize.service.livewallpaper.gl
 import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLUtils
-import android.util.Log
 import com.anthonyla.paperize.service.livewallpaper.renderer.GLGeometry
 import java.nio.FloatBuffer
 import kotlin.math.ceil
 import kotlin.math.min
 
-/** Splits large images into textures within the device limit. Geometry is allocated once per tile. */
 class GLPicture(
     bitmap: Bitmap,
-    /**
-     * Luminance of the unmodified source bitmap. The renderer derives the adaptive
-     * brightness multiplier at draw time so toggling the setting affects the image
-     * that is already on screen.
-     */
+    /** Of the unmodified bitmap; the adaptive multiplier is derived while drawing. */
     val sourceBrightness: Float
 ) {
-
-    private companion object {
-        const val TAG = "GLPicture"
-        const val MAX_TILE_SIZE = 4096
-    }
 
     val width = bitmap.width
     val height = bitmap.height
@@ -31,14 +20,11 @@ class GLPicture(
     private val tiles: Array<Tile>
 
     init {
-        require(!bitmap.isRecycled) { "Cannot create GLPicture from recycled bitmap" }
-        // Some drivers misreport GL_MAX_TEXTURE_SIZE; 4096 is safe on every device.
+        // Some drivers misreport the limit; 4096 is safe everywhere
         val tileSize = minOf(GLUtil.getMaxTextureSize(), MAX_TILE_SIZE)
 
         val cols = ceil(width.toFloat() / tileSize).toInt()
         val rows = ceil(height.toFloat() / tileSize).toInt()
-
-        Log.d(TAG, "Creating GLPicture: ${width}x${height}, tiling to ${cols}x${rows} (tile size: $tileSize)")
 
         val partialTiles = ArrayList<Tile>(cols * rows)
         try {
@@ -57,10 +43,10 @@ class GLPicture(
                 val top = 1f - (tileY.toFloat() / height) * 2f
 
                 val vertices = floatArrayOf(
-                    left, bottom,   // Bottom-left
-                    right, bottom,  // Bottom-right
-                    left, top,      // Top-left
-                    right, top      // Top-right
+                    left, bottom,
+                    right, bottom,
+                    left, top,
+                    right, top
                 )
 
                 val vertexBuffer = GLGeometry.createFloatBuffer(vertices)
@@ -81,14 +67,13 @@ class GLPicture(
             }
         } catch (e: Throwable) {
             for (tile in partialTiles) {
-                GLUtil.deleteTexture(tile.textureId)
+                GLES20.glDeleteTextures(1, intArrayOf(tile.textureId), 0)
             }
             throw e
         }
         tiles = partialTiles.toTypedArray()
     }
 
-    /** Draws with the currently bound program; the handles must belong to it. */
     fun draw(
         aPositionHandle: Int,
         aTexCoordHandle: Int,
@@ -101,7 +86,6 @@ class GLPicture(
         GLES20.glUniformMatrix4fv(uMvpMatrixHandle, 1, false, mvpMatrix, 0)
 
         for (tile in tiles) {
-            // Bind texture to unit 0 (must set active unit explicitly to avoid relying on GL state)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tile.textureId)
 
@@ -119,10 +103,9 @@ class GLPicture(
         GLES20.glDisableVertexAttribArray(aTexCoordHandle)
     }
 
-    /** Must be called on the GL thread. */
     fun recycle() {
         for (tile in tiles) {
-            GLUtil.deleteTexture(tile.textureId)
+            GLES20.glDeleteTextures(1, intArrayOf(tile.textureId), 0)
         }
     }
 
@@ -131,9 +114,7 @@ class GLPicture(
         GLES20.glGenTextures(1, textureIds, 0)
         val textureId = textureIds[0]
 
-        if (textureId == 0) {
-            throw RuntimeException("Failed to generate texture ID")
-        }
+        check(textureId != 0) { "Failed to generate texture ID" }
 
         try {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
@@ -159,4 +140,8 @@ class GLPicture(
         val vertexBuffer: FloatBuffer,
         val texCoordBuffer: FloatBuffer
     )
+
+    private companion object {
+        const val MAX_TILE_SIZE = 4096
+    }
 }

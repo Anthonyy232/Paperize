@@ -137,7 +137,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Промена тапета је онемогућена јер је албум празан.</string>
   <string name="error_no_valid_wallpaper_after_retries">Ваљан тапет није пронађен након више покушаја</string>
   <string name="wallpaper_not_found">Овај тапет више није доступан.</string>
-  <string name="static_mode_required">Пређите на статички режим пре него што примените појединачни тапет.</string>
   <string name="parallax_may_not_work">Ефекат паралаксе можда неће радити са системом вашег произвођача или покретачем.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d сат</item>
@@ -187,7 +186,6 @@
   <string name="import_permission_error">Приступ овом избору није могао да се задржи. Поново изаберите датотеке или фасциклу са доступне локације.</string>
   <string name="import_already_added">Овај избор је већ у албуму.</string>
   <string name="delete_album_failed">Албум није могуће обрисати. Покушајте поново.</string>
-  <string name="deleting_album">Брише се…</string>
   <string name="delete_items_failed">Неке ставке нису могле да се уклоне. И даље су изабране да бисте могли да покушате поново.</string>
   <string name="album_empty_hint">Додајте слике или фасциклу да почнете да правите колекцију тапета.</string>
   <string name="folder_empty_title">Још нема тапета</string>

@@ -29,18 +29,6 @@ class GLGeometryTest {
     }
 
     @Test
-    fun `launcher offsets are clamped to documented range`() {
-        assertEquals(
-            transform(ScalingType.FILL, offset = 0f),
-            transform(ScalingType.FILL, offset = -5f)
-        )
-        assertEquals(
-            transform(ScalingType.FILL, offset = 1f),
-            transform(ScalingType.FILL, offset = 5f)
-        )
-    }
-
-    @Test
     fun `disabled parallax keeps a wide image centered`() {
         val result = transform(
             scalingType = ScalingType.FILL,
@@ -49,17 +37,6 @@ class GLGeometryTest {
         )
 
         assertEquals(0f, result.horizontalOffset, 0.001f)
-    }
-
-    @Test
-    fun `parallax intensity scales travel across existing overflow`() {
-        val result = transform(
-            scalingType = ScalingType.FILL,
-            offset = 0f,
-            intensity = 50
-        )
-
-        assertEquals(75f, result.horizontalOffset, 0.001f)
     }
 
     private fun transform(

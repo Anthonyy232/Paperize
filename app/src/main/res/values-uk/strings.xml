@@ -139,7 +139,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Зміну шпалер вимкнено, оскільки альбом порожній.</string>
   <string name="error_no_valid_wallpaper_after_retries">Не вдалося знайти дійсні шпалери після кількох спроб</string>
   <string name="wallpaper_not_found">Ці шпалери більше недоступні.</string>
-  <string name="static_mode_required">Перейдіть у статичний режим шпалер, перш ніж застосовувати окремі шпалери.</string>
   <string name="parallax_may_not_work">Ефект паралаксу може не працювати з вашим пристроєм або лаунчером.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d година</item>
@@ -191,7 +190,6 @@
   <string name="import_permission_error">Не вдалося зберегти доступ до цього вибору. Виберіть файли або папку знову з доступного розташування.</string>
   <string name="import_already_added">Цей вибір уже є в альбомі.</string>
   <string name="delete_album_failed">Не вдалося видалити альбом. Спробуйте ще раз.</string>
-  <string name="deleting_album">Видалення…</string>
   <string name="delete_items_failed">Не вдалося вилучити деякі елементи. Вони залишаються вибраними, щоб ви могли спробувати ще раз.</string>
   <string name="album_empty_hint">Додайте зображення або папку, щоб почати збирати колекцію шпалер.</string>
   <string name="folder_empty_title">Шпалер ще немає</string>

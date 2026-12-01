@@ -104,7 +104,6 @@
   <string name="notification_permission_description">Allow Paperize to send notifications about wallpaper changes and when the app is running in the background. You can change this anytime in settings.</string>
   <string name="skip">Skip</string>
 
-  <!-- Content Descriptions for Accessibility -->
   <string name="content_desc_clear_selection">Clear selection</string>
   <string name="content_desc_select_all">Select all</string>
   <string name="content_desc_delete_selected">Delete selected</string>
@@ -112,7 +111,6 @@
   <string name="content_desc_current_lock_wallpaper">Current lock screen wallpaper</string>
   <string name="content_desc_current_home_wallpaper">Current home screen wallpaper</string>
 
-  <!-- UI Labels and Status -->
   <string name="wallpaper_changer">Wallpaper changing</string>
   <string name="wallpaper_changer_description">Pause or resume scheduled changes without clearing your albums.</string>
   <string name="horizontal_wallpaper_scrolling">Horizontal scrolling</string>
@@ -126,7 +124,6 @@
   <string name="interactive_effects">Interactive Effects</string>
   <string name="current_wallpapers">Current Wallpapers</string>
 
-  <!-- Sort Options -->
   <string name="sort_name_asc">Name (A-Z)</string>
   <string name="sort_name_desc">Name (Z-A)</string>
   <string name="sort_date_added_asc">Date Added (Oldest First)</string>
@@ -134,26 +131,20 @@
   <string name="sort_date_modified_asc">Date Modified (Oldest First)</string>
   <string name="sort_date_modified_desc">Date Modified (Newest First)</string>
 
-  <!-- Time Interval Picker -->
   <string name="mins">Mins</string>
   <string name="total_interval">Total: %1$s</string>
   <string name="time_unit_min">%d min</string>
   <string name="live_short_interval_note">Intervals under 15 minutes run only while Paperize is the visible live wallpaper.</string>
 
-  <!-- Notification Service -->
   <string name="notification_channel_description">Wallpaper change notifications</string>
   <string name="no_wallpapers_in_album">No wallpapers in album</string>
-  <string name="wallpaper_changer_disabled_empty_album">Wallpaper changer has been disabled because the album is empty.</string>
+  <string name="wallpaper_changer_disabled_empty_album">The album is empty, so its wallpaper rotation stopped.</string>
 
-  <!-- Error Messages -->
-  <string name="error_no_valid_wallpaper_after_retries">Could not find a valid wallpaper after retries</string>
+  <string name="error_no_valid_wallpaper_after_retries">Could not change the wallpaper. Please try again.</string>
   <string name="wallpaper_not_found">This wallpaper is no longer available.</string>
-  <string name="static_mode_required">Switch to static wallpaper mode before applying an individual wallpaper.</string>
 
-  <!-- OEM Compatibility Warnings -->
   <string name="parallax_may_not_work">Parallax effect may not work with your OEM or launcher.</string>
 
-  <!-- Plurals -->
   <plurals name="time_unit_hours">
     <item quantity="one">%d hour</item>
     <item quantity="other">%d hours</item>
@@ -163,10 +154,8 @@
     <item quantity="other">%d days</item>
   </plurals>
 
-  <!-- Material 3 Expressive UI Strings -->
   <string name="create_first_album_hint">Tap + to create your first album</string>
 
-  <!-- Wallpaper Mode Selection -->
   <string name="choose_wallpaper_mode">Choose Wallpaper Mode</string>
   <string name="change_later_in_settings">You can change this later in settings</string>
   <string name="static_mode">Static Mode</string>
@@ -174,13 +163,11 @@
   <string name="live_wallpaper_mode">Live Wallpaper Mode</string>
   <string name="live_wallpaper_mode_description">Advanced live wallpaper with hardware-accelerated effects and interactive features (double-tap, parallax).</string>
 
-  <!-- Live Wallpaper Selection Dialog -->
   <string name="select_live_wallpaper">Select Live Wallpaper</string>
   <string name="select_live_wallpaper_instruction">To use Paperize in Live Wallpaper mode, you need to select it as your live wallpaper from the system settings.</string>
   <string name="open_wallpaper_picker">Open Wallpaper Picker</string>
   <string name="later">Later</string>
 
-  <!-- Settings Mode Switcher -->
   <string name="wallpaper_mode_setting">Wallpaper Mode</string>
   <string name="current_mode">Current Mode</string>
   <string name="mode_static">Static</string>
@@ -209,7 +196,6 @@
   <string name="import_permission_error">Could not keep access to this selection. Select the files or folder again from an accessible location.</string>
   <string name="import_already_added">This selection is already in the album.</string>
   <string name="delete_album_failed">Could not delete the album. Please try again.</string>
-  <string name="deleting_album">Deleting…</string>
   <string name="delete_items_failed">Some items could not be removed. They are still selected so you can try again.</string>
   <string name="album_empty_hint">Add images or a folder to start building your wallpaper collection.</string>
   <string name="folder_empty_title">No wallpapers yet</string>

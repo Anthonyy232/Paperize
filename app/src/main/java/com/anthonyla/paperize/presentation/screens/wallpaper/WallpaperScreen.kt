@@ -29,10 +29,8 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,38 +63,19 @@ import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeInte
 @Composable
 fun WallpaperScreen(
     albums: List<AlbumSummary>,
-    persistedScheduleSettings: ScheduleSettings,
+    scheduleSettings: ScheduleSettings,
     animate: Boolean,
     wallpaperMode: WallpaperMode,
     onToggleChanger: (Boolean) -> Unit,
     onSelectAlbum: (ScreenType, AlbumSummary?) -> Unit,
-    onUpdateScheduleSettings: (ScheduleSettings) -> Unit,
-    onUpdateScheduleSettingsDebounced: (ScheduleSettings) -> Unit,
+    onUpdateScheduleSettings: ((ScheduleSettings) -> ScheduleSettings) -> Unit,
     onChangeWallpaperNow: () -> Unit,
     homeWallpaper: Wallpaper?,
     lockWallpaper: Wallpaper?,
-    onRemoveWallpaper: (Wallpaper) -> Unit,
-    modifier: Modifier = Modifier
+    onRemoveWallpaper: (Wallpaper) -> Unit
 ) {
     var albumPickerScreen by rememberSaveable { mutableStateOf<ScreenType?>(null) }
     var showEmptyAlbumWarning by rememberSaveable { mutableStateOf(false) }
-    var scheduleSettings by remember { mutableStateOf(persistedScheduleSettings) }
-
-    // Keep an immediate local draft so a slider value waiting for the ViewModel debounce
-    // is included in a switch or other setting changed before that debounce expires.
-    LaunchedEffect(persistedScheduleSettings) {
-        scheduleSettings = persistedScheduleSettings
-    }
-
-    fun updateSettingsDebounced(newSettings: ScheduleSettings) {
-        scheduleSettings = newSettings
-        onUpdateScheduleSettingsDebounced(newSettings)
-    }
-
-    fun updateSettingsImmediate(newSettings: ScheduleSettings) {
-        scheduleSettings = newSettings
-        onUpdateScheduleSettings(newSettings)
-    }
 
     val homeEnabled = scheduleSettings.homeEnabled
     val lockEnabled = scheduleSettings.lockEnabled
@@ -108,20 +87,15 @@ fun WallpaperScreen(
     }
     val bothEnabled = wallpaperMode == WallpaperMode.STATIC && homeEnabled && lockEnabled
 
-    fun updateEffects(
-        home: (WallpaperEffects) -> WallpaperEffects,
-        lock: (WallpaperEffects) -> WallpaperEffects = home,
-        debounced: Boolean = false
-    ) {
-        val updated = if (wallpaperMode == WallpaperMode.LIVE) {
-            scheduleSettings.copy(liveEffects = home(scheduleSettings.liveEffects))
+    fun updateEffects(edit: (WallpaperEffects) -> WallpaperEffects) = onUpdateScheduleSettings { settings ->
+        if (wallpaperMode == WallpaperMode.LIVE) {
+            settings.copy(liveEffects = edit(settings.liveEffects))
         } else {
-            scheduleSettings.copy(
-                homeEffects = if (homeEnabled) home(scheduleSettings.homeEffects) else scheduleSettings.homeEffects,
-                lockEffects = if (lockEnabled) lock(scheduleSettings.lockEffects) else scheduleSettings.lockEffects
+            settings.copy(
+                homeEffects = if (settings.homeEnabled) edit(settings.homeEffects) else settings.homeEffects,
+                lockEffects = if (settings.lockEnabled) edit(settings.lockEffects) else settings.lockEffects
             )
         }
-        if (debounced) updateSettingsDebounced(updated) else updateSettingsImmediate(updated)
     }
 
     val scalingOptions = listOf(
@@ -130,12 +104,12 @@ fun WallpaperScreen(
         ScalingType.STRETCH to stringResource(R.string.stretch),
         ScalingType.NONE to stringResource(R.string.none)
     )
-    val selectedScaling = if (wallpaperMode == WallpaperMode.LIVE) scheduleSettings.liveScalingType else scheduleSettings.homeScalingType
+    val selectedScaling = if (wallpaperMode == WallpaperMode.LIVE) scheduleSettings.liveScalingType else scheduleSettings.scalingType
 
     val hasAlbumSelected = scheduleSettings.activeScreens(wallpaperMode).isNotEmpty()
 
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(AppSpacing.medium),
@@ -151,11 +125,11 @@ fun WallpaperScreen(
             MultiChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 ScreenToggle(
                     index = 0, title = stringResource(R.string.lock), icon = Icons.Default.Lock, enabled = lockEnabled,
-                    onToggle = { updateSettingsImmediate(scheduleSettings.copy(lockEnabled = it)) }
+                    onToggle = { enabled -> onUpdateScheduleSettings { it.copy(lockEnabled = enabled) } }
                 )
                 ScreenToggle(
                     index = 1, title = stringResource(R.string.home), icon = Icons.Default.Home, enabled = homeEnabled,
-                    onToggle = { updateSettingsImmediate(scheduleSettings.copy(homeEnabled = it)) }
+                    onToggle = { enabled -> onUpdateScheduleSettings { it.copy(homeEnabled = enabled) } }
                 )
             }
         }
@@ -179,7 +153,7 @@ fun WallpaperScreen(
                     onClick = { albumPickerScreen = ScreenType.LIVE }
                 )
             }
-            if (scheduleSettings.hasRequiredAlbums(wallpaperMode)) {
+            if (hasAlbumSelected) {
                 SettingSwitchItem(
                     title = stringResource(R.string.wallpaper_changer),
                     description = stringResource(R.string.wallpaper_changer_description),
@@ -193,7 +167,7 @@ fun WallpaperScreen(
                     description = stringResource(R.string.show_interval_sliders),
                     checked = scheduleSettings.separateSchedules,
                     onCheckedChange = { enabled ->
-                        updateSettingsImmediate(scheduleSettings.copy(separateSchedules = enabled))
+                        onUpdateScheduleSettings { it.copy(separateSchedules = enabled) }
                     }
                 )
             }
@@ -204,9 +178,7 @@ fun WallpaperScreen(
                             title = stringResource(R.string.interval_text),
                             minutes = scheduleSettings.homeIntervalMinutes,
                             onMinutesChange = { minutes ->
-                                updateSettingsImmediate(
-                                    scheduleSettings.copy(homeIntervalMinutes = minutes, lockIntervalMinutes = minutes)
-                                )
+                                onUpdateScheduleSettings { it.copy(homeIntervalMinutes = minutes, lockIntervalMinutes = minutes) }
                             }
                         )
                     } else {
@@ -214,18 +186,14 @@ fun WallpaperScreen(
                             title = stringResource(R.string.lock_screen_btn),
                             minutes = scheduleSettings.lockIntervalMinutes,
                             onMinutesChange = { minutes ->
-                                updateSettingsImmediate(
-                                    scheduleSettings.copy(lockIntervalMinutes = minutes)
-                                )
+                                onUpdateScheduleSettings { it.copy(lockIntervalMinutes = minutes) }
                             }
                         )
                         TimeIntervalPicker(
                             title = stringResource(R.string.home_screen_btn),
                             minutes = scheduleSettings.homeIntervalMinutes,
                             onMinutesChange = { minutes ->
-                                updateSettingsImmediate(
-                                    scheduleSettings.copy(homeIntervalMinutes = minutes)
-                                )
+                                onUpdateScheduleSettings { it.copy(homeIntervalMinutes = minutes) }
                             }
                         )
                     }
@@ -236,9 +204,7 @@ fun WallpaperScreen(
                         minimumMinutes = Constants.MIN_LIVE_INTERVAL_MINUTES,
                         note = stringResource(R.string.live_short_interval_note),
                         onMinutesChange = { minutes ->
-                            updateSettingsImmediate(
-                                scheduleSettings.copy(liveIntervalMinutes = minutes)
-                            )
+                            onUpdateScheduleSettings { it.copy(liveIntervalMinutes = minutes) }
                         }
                     )
                 }
@@ -248,7 +214,7 @@ fun WallpaperScreen(
                 description = if (scheduleSettings.shuffleEnabled) null else stringResource(R.string.randomly_shuffle_the_wallpapers),
                 checked = scheduleSettings.shuffleEnabled,
                 onCheckedChange = { enabled ->
-                    updateSettingsImmediate(scheduleSettings.copy(shuffleEnabled = enabled))
+                    onUpdateScheduleSettings { it.copy(shuffleEnabled = enabled) }
                 }
             )
         }
@@ -269,16 +235,13 @@ fun WallpaperScreen(
                                 count = scalingOptions.size
                             ),
                             onClick = {
-                                updateSettingsImmediate(
+                                onUpdateScheduleSettings {
                                     if (wallpaperMode == WallpaperMode.LIVE) {
-                                        scheduleSettings.copy(liveScalingType = scalingType)
+                                        it.copy(liveScalingType = scalingType)
                                     } else {
-                                        scheduleSettings.copy(
-                                            homeScalingType = scalingType,
-                                            lockScalingType = scalingType
-                                        )
+                                        it.copy(scalingType = scalingType)
                                     }
-                                )
+                                }
                             },
                             selected = scalingType == selectedScaling
                         ) {
@@ -297,7 +260,7 @@ fun WallpaperScreen(
                     description = stringResource(R.string.blur_fit_background_description),
                     checked = scheduleSettings.blurFitBackground,
                     onCheckedChange = { enabled ->
-                        updateSettingsImmediate(scheduleSettings.copy(blurFitBackground = enabled))
+                        onUpdateScheduleSettings { it.copy(blurFitBackground = enabled) }
                     }
                 )
             }
@@ -307,9 +270,7 @@ fun WallpaperScreen(
                     description = stringResource(R.string.horizontal_wallpaper_scrolling_description),
                     checked = scheduleSettings.homeScrollingEnabled,
                     onCheckedChange = { enabled ->
-                        updateSettingsImmediate(
-                            scheduleSettings.copy(homeScrollingEnabled = enabled)
-                        )
+                        onUpdateScheduleSettings { it.copy(homeScrollingEnabled = enabled) }
                     }
                 )
             }
@@ -321,20 +282,25 @@ fun WallpaperScreen(
                     title = effect.title,
                     description = effect.description,
                     checked = effect.enabled(primaryEffects),
-                    onCheckedChange = { enabled -> updateEffects({ effect.withEnabled(it, enabled) }) },
+                    onCheckedChange = { enabled -> updateEffects { effect.withEnabled(it, enabled) } },
                     homeChecked = effect.enabled(scheduleSettings.homeEffects),
                     lockChecked = effect.enabled(scheduleSettings.lockEffects),
                     onHomeCheckedChange = { enabled ->
-                        updateSettingsImmediate(scheduleSettings.copy(homeEffects = effect.withEnabled(scheduleSettings.homeEffects, enabled)))
+                        onUpdateScheduleSettings { it.copy(homeEffects = effect.withEnabled(it.homeEffects, enabled)) }
                     },
                     onLockCheckedChange = { enabled ->
-                        updateSettingsImmediate(scheduleSettings.copy(lockEffects = effect.withEnabled(scheduleSettings.lockEffects, enabled)))
+                        onUpdateScheduleSettings { it.copy(lockEffects = effect.withEnabled(it.lockEffects, enabled)) }
                     },
                     bothEnabled = bothEnabled,
-                    homePercentage = effect.percentage(primaryEffects),
+                    percentage = effect.percentage(primaryEffects),
+                    onPercentageChange = { percentage -> updateEffects { effect.withPercentage(it, percentage) } },
+                    homePercentage = effect.percentage(scheduleSettings.homeEffects),
                     lockPercentage = effect.percentage(scheduleSettings.lockEffects),
-                    onPercentageChange = { home, lock ->
-                        updateEffects({ effect.withPercentage(it, home) }, { effect.withPercentage(it, lock) }, debounced = true)
+                    onHomePercentageChange = { percentage ->
+                        onUpdateScheduleSettings { it.copy(homeEffects = effect.withPercentage(it.homeEffects, percentage)) }
+                    },
+                    onLockPercentageChange = { percentage ->
+                        onUpdateScheduleSettings { it.copy(lockEffects = effect.withPercentage(it.lockEffects, percentage)) }
                     }
                 )
             }
@@ -343,7 +309,7 @@ fun WallpaperScreen(
                 description = if (scheduleSettings.adaptiveBrightness) null else stringResource(R.string.adjust_brightness_based_on_mode),
                 checked = scheduleSettings.adaptiveBrightness,
                 onCheckedChange = { enabled ->
-                    updateSettingsImmediate(scheduleSettings.copy(adaptiveBrightness = enabled))
+                    onUpdateScheduleSettings { it.copy(adaptiveBrightness = enabled) }
                 }
             )
         }
@@ -351,48 +317,31 @@ fun WallpaperScreen(
             SettingsGroup(title = stringResource(R.string.interactive_effects)) {
                 SettingSwitchItem(
                     title = stringResource(R.string.double_tap_to_change),
-                    description = if (scheduleSettings.liveEffects.enableDoubleTap) null else stringResource(R.string.double_tap_wallpaper_to_change_it),
-                    checked = scheduleSettings.liveEffects.enableDoubleTap,
+                    description = if (scheduleSettings.liveDoubleTap) null else stringResource(R.string.double_tap_wallpaper_to_change_it),
+                    checked = scheduleSettings.liveDoubleTap,
                     onCheckedChange = { enabled ->
-                        updateSettingsImmediate(
-                            scheduleSettings.copy(
-                                liveEffects = scheduleSettings.liveEffects.copy(enableDoubleTap = enabled)
-                            )
-                        )
+                        onUpdateScheduleSettings { it.copy(liveDoubleTap = enabled) }
                     }
                 )
                 SettingSwitchItem(
                     title = stringResource(R.string.change_on_screen_off),
-                    description = if (scheduleSettings.liveEffects.enableChangeOnScreenOff) null else stringResource(R.string.change_wallpaper_when_screen_turns_off),
-                    checked = scheduleSettings.liveEffects.enableChangeOnScreenOff,
+                    description = if (scheduleSettings.liveChangeOnScreenOff) null else stringResource(R.string.change_wallpaper_when_screen_turns_off),
+                    checked = scheduleSettings.liveChangeOnScreenOff,
                     onCheckedChange = { enabled ->
-                        updateSettingsImmediate(
-                            scheduleSettings.copy(
-                                liveEffects = scheduleSettings.liveEffects.copy(enableChangeOnScreenOff = enabled)
-                            )
-                        )
+                        onUpdateScheduleSettings { it.copy(liveChangeOnScreenOff = enabled) }
                     }
                 )
                 SettingSwitchWithSlider(
                     title = R.string.parallax_effect,
                     description = R.string.wallpaper_moves_with_screen_scroll,
-                    checked = scheduleSettings.liveEffects.enableParallax,
+                    checked = scheduleSettings.liveParallax,
                     onCheckedChange = { enabled ->
-                        updateSettingsImmediate(
-                            scheduleSettings.copy(
-                                liveEffects = scheduleSettings.liveEffects.copy(enableParallax = enabled)
-                            )
-                        )
+                        onUpdateScheduleSettings { it.copy(liveParallax = enabled) }
                     },
-                    bothEnabled = false, // Never separate in Live Mode
-                    homePercentage = scheduleSettings.liveEffects.parallaxIntensity,
-                    lockPercentage = 0,
-                    onPercentageChange = { homePercent, _ ->
-                        updateSettingsDebounced(
-                            scheduleSettings.copy(
-                                liveEffects = scheduleSettings.liveEffects.copy(parallaxIntensity = homePercent)
-                            )
-                        )
+                    bothEnabled = false,
+                    percentage = scheduleSettings.liveParallaxIntensity,
+                    onPercentageChange = { percentage ->
+                        onUpdateScheduleSettings { it.copy(liveParallaxIntensity = percentage) }
                     }
                 )
             }
@@ -494,7 +443,6 @@ private fun AlbumSelector(albumId: String?, albums: List<AlbumSummary>, label: S
     }
 }
 
-/** One adjustable image effect: a toggle plus a percentage within [WallpaperEffects]. */
 private class ImageEffect(
     @StringRes val title: Int,
     @StringRes val description: Int,

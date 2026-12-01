@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">ஆல்பம் காலியாக இருப்பதால் வால்பேப்பர் மாற்றி நிறுத்தப்பட்டது.</string>
   <string name="error_no_valid_wallpaper_after_retries">பல முயற்சிகளுக்குப் பிறகும் சரியான வால்பேப்பர் கிடைக்கவில்லை</string>
   <string name="wallpaper_not_found">இந்த வால்பேப்பர் இனி கிடைக்காது.</string>
-  <string name="static_mode_required">தனி வால்பேப்பரைப் பயன்படுத்துவதற்கு முன் மாறாத வால்பேப்பர் பயன்முறைக்கு மாறவும்.</string>
   <string name="parallax_may_not_work">பாரலாக்ஸ் விளைவு உங்கள் OEM அல்லது லான்சருடன் வேலை செய்யாமல் போகலாம்.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d மணிநேரம்</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">இந்தத் தேர்வுக்கான அணுகலைத் தக்க வைக்க முடியவில்லை. அணுகக்கூடிய இடத்திலிருந்து கோப்புகள் அல்லது கோப்புறையை மீண்டும் தேர்ந்தெடுக்கவும்.</string>
   <string name="import_already_added">இந்தத் தேர்வு ஏற்கனவே ஆல்பத்தில் உள்ளது.</string>
   <string name="delete_album_failed">ஆல்பத்தை நீக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
-  <string name="deleting_album">நீக்கப்படுகிறது…</string>
   <string name="delete_items_failed">சில பொருட்களை நீக்க முடியவில்லை. மீண்டும் முயற்சிக்க அவை தேர்ந்தெடுக்கப்பட்ட நிலையிலேயே உள்ளன.</string>
   <string name="album_empty_hint">உங்கள் வால்பேப்பர் தொகுப்பை உருவாக்கத் தொடங்க படங்கள் அல்லது கோப்புறையைச் சேர்க்கவும்.</string>
   <string name="folder_empty_title">இன்னும் வால்பேப்பர்கள் இல்லை</string>

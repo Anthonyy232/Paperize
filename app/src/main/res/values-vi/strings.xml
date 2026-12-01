@@ -133,7 +133,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Tính năng đổi hình nền đã bị tắt vì album trống.</string>
   <string name="error_no_valid_wallpaper_after_retries">Không tìm thấy hình nền hợp lệ sau nhiều lần thử</string>
   <string name="wallpaper_not_found">Hình nền này không còn khả dụng.</string>
-  <string name="static_mode_required">Hãy chuyển sang chế độ hình nền tĩnh trước khi áp dụng một hình nền riêng.</string>
   <string name="parallax_may_not_work">Hiệu ứng thị sai có thể không hoạt động với nhà sản xuất thiết bị hoặc launcher của bạn.</string>
   <plurals name="time_unit_hours">
     <item quantity="other">%d giờ</item>
@@ -179,7 +178,6 @@
   <string name="import_permission_error">Không thể giữ quyền truy cập vào lựa chọn này. Hãy chọn lại tệp hoặc thư mục từ vị trí có thể truy cập.</string>
   <string name="import_already_added">Lựa chọn này đã có trong album.</string>
   <string name="delete_album_failed">Không thể xóa album. Vui lòng thử lại.</string>
-  <string name="deleting_album">Đang xóa…</string>
   <string name="delete_items_failed">Không thể gỡ một số mục. Các mục này vẫn đang được chọn để bạn thử lại.</string>
   <string name="album_empty_hint">Thêm ảnh hoặc thư mục để bắt đầu xây dựng bộ sưu tập hình nền của bạn.</string>
   <string name="folder_empty_title">Chưa có hình nền</string>

@@ -137,7 +137,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Schimbarea tapetului a fost dezactivată deoarece albumul este gol.</string>
   <string name="error_no_valid_wallpaper_after_retries">Nu s-a găsit un tapet valid după mai multe încercări</string>
   <string name="wallpaper_not_found">Acest tapet nu mai este disponibil.</string>
-  <string name="static_mode_required">Treci la modul de tapet static înainte de a aplica un tapet individual.</string>
   <string name="parallax_may_not_work">Este posibil ca efectul de paralaxă să nu funcționeze cu producătorul sau launcherul tău.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d oră</item>
@@ -187,7 +186,6 @@
   <string name="import_permission_error">Accesul la această selecție nu a putut fi păstrat. Selectează din nou fișierele sau dosarul dintr-o locație accesibilă.</string>
   <string name="import_already_added">Această selecție este deja în album.</string>
   <string name="delete_album_failed">Albumul nu a putut fi șters. Încearcă din nou.</string>
-  <string name="deleting_album">Se șterge…</string>
   <string name="delete_items_failed">Unele elemente nu au putut fi eliminate. Au rămas selectate ca să poți încerca din nou.</string>
   <string name="album_empty_hint">Adaugă imagini sau un dosar pentru a-ți construi colecția de tapete.</string>
   <string name="folder_empty_title">Niciun tapet încă</string>

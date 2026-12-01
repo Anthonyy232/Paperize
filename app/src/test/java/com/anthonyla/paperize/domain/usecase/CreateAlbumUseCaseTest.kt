@@ -1,12 +1,17 @@
 package com.anthonyla.paperize.domain.usecase
 
 import com.anthonyla.paperize.domain.repository.AlbumRepository
-import com.anthonyla.paperize.testAlbum
 import com.anthonyla.paperize.testAlbumSummary
-import io.mockk.*
+import io.mockk.Runs
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CreateAlbumUseCaseTest {
@@ -14,13 +19,13 @@ class CreateAlbumUseCaseTest {
     private val createAlbum = CreateAlbumUseCase(albums)
 
     @Test fun `a name that differs only by case is rejected without creating an album`() = runTest {
-        every { albums.getAlbumSummaries() } returns flowOf(listOf(testAlbumSummary("nature", "Nature")))
-        coEvery { albums.createAlbum("Trips", any()) } returns testAlbum("trips", "Trips")
+        every { albums.getAlbumSummariesFlow() } returns flowOf(listOf(testAlbumSummary("nature", "Nature")))
+        coEvery { albums.createAlbum("Trips") } just Runs
 
         assertFalse(createAlbum("nature"))
-        coVerify(exactly = 0) { albums.createAlbum(any(), any()) }
+        coVerify(exactly = 0) { albums.createAlbum(any()) }
 
         assertTrue(createAlbum("Trips"))
-        coVerify(exactly = 1) { albums.createAlbum("Trips", any()) }
+        coVerify(exactly = 1) { albums.createAlbum("Trips") }
     }
 }

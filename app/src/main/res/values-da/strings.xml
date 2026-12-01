@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Baggrundsskift er deaktiveret, fordi albummet er tomt.</string>
   <string name="error_no_valid_wallpaper_after_retries">Kunne ikke finde en gyldig baggrund efter flere forsøg</string>
   <string name="wallpaper_not_found">Denne baggrund er ikke længere tilgængelig.</string>
-  <string name="static_mode_required">Skift til statisk tilstand, før du angiver en enkelt baggrund.</string>
   <string name="parallax_may_not_work">Parallakseeffekten virker muligvis ikke med din producents system eller launcher.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d time</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">Adgangen til dette valg kunne ikke bevares. Vælg filerne eller mappen igen fra en tilgængelig placering.</string>
   <string name="import_already_added">Dette valg er allerede i albummet.</string>
   <string name="delete_album_failed">Albummet kunne ikke slettes. Prøv igen.</string>
-  <string name="deleting_album">Sletter…</string>
   <string name="delete_items_failed">Nogle elementer kunne ikke fjernes. De er stadig markeret, så du kan prøve igen.</string>
   <string name="album_empty_hint">Tilføj billeder eller en mappe for at begynde at bygge din baggrundssamling.</string>
   <string name="folder_empty_title">Ingen baggrunde endnu</string>

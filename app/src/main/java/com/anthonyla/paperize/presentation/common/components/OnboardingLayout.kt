@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.anthonyla.paperize.presentation.common.navigation.util.NavConstants
+import com.anthonyla.paperize.presentation.common.navigation.util.NAVIGATION_TIME
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import kotlinx.coroutines.delay
 
@@ -42,18 +43,17 @@ fun OnboardingLayout(
     title: String,
     iconContent: @Composable () -> Unit,
     content: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
     actions: @Composable () -> Unit
 ) {
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        // Let the navigation transition finish so the two animations don't overlap.
-        delay(NavConstants.NAVIGATION_TIME.toLong())
+        // After the navigation transition, so the two don't overlap
+        delay(NAVIGATION_TIME.toLong())
         visible = true
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         val minContentHeight = maxHeight - (AppSpacing.extraLarge * 2)
         Column(
             modifier = Modifier

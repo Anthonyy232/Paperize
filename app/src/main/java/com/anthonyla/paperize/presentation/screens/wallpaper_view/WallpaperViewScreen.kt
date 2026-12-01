@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.presentation.screens.wallpaper_view
 
+import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,13 +34,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.anthonyla.paperize.R
@@ -52,8 +56,7 @@ import net.engawapg.lib.zoomable.zoomable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WallpaperViewScreen(
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    onNavigateBack: () -> Unit,
     viewModel: WallpaperViewViewModel = hiltViewModel()
 ) {
     val zoomState = rememberZoomState()
@@ -62,18 +65,33 @@ fun WallpaperViewScreen(
     var showApplyDialog by rememberSaveable { mutableStateOf(false) }
     var continueFromHere by rememberSaveable { mutableStateOf(false) }
 
+    // scrim is black in both themes; keyed on the colours because a theme change resets the icons
+    // resumed only: two viewers can be composed during a transition
+    val view = LocalView.current
+    LifecycleResumeEffect(view, MaterialTheme.colorScheme) {
+        val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        val themeLightBars = controller.isAppearanceLightStatusBars
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+        onPauseOrDispose {
+            controller.isAppearanceLightStatusBars = themeLightBars
+            controller.isAppearanceLightNavigationBars = themeLightBars
+        }
+    }
+
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
+                    containerColor = Color.Transparent,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White
                 ),
                 title = {
                     if (zoomState.scale <= 1.01f) {
                         Text(
                             text = viewModel.wallpaperName,
-                            color = MaterialTheme.colorScheme.surfaceBright,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -82,15 +100,14 @@ fun WallpaperViewScreen(
                 },
                 navigationIcon = {
                     IconButton(
-                        onClick = onBackClick,
+                        onClick = onNavigateBack,
                         modifier = Modifier
                             .padding(AppSpacing.large)
                             .requiredSize(24.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = MaterialTheme.colorScheme.surfaceBright
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }
@@ -99,9 +116,10 @@ fun WallpaperViewScreen(
         bottomBar = {
             BottomAppBar(
                 containerColor = Color.Transparent,
+                contentColor = Color.White,
                 actions = {
-                    if (wallpaperMode == WallpaperMode.STATIC) {
-                        Button(
+                    when (wallpaperMode) {
+                        WallpaperMode.STATIC -> Button(
                             onClick = { showApplyDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -109,15 +127,14 @@ fun WallpaperViewScreen(
                         ) {
                             Text(stringResource(R.string.set_wallpaper))
                         }
-                    } else {
-                        Text(
+                        WallpaperMode.LIVE -> Text(
                             text = stringResource(R.string.individual_wallpaper_static_only),
-                            color = MaterialTheme.colorScheme.surfaceBright,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = AppSpacing.large)
                         )
+                        null -> {}
                     }
                 }
             )

@@ -59,34 +59,11 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
     @Inject lateinit var changeWallpaperUseCase: ChangeWallpaperUseCase
     @Inject lateinit var liveWallpaperReload: LiveWallpaperReload
 
-    companion object {
-        private const val TAG = "PaperizeLiveWallpaper"
-
-        // Their stock launchers often do not report wallpaper scroll offsets.
-        private val PARALLAX_ISSUE_MANUFACTURERS =
-            setOf("SAMSUNG", "XIAOMI", "HUAWEI", "OPPO", "VIVO", "REALME", "ONEPLUS")
-
-        private fun launcherMayIgnoreParallax(): Boolean =
-            Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
-
-        fun isActive(context: Context): Boolean {
-            // Checking from within the service itself (e.g. preview mode) means it is active.
-            if (context is PaperizeLiveWallpaperService) return true
-            return try {
-                WallpaperManager.getInstance(context).wallpaperInfo?.component ==
-                    ComponentName(context, PaperizeLiveWallpaperService::class.java)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error checking live wallpaper status", e)
-                false
-            }
-        }
-    }
-
     private val engines = mutableSetOf<PaperizeLiveWallpaperEngine>()
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Adaptive brightness reads dark mode at draw time, so a theme switch needs a new frame.
+        // Adaptive brightness reads dark mode while drawing
         engines.forEach { it.requestRender() }
     }
 
@@ -128,9 +105,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
-            Log.d(TAG, "Engine created")
-
-            setOffsetNotificationsEnabled(true)
 
             setTouchEventsEnabled(true)
 
@@ -139,7 +113,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                 PaperizeRenderController(renderer::queueWallpaper, engineScope, ::openNextWallpaper)
 
             setRenderer(renderer)
-            requestRender()
             engines += this
 
             observeSettings()
@@ -160,9 +133,8 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             )
         }
 
-        /** Null while no wallpaper is readable. Queue and database errors reach the controller. */
         private suspend fun openNextWallpaper(): ImageLoader? {
-            // In STATIC mode the static wallpaper worker owns HOME/LOCK; the engine stays empty.
+            // Static mode has its own worker
             if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return EmptyImageLoader
             val settings = settingsRepository.getScheduleSettings()
             val albumId = settings.liveAlbumId ?: return EmptyImageLoader
@@ -207,7 +179,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     if (mode != WallpaperMode.LIVE) {
                         return@collect
                     }
-                    
+
                     val albumId = settings.liveAlbumId
                     val effects = settings.liveEffects
                     val scalingType = settings.liveScalingType
@@ -218,6 +190,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     }
 
                     renderer.updateEffects(effects)
+                    renderer.updateParallax(settings.liveParallax, settings.liveParallaxIntensity)
                     renderer.updateScalingType(scalingType)
                     renderer.updateAdaptiveBrightness(settings.adaptiveBrightness)
                     renderer.updateBlurFitBackground(settings.blurFitBackground)
@@ -228,7 +201,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
                     if (scalingChanged && !albumChanged) {
                         currentWallpaper?.let { wallpaper ->
-                            Log.d(TAG, "Live scaling changed; reloading current wallpaper without advancing")
                             renderer.queueWallpaper(
                                 ContentUriImageLoader(
                                     contentResolver,
@@ -238,8 +210,8 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                             )
                         }
                     }
-                    
-                    if (effects.enableParallax && !hasShownParallaxWarning && launcherMayIgnoreParallax()) {
+
+                    if (settings.liveParallax && !hasShownParallaxWarning && launcherMayIgnoreParallax()) {
                         hasShownParallaxWarning = true
                         Toast.makeText(
                             applicationContext,
@@ -247,9 +219,8 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                             Toast.LENGTH_LONG
                         ).show()
                     }
-                    
+
                     if (albumChanged) {
-                        Log.d(TAG, "Album changed from $currentAlbumId to $albumId, reloading")
                         currentAlbumId = albumId
                         renderController.reloadCurrentArtwork()
                     }
@@ -260,11 +231,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         override fun onVisibilityChanged(visible: Boolean) {
             renderController.visible = visible
             engineVisible.value = visible
-            if (visible) {
-                // Re-evaluate draw-time effects such as adaptive brightness after
-                // configuration changes while the wallpaper was hidden.
-                requestRender()
-            }
             restartLiveIntervalTimer()
             super.onVisibilityChanged(visible)
         }
@@ -300,11 +266,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
         private fun handleDoubleTap() {
             engineScope.launch {
-                val settings = settingsRepository.getScheduleSettings()
-                
-                val doubleTapEnabled = settings.liveEffects.enableDoubleTap
-
-                if (doubleTapEnabled) {
+                if (settingsRepository.getScheduleSettings().liveDoubleTap) {
                     renderController.reloadCurrentArtwork()
                     restartLiveIntervalTimer()
                 }
@@ -315,14 +277,13 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             screenOffChangeJob?.cancel()
             screenOffChangeJob = engineScope.launch {
                 val settings = settingsRepository.getScheduleSettings()
-                if (settings.liveEffects.enableChangeOnScreenOff) {
-                    // Some skins still draw the wallpaper through their screen-off animation; an always-on display never hides it.
+                if (settings.liveChangeOnScreenOff) {
+                    // Some skins draw through the screen-off animation; an always-on display never hides it
                     val hidden = withTimeoutOrNull(2.seconds) { engineVisible.first { !it } } != null
                     if (!hidden && getSystemService(PowerManager::class.java).isInteractive) {
                         Log.d(TAG, "Screen turned back on before wallpaper hid - skipping change")
                         return@launch
                     }
-                    Log.d(TAG, "Screen off - changing wallpaper")
                     renderController.forceReloadCurrentArtwork()
                 }
             }
@@ -345,9 +306,29 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             liveIntervalJob = engineScope.launch {
                 while (isActive) {
                     delay(intervalMinutes.minutes)
-                    Log.d(TAG, "Visible live interval elapsed; changing wallpaper")
                     renderController.reloadCurrentArtwork()
                 }
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "PaperizeLiveWallpaperService"
+
+        // Stock launchers that often report no scroll offsets
+        private val PARALLAX_ISSUE_MANUFACTURERS =
+            setOf("SAMSUNG", "XIAOMI", "HUAWEI", "OPPO", "VIVO", "REALME", "ONEPLUS")
+
+        private fun launcherMayIgnoreParallax(): Boolean =
+            Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
+
+        fun isActive(context: Context): Boolean {
+            return try {
+                WallpaperManager.getInstance(context).wallpaperInfo?.component ==
+                    ComponentName(context, PaperizeLiveWallpaperService::class.java)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error checking live wallpaper status", e)
+                false
             }
         }
     }

@@ -1,8 +1,16 @@
 package com.anthonyla.paperize.presentation.common.components
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -11,14 +19,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
-/** Related [SettingsRow]s drawn as one rounded block, split by hairline gaps instead of nested cards. */
 @Composable
 fun SettingsGroup(
-    modifier: Modifier = Modifier,
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         if (title != null) {
             Text(
                 text = title,
@@ -70,7 +76,7 @@ fun SettingSwitchItem(
     }
 }
 
-/** A null [onCheckedChange] leaves toggling to a parent that handles the whole row. */
+/** Null [onCheckedChange]: the parent row toggles. */
 @Composable
 fun SettingSwitchRow(
     title: String,

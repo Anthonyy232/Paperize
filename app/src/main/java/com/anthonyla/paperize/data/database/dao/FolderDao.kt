@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FolderDao {
-    @Query("SELECT * FROM folders WHERE albumId = :albumId ORDER BY displayOrder, id")
+    @Query("SELECT * FROM folders WHERE albumId = :albumId ORDER BY addedAt, id")
     suspend fun getFoldersByAlbum(albumId: String): List<FolderEntity>
 
     @Query("DELETE FROM folders WHERE id = :folderId AND albumId = :albumId")
@@ -20,21 +20,15 @@ interface FolderDao {
     @Query("SELECT EXISTS(SELECT 1 FROM folders WHERE albumId = :albumId AND uri = :uri)")
     suspend fun containsUri(albumId: String, uri: String): Boolean
 
-    @Query("SELECT COALESCE(MAX(displayOrder), -1) FROM folders WHERE albumId = :albumId")
-    suspend fun getMaxOrder(albumId: String): Int
-
     @Transaction
     @Query("SELECT * FROM folders WHERE id = :folderId")
-    fun getFolderWithWallpapers(folderId: String): Flow<FolderWithWallpapers?>
+    fun getFolderWithWallpapersFlow(folderId: String): Flow<FolderWithWallpapers?>
 
     @Query("SELECT * FROM folders WHERE id = :folderId")
     suspend fun getFolderById(folderId: String): FolderEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFolder(folder: FolderEntity)
-
-    @Query("UPDATE folders SET coverUri = :coverUri WHERE id = :folderId")
-    suspend fun updateFolderCover(folderId: String, coverUri: String?)
 
     @Query("""
         UPDATE folders SET coverUri = (

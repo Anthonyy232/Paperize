@@ -10,8 +10,6 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
-import com.anthonyla.paperize.core.constants.Constants
-import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.SourceFolder
 import com.anthonyla.paperize.domain.source.SourceImage
@@ -41,7 +39,7 @@ class AndroidDocumentSource @Inject constructor(
         val tree = uri.toUri()
         SourceFolder(
             DocumentFile.fromTreeUri(context, tree)?.name ?: uri.substringAfterLast('/'),
-            tree.scanFolderImages(context, onProgress)
+            tree.scanFolderImages(context, onProgress).sortedBy { it.uri }
         )
     }
 
@@ -54,33 +52,22 @@ class AndroidDocumentSource @Inject constructor(
     }
 }
 
-/** Only a successful, complete query with no rows proves that a document was removed. */
-internal fun Uri.isDocumentMissing(contentResolver: ContentResolver): Boolean {
+private fun Uri.isDocumentMissing(contentResolver: ContentResolver): Boolean {
     if (scheme != ContentResolver.SCHEME_CONTENT) return false
-    // Offline providers, revoked permissions and query failures do not prove deletion.
-    return runCatchingCancellable {
+    return try {
         contentResolver.query(this, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor ->
-                cursor.requireComplete()
-                !cursor.moveToFirst()
-            } ?: false
-    }.getOrDefault(false)
-}
-
-private fun Cursor.requireComplete() {
-    val metadata = extras
-    if (metadata.getBoolean(DocumentsContract.EXTRA_LOADING, false) ||
-        metadata.getString(DocumentsContract.EXTRA_ERROR) != null) {
-        throw IOException("Document provider has not returned a complete result")
+            ?.use { it.isComplete && !it.moveToFirst() } ?: false
+    } catch (_: RuntimeException) {
+        // Any runtime exception can come from the provider
+        false
     }
 }
 
-/**
- * Traverses directories iteratively, querying metadata once per directory.
- * Rejects incomplete provider results and cancels in-flight queries with the caller.
- * [onProgress] reports every [PROGRESS_REPORT_INTERVAL] discoveries and on completion.
- */
-internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit = {}): List<SourceImage> {
+private val Cursor.isComplete: Boolean
+    get() = !extras.getBoolean(DocumentsContract.EXTRA_LOADING) &&
+        extras.getString(DocumentsContract.EXTRA_ERROR) == null
+
+internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit): List<SourceImage> {
     val rootDocumentId = DocumentsContract.getTreeDocumentId(this)
 
     val projection = arrayOf(
@@ -112,7 +99,7 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
             }
         }
         cursor.use {
-            cursor.requireComplete()
+            if (!cursor.isComplete) throw IOException("Document provider has not returned a complete result")
             val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
@@ -123,15 +110,14 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
                 val documentId = cursor.getString(idColumn) ?: continue
                 if (!visitedDocuments.add(documentId)) continue
                 val name = cursor.getString(nameColumn) ?: continue
-                // Galleries rename deleted files in place: .trashed-…, .Trash-…
-                // HyperOS keeps reporting the old display name, so the id is checked too.
+                // Galleries rename deleted files in place (.trashed-…, .Trash-…); id too, as HyperOS keeps the old display name
                 val fileName = documentId.substringAfterLast('/').substringAfterLast(':')
                 if (listOf(name, fileName).any { it.startsWith(".trash", ignoreCase = true) }) continue
                 if (cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
                     pendingDirs.addLast(documentId)
                 } else {
                     val extension = name.substringAfterLast('.', "").lowercase()
-                    if (extension in Constants.SUPPORTED_IMAGE_EXTENSIONS) {
+                    if (extension in SUPPORTED_IMAGE_EXTENSIONS) {
                         results.add(
                             SourceImage(
                                 uri = DocumentsContract.buildDocumentUriUsingTree(this, documentId).toString(),
@@ -153,3 +139,6 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
 }
 
 private const val PROGRESS_REPORT_INTERVAL = 512
+private val SUPPORTED_IMAGE_EXTENSIONS = setOf(
+    "jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "bmp", "gif", "tiff", "tif"
+)

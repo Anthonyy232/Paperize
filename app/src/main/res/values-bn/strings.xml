@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">অ্যালবাম খালি থাকায় ওয়ালপেপার পরিবর্তন বন্ধ করা হয়েছে।</string>
   <string name="error_no_valid_wallpaper_after_retries">একাধিকবার চেষ্টার পরও কোনো বৈধ ওয়ালপেপার পাওয়া যায়নি</string>
   <string name="wallpaper_not_found">এই ওয়ালপেপারটি আর উপলব্ধ নেই।</string>
-  <string name="static_mode_required">আলাদা ওয়ালপেপার প্রয়োগ করার আগে স্ট্যাটিক ওয়ালপেপার মোডে যান।</string>
   <string name="parallax_may_not_work">আপনার ডিভাইস বা লঞ্চারে প্যারালাক্স প্রভাব কাজ নাও করতে পারে।</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d ঘণ্টা</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">এই নির্বাচনের অ্যাক্সেস ধরে রাখা যায়নি। অ্যাক্সেসযোগ্য কোনো স্থান থেকে ফাইল বা ফোল্ডার আবার নির্বাচন করুন।</string>
   <string name="import_already_added">এই নির্বাচন ইতিমধ্যে অ্যালবামে আছে।</string>
   <string name="delete_album_failed">অ্যালবাম মোছা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
-  <string name="deleting_album">মোছা হচ্ছে…</string>
   <string name="delete_items_failed">কিছু আইটেম সরানো যায়নি। সেগুলো এখনও নির্বাচিত আছে, যাতে আপনি আবার চেষ্টা করতে পারেন।</string>
   <string name="album_empty_hint">আপনার ওয়ালপেপার সংগ্রহ তৈরি শুরু করতে ছবি বা একটি ফোল্ডার যোগ করুন।</string>
   <string name="folder_empty_title">এখনও কোনো ওয়ালপেপার নেই</string>

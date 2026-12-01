@@ -1,57 +1,40 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
-import com.anthonyla.paperize.core.constants.Constants
-import com.anthonyla.paperize.core.util.BrightnessCalculator
-import com.anthonyla.paperize.core.util.createBlurredBackdrop
-import com.anthonyla.paperize.core.util.getAdaptiveBrightnessMultiplier
-import com.anthonyla.paperize.core.ScalingType
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
+import android.opengl.Matrix
 import android.util.Log
+import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.core.runCatchingCancellable
+import com.anthonyla.paperize.core.util.BrightnessCalculator
+import com.anthonyla.paperize.core.util.createBlurredBackdrop
+import com.anthonyla.paperize.core.util.getAdaptiveBrightnessMultiplier
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.service.livewallpaper.gl.GLPicture
 import com.anthonyla.paperize.service.livewallpaper.gl.GLUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.nio.FloatBuffer
 import java.util.concurrent.atomic.AtomicLong
-import android.opengl.Matrix
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-/** Settings setters may be called from any thread; GL work runs on the engine's GL thread. */
 class PaperizeWallpaperRenderer(
     private val context: Context,
-    private val callbacks: Callbacks
+    private val callbacks: Callbacks,
+    private val nanoTime: () -> Long = System::nanoTime
 ) : GLSurfaceView.Renderer {
-
-    companion object {
-        private const val TAG = "PaperizeRenderer"
-
-        // Skia turns a RenderEffect blur radius into sigma = 0.57735 * radius + 0.5.
-        private const val SKIA_SIGMA_PER_RADIUS = 0.57735f
-        private const val SKIA_SIGMA_OFFSET = 0.5f
-        // BLUR_FRAGMENT_SHADER's kernel has a sigma of 1.815 radius units.
-        private const val SHADER_SIGMA_PER_RADIUS = 1.815f
-
-        /** The shader radius that blurs as much as the static path does at [percent]. */
-        private fun liveBlurRadius(percent: Int): Float {
-            if (percent == 0) return 0f
-            val staticRadius = percent / 100f * Constants.MAX_BLUR_RADIUS
-            return (SKIA_SIGMA_PER_RADIUS * staticRadius + SKIA_SIGMA_OFFSET) / SHADER_SIGMA_PER_RADIUS
-        }
-    }
 
     interface Callbacks {
         fun queueEventOnGlThread(event: () -> Unit): Boolean
@@ -98,6 +81,10 @@ class PaperizeWallpaperRenderer(
 
     @Volatile private var currentEffects = WallpaperEffects()
 
+    @Volatile private var parallaxEnabled = false
+
+    @Volatile private var parallaxIntensity = 0
+
     @Volatile private var normalOffsetX = 0.5f
 
     @Volatile private var currentScalingType = ScalingType.FILL
@@ -106,8 +93,7 @@ class PaperizeWallpaperRenderer(
 
     @Volatile private var blurFitBackground = false
 
-    // Retain the latest request, including images still decoding or waiting for upload,
-    // so a fold/unfold cannot replace it with the previously displayed wallpaper.
+    // Latest request even before its upload, so a fold can't bring back the previous wallpaper
     private var requestedImageLoader: ImageLoader? = null
 
     private val mvpMatrix = FloatArray(16)
@@ -118,9 +104,7 @@ class PaperizeWallpaperRenderer(
     private val loadGeneration = AtomicLong()
 
     override fun onSurfaceCreated(gl: GL10, config: EGLConfig) {
-        Log.d(TAG, "onSurfaceCreated")
-
-        // A recreated surface has a new EGL context; old handles no longer belong to it.
+        // New EGL context: old handles are invalid
         surfaceSize.value = null
         currentLayer = null
         nextLayer = null
@@ -140,13 +124,9 @@ class PaperizeWallpaperRenderer(
         texCoordBuffer = GLGeometry.createFloatBuffer(GLGeometry.TEX_COORDS)
 
         Matrix.setIdentityM(identityMatrix, 0)
-
-        Log.d(TAG, "Surface created successfully")
     }
 
     override fun onSurfaceChanged(gl: GL10, width: Int, height: Int) {
-        Log.d(TAG, "onSurfaceChanged: ${width}x${height}")
-
         val sizeChanged =
             surfaceWidth > 0 &&
                 surfaceHeight > 0 &&
@@ -169,41 +149,22 @@ class PaperizeWallpaperRenderer(
     override fun onDrawFrame(gl: GL10) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-        if (surfaceWidth <= 0 || surfaceHeight <= 0) {
-            return
-        }
-
-        val current = currentLayer
-        val next = nextLayer
-
-        if (current == null && next == null) {
-            return
-        }
-
         val blurRadius = if (currentEffects.enableBlur) liveBlurRadius(currentEffects.blurPercentage) else 0f
 
-        val crossfadeProgress = if (next != null) {
-            val elapsedMs = (System.nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
-            (elapsedMs / Constants.CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-
-        // The current layer stays opaque while the next fades over it; fading both
-        // produces a visible brightness dip at the midpoint.
-        current?.let { layer ->
+        // Current stays opaque under the next: fading both dips the brightness midway
+        currentLayer?.let { layer ->
             drawPictureWithEffects(layer, 1f, blurRadius)
         }
 
-        next?.let { layer ->
+        nextLayer?.let { layer ->
+            val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
+            val crossfadeProgress = (elapsedMs / Constants.CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
             drawPictureWithEffects(layer, crossfadeProgress, blurRadius)
 
             if (crossfadeProgress >= 1.0f) {
                 currentLayer?.recycle()
                 currentLayer = layer
                 nextLayer = null
-
-                Log.d(TAG, "Crossfade complete")
             } else {
                 callbacks.requestRender()
             }
@@ -211,7 +172,7 @@ class PaperizeWallpaperRenderer(
     }
 
     private fun drawPictureWithEffects(layer: Layer, alpha: Float, blurRadius: Float) {
-        if (blurRadius > Constants.BLUR_MIN_THRESHOLD || showsBackdrop()) {
+        if (blurRadius > BLUR_MIN_THRESHOLD || showsBackdrop()) {
             drawComposited(layer, alpha, blurRadius)
         } else {
             setEffectUniforms(layer.picture, alpha)
@@ -232,14 +193,7 @@ class PaperizeWallpaperRenderer(
         draw(layer.picture)
     }
 
-    /**
-     * Blur and color effects run on the whole screen, as in static mode, so they cross the edges
-     * between a Fit picture and its backdrop instead of outlining the picture.
-     * Pass 1: Layer → FBO1, unblurred
-     * Pass 2: FBO1 → Horizontal blur → FBO2
-     * Pass 3: FBO2 → Vertical blur → FBO1
-     * Pass 4: FBO1 → Color effects → Screen
-     */
+    /** Effects on the whole screen, as in static mode, or they outline a Fit picture on its backdrop. */
     private fun drawComposited(layer: Layer, alpha: Float, blurRadius: Float) {
         if (blurFbo1 == 0) createBlurFramebuffers(surfaceWidth, surfaceHeight)
 
@@ -251,7 +205,7 @@ class PaperizeWallpaperRenderer(
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, blurFbo1)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glUniform1f(blurRadiusHandle, 0f)
-        // Each framebuffer-to-framebuffer quad flips the image and three follow, so start upside down.
+        // Upside down, as each of the three quads that follow flips it
         drawLayer(layer, flipY = true) {
             it.draw(blurPositionHandle, blurTexCoordHandle, mvpMatrix, blurMvpMatrixHandle)
         }
@@ -294,7 +248,6 @@ class PaperizeWallpaperRenderer(
             if (currentEffects.enableGrayscale) currentEffects.grayscalePercentage / 100f else 0f
         )
         GLES20.glUniform1f(uAdaptiveBrightnessFactorHandle, adaptiveBrightnessFactor(picture))
-
     }
 
     private fun calculateMvpMatrix(picture: GLPicture, matrix: FloatArray, scalingType: ScalingType, flipY: Boolean) {
@@ -309,15 +262,15 @@ class PaperizeWallpaperRenderer(
             imageWidth = imageWidth,
             imageHeight = imageHeight,
             scalingType = scalingType,
-            parallaxEnabled = currentEffects.enableParallax,
-            parallaxIntensity = currentEffects.parallaxIntensity,
+            parallaxEnabled = parallaxEnabled,
+            parallaxIntensity = parallaxIntensity,
             normalizedOffsetX = normalOffsetX
         )
 
         val halfHeight = if (flipY) -viewHeight / 2f else viewHeight / 2f
         Matrix.orthoM(matrix, 0, -viewWidth / 2f, viewWidth / 2f, -halfHeight, halfHeight, -1f, 1f)
         Matrix.translateM(matrix, 0, transform.horizontalOffset, 0f, 0f)
-        // The quad spans -1..1, so scale by half the displayed image dimensions.
+        // Quad spans -1..1
         Matrix.scaleM(
             matrix,
             0,
@@ -357,9 +310,6 @@ class PaperizeWallpaperRenderer(
         uGrayscaleFactorHandle = GLES20.glGetUniformLocation(effectsProgram, "u_grayscaleFactor")
         uAdaptiveBrightnessFactorHandle = GLES20.glGetUniformLocation(effectsProgram, "u_adaptiveBrightnessFactor")
 
-        Log.d(TAG, "Effects uniform locations: alpha=$uAlphaHandle, darken=$uDarkenFactorHandle, " +
-                "vignette=$uVignetteFactorHandle, grayscale=$uGrayscaleFactorHandle, adaptiveBrightness=$uAdaptiveBrightnessFactorHandle")
-
         blurPositionHandle = GLES20.glGetAttribLocation(blurProgram, "a_position")
         blurTexCoordHandle = GLES20.glGetAttribLocation(blurProgram, "a_texCoord")
         blurTextureHandle = GLES20.glGetUniformLocation(blurProgram, "u_texture")
@@ -367,8 +317,6 @@ class PaperizeWallpaperRenderer(
         blurResolutionHandle = GLES20.glGetUniformLocation(blurProgram, "u_resolution")
         blurRadiusHandle = GLES20.glGetUniformLocation(blurProgram, "u_blurRadius")
         blurDirectionHandle = GLES20.glGetUniformLocation(blurProgram, "u_direction")
-
-        Log.d(TAG, "Shaders compiled and uniforms cached")
     }
 
     private fun createBlurFramebuffers(width: Int, height: Int) {
@@ -384,8 +332,6 @@ class PaperizeWallpaperRenderer(
             deleteBlurResources()
             throw e
         }
-
-        Log.d(TAG, "Blur framebuffers created: ${width}x${height}")
     }
 
     private fun createFboWithTexture(width: Int, height: Int): Pair<Int, Int> {
@@ -415,9 +361,7 @@ class PaperizeWallpaperRenderer(
             )
 
             val status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)
-            if (status != GLES20.GL_FRAMEBUFFER_COMPLETE) {
-                throw RuntimeException("Framebuffer not complete: $status")
-            }
+            check(status == GLES20.GL_FRAMEBUFFER_COMPLETE) { "Framebuffer not complete: $status" }
 
             return Pair(fboId, textureId)
         } catch (e: Throwable) {
@@ -430,10 +374,8 @@ class PaperizeWallpaperRenderer(
     }
 
     private fun deleteBlurResources() {
-        GLUtil.deleteFramebuffer(blurFbo1)
-        GLUtil.deleteFramebuffer(blurFbo2)
-        GLUtil.deleteTexture(blurTexture1)
-        GLUtil.deleteTexture(blurTexture2)
+        GLES20.glDeleteFramebuffers(2, intArrayOf(blurFbo1, blurFbo2), 0)
+        GLES20.glDeleteTextures(2, intArrayOf(blurTexture1, blurTexture2), 0)
 
         blurFbo1 = 0
         blurFbo2 = 0
@@ -441,7 +383,6 @@ class PaperizeWallpaperRenderer(
         blurTexture2 = 0
     }
 
-    /** Thread-safe request; waits for a surface and decodes off the GL thread. */
     @Synchronized
     fun queueWallpaper(imageLoader: ImageLoader, skipCrossfade: Boolean = false) {
         requestedImageLoader = imageLoader
@@ -449,49 +390,41 @@ class PaperizeWallpaperRenderer(
         currentLoadJob?.cancel()
 
         currentLoadJob = loadingScope.launch {
-            try {
+            runCatchingCancellable {
                 val (width, height) = surfaceSize.filterNotNull().first()
+                val bitmap = imageLoader.load(width, height) ?: return@launch
+                if (!isActive) {
+                    bitmap.recycle()
+                    return@launch
+                }
 
-                Log.d(TAG, "Loading wallpaper... (skipCrossfade=$skipCrossfade)")
-                val bitmap = imageLoader.load(width, height)
+                val sourceBrightness: Float
+                val backdrop: Bitmap
+                try {
+                    sourceBrightness = BrightnessCalculator.calculateBitmapBrightness(bitmap)
+                    // Throws without a colour space or on a failed copy
+                    backdrop = createBlurredBackdrop(bitmap)
+                } catch (e: Throwable) {
+                    bitmap.recycle()
+                    throw e
+                }
 
-                if (bitmap != null) {
-                    Log.d(TAG, "Wallpaper loaded: ${bitmap.width}x${bitmap.height}")
-
-                    if (!isActive) {
-                        Log.d(TAG, "Loading cancelled, recycling bitmap")
-                        bitmap.recycle()
-                        return@launch
-                    }
-
-                    val sourceBrightness =
-                        BrightnessCalculator.calculateBitmapBrightness(bitmap)
-                    val backdrop = createBlurredBackdrop(bitmap)
-
-                    val queued = callbacks.queueEventOnGlThread {
-                        if (loadGeneration.get() == generation) {
-                            uploadBitmap(bitmap, backdrop, sourceBrightness, skipCrossfade)
-                        } else {
-                            bitmap.recycle()
-                            backdrop.recycle()
-                        }
-                    }
-                    if (!queued) {
+                val queued = callbacks.queueEventOnGlThread {
+                    if (loadGeneration.get() == generation) {
+                        uploadBitmap(bitmap, backdrop, sourceBrightness, skipCrossfade)
+                    } else {
                         bitmap.recycle()
                         backdrop.recycle()
                     }
-                } else {
-                    Log.w(TAG, "Failed to load wallpaper (null bitmap)")
                 }
-            } catch (e: CancellationException) {
-                Log.d(TAG, "Wallpaper loading cancelled")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error loading wallpaper", e)
-            }
+                if (!queued) {
+                    bitmap.recycle()
+                    backdrop.recycle()
+                }
+            }.onFailure { Log.e(TAG, "Error loading wallpaper", it) }
         }
     }
 
-    /** Consumes [bitmap] and [backdrop] on the GL thread, then swaps or crossfades to them. */
     private fun uploadBitmap(
         bitmap: Bitmap,
         backdrop: Bitmap,
@@ -512,14 +445,11 @@ class PaperizeWallpaperRenderer(
                 nextLayer?.recycle()
                 currentLayer = layer
                 nextLayer = null
-
-                Log.d(TAG, "Wallpaper instantly swapped (no crossfade): ${picture.width}x${picture.height}")
             } else {
                 nextLayer?.recycle()
                 nextLayer = layer
 
-                crossfadeStartTimeNanos = System.nanoTime()
-                Log.d(TAG, "Wallpaper uploaded to GPU with crossfade: ${picture.width}x${picture.height}")
+                crossfadeStartTimeNanos = nanoTime()
             }
 
             callbacks.requestRender()
@@ -533,12 +463,15 @@ class PaperizeWallpaperRenderer(
 
     fun updateEffects(effects: WallpaperEffects) {
         this.currentEffects = effects
-        Log.d(TAG, "Effects updated: blur=${effects.enableBlur}/${effects.blurPercentage}, " +
-                "darken=${effects.enableDarken}/${effects.darkenPercentage}, " +
-                "vignette=${effects.enableVignette}/${effects.vignettePercentage}, " +
-                "grayscale=${effects.enableGrayscale}/${effects.grayscalePercentage}, " +
-                "parallax=${effects.enableParallax}/${effects.parallaxIntensity}")
         callbacks.requestRender()
+    }
+
+    fun updateParallax(enabled: Boolean, intensity: Int) {
+        if (parallaxEnabled != enabled || parallaxIntensity != intensity) {
+            parallaxEnabled = enabled
+            parallaxIntensity = intensity
+            callbacks.requestRender()
+        }
     }
 
     fun setNormalOffsetX(offset: Float) {
@@ -552,7 +485,6 @@ class PaperizeWallpaperRenderer(
     fun updateAdaptiveBrightness(enabled: Boolean) {
         if (adaptiveBrightnessEnabled != enabled) {
             adaptiveBrightnessEnabled = enabled
-            Log.d(TAG, "Adaptive brightness updated: $enabled")
             callbacks.requestRender()
         }
     }
@@ -577,7 +509,6 @@ class PaperizeWallpaperRenderer(
     fun updateScalingType(scalingType: ScalingType) {
         if (currentScalingType != scalingType) {
             currentScalingType = scalingType
-            Log.d(TAG, "Scaling type updated: $scalingType")
             callbacks.requestRender()
         }
     }
@@ -593,6 +524,22 @@ class PaperizeWallpaperRenderer(
         fun recycle() {
             picture.recycle()
             backdrop.recycle()
+        }
+    }
+
+    private companion object {
+        const val TAG = "PaperizeWallpaperRenderer"
+        const val BLUR_MIN_THRESHOLD = 0.01f
+
+        const val SKIA_SIGMA_PER_RADIUS = 0.57735f
+        const val SKIA_SIGMA_OFFSET = 0.5f
+        const val SHADER_SIGMA_PER_RADIUS = 1.815f
+
+        /** Blurs as much as the static path at [percent]. */
+        fun liveBlurRadius(percent: Int): Float {
+            if (percent == 0) return 0f
+            val staticRadius = percent / 100f * Constants.MAX_BLUR_RADIUS
+            return (SKIA_SIGMA_PER_RADIUS * staticRadius + SKIA_SIGMA_OFFSET) / SHADER_SIGMA_PER_RADIUS
         }
     }
 }

@@ -4,25 +4,18 @@ import com.anthonyla.paperize.core.constants.Constants
 
 data class WallpaperEffects(
     val enableBlur: Boolean = false,
-    val blurPercentage: Int = Constants.DEFAULT_BLUR_PERCENTAGE,
+    val blurPercentage: Int = 0,
     val enableDarken: Boolean = false,
-    val darkenPercentage: Int = Constants.DEFAULT_DARKEN_PERCENTAGE,
+    val darkenPercentage: Int = 0,
     val enableVignette: Boolean = false,
-    val vignettePercentage: Int = Constants.DEFAULT_VIGNETTE_PERCENTAGE,
+    val vignettePercentage: Int = 0,
     val enableGrayscale: Boolean = false,
-    val grayscalePercentage: Int = Constants.DEFAULT_GRAYSCALE_PERCENTAGE,
-
-    // Interactive effects (live wallpaper mode only)
-    val enableDoubleTap: Boolean = false,
-    val enableChangeOnScreenOff: Boolean = false,
-    val enableParallax: Boolean = false,
-    val parallaxIntensity: Int = Constants.DEFAULT_PARALLAX_INTENSITY
+    val grayscalePercentage: Int = 0
 ) {
     fun validate(): WallpaperEffects = copy(
-        darkenPercentage = darkenPercentage.coerceIn(0, 100),
-        blurPercentage = blurPercentage.coerceIn(0, 100),
-        vignettePercentage = vignettePercentage.coerceIn(0, 100),
-        grayscalePercentage = grayscalePercentage.coerceIn(0, 100),
-        parallaxIntensity = parallaxIntensity.coerceIn(0, 100)
+        darkenPercentage = darkenPercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE),
+        blurPercentage = blurPercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE),
+        vignettePercentage = vignettePercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE),
+        grayscalePercentage = grayscalePercentage.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE)
     )
 }

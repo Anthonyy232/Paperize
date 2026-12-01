@@ -20,17 +20,8 @@ interface WallpaperQueueDao {
     """)
     suspend fun getNextWallpaperInQueue(albumId: String, screenType: ScreenType): WallpaperEntity?
 
-    @Transaction
-    suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType): WallpaperEntity? {
-        val wallpaper = getNextWallpaperInQueue(albumId, screenType)
-        if (wallpaper != null) {
-            deleteQueueItem(albumId, screenType, wallpaper.id)
-        }
-        return wallpaper
-    }
-
-    @Query("SELECT * FROM wallpaper_queue WHERE albumId = :albumId AND screenType = :screenType ORDER BY queuePosition ASC")
-    suspend fun getQueueItems(albumId: String, screenType: ScreenType): List<WallpaperQueueEntity>
+    @Query("SELECT wallpaperId FROM wallpaper_queue WHERE albumId = :albumId AND screenType = :screenType ORDER BY queuePosition ASC")
+    suspend fun getQueuedWallpaperIds(albumId: String, screenType: ScreenType): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertQueueItems(items: List<WallpaperQueueEntity>)
@@ -72,10 +63,10 @@ interface WallpaperQueueDao {
     suspend fun clearQueue(albumId: String, screenType: ScreenType)
 
     @Query("DELETE FROM wallpaper_queue WHERE albumId = :albumId")
-    suspend fun clearAllQueues(albumId: String)
+    suspend fun clearAlbumQueues(albumId: String)
 
     @Query("DELETE FROM wallpaper_queue")
-    suspend fun deleteAllQueueItems()
+    suspend fun clearAllQueues()
 
     @Transaction
     suspend fun rebuildQueue(

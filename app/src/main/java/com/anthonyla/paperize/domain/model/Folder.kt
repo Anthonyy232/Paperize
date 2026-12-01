@@ -8,8 +8,6 @@ data class Folder(
     val name: String,
     val uri: String,
     val coverUri: String?,
-    val dateModified: Long,
-    val displayOrder: Int = 0,
     val wallpapers: List<Wallpaper> = emptyList(),
     val removedWallpapers: List<Wallpaper> = emptyList(),
     val addedAt: Long = System.currentTimeMillis()
@@ -18,7 +16,6 @@ data class Folder(
         get() = decodedLastSegment(name)
 }
 
-/** Readable name of a document URI or encoded path: the part after the last '/', else after the last ':'. */
 internal fun decodedLastSegment(encoded: String): String = Uri.decode(encoded).let { decoded ->
     decoded.substringAfterLast('/', decoded.substringAfterLast(':', decoded))
 }

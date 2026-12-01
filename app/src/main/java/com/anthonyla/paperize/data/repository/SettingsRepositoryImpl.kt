@@ -10,7 +10,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.anthonyla.paperize.core.ScalingType
-import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.AppSettings
@@ -24,7 +23,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = Constants.PREFERENCES_NAME
 )
 
@@ -45,13 +44,15 @@ private val HOME_INTERVAL_MINUTES = intPreferencesKey("home_interval_minutes")
 private val LOCK_INTERVAL_MINUTES = intPreferencesKey("lock_interval_minutes")
 private val LIVE_INTERVAL_MINUTES = intPreferencesKey("live_interval_minutes")
 private val HOME_SCALING_TYPE = stringPreferencesKey("home_scaling_type")
-private val LOCK_SCALING_TYPE = stringPreferencesKey("lock_scaling_type")
 private val LIVE_SCALING_TYPE = stringPreferencesKey("live_scaling_type")
 private val HOME_SCROLLING_ENABLED = booleanPreferencesKey("home_scrolling_enabled")
 private val BLUR_FIT_BACKGROUND = booleanPreferencesKey("blur_fit_background")
 private val ADAPTIVE_BRIGHTNESS = booleanPreferencesKey("adaptive_brightness")
+private val LIVE_DOUBLE_TAP = booleanPreferencesKey("live_enable_double_tap")
+private val LIVE_CHANGE_ON_SCREEN_OFF = booleanPreferencesKey("live_enable_change_on_screen_off")
+private val LIVE_PARALLAX = booleanPreferencesKey("live_enable_parallax")
+private val LIVE_PARALLAX_INTENSITY = intPreferencesKey("live_parallax_intensity")
 
-/** Effect keys are "<screen>_<field>", e.g. "home_enable_blur" or "live_parallax_intensity". */
 private class EffectKeys(screen: String) {
     val enableBlur = booleanPreferencesKey("${screen}_enable_blur")
     val blur = intPreferencesKey("${screen}_blur")
@@ -61,10 +62,6 @@ private class EffectKeys(screen: String) {
     val vignette = intPreferencesKey("${screen}_vignette")
     val enableGrayscale = booleanPreferencesKey("${screen}_enable_grayscale")
     val grayscale = intPreferencesKey("${screen}_grayscale")
-    val enableDoubleTap = booleanPreferencesKey("${screen}_enable_double_tap")
-    val enableChangeOnScreenOff = booleanPreferencesKey("${screen}_enable_change_on_screen_off")
-    val enableParallax = booleanPreferencesKey("${screen}_enable_parallax")
-    val parallaxIntensity = intPreferencesKey("${screen}_parallax_intensity")
 }
 
 private val HOME_EFFECTS = EffectKeys("home")
@@ -76,8 +73,6 @@ class SettingsRepositoryImpl @Inject constructor(
     @ApplicationContext context: Context
 ) : SettingsRepository {
     private val dataStore = context.dataStore
-
-    override suspend fun getAppSettings(): AppSettings = getAppSettingsFlow().first()
 
     override fun getAppSettingsFlow(): Flow<AppSettings> = dataStore.data.map { prefs ->
         val defaults = AppSettings()
@@ -102,10 +97,6 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override fun getScheduleSettingsFlow(): Flow<ScheduleSettings> = dataStore.data.map(::scheduleSettings)
 
-    override suspend fun updateScheduleSettings(settings: ScheduleSettings) {
-        updateScheduleSettings { settings }
-    }
-
     override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {
         val updated = dataStore.edit { prefs ->
             val settings = transform(scheduleSettings(prefs))
@@ -120,14 +111,17 @@ class SettingsRepositoryImpl @Inject constructor(
             prefs[HOME_INTERVAL_MINUTES] = settings.homeIntervalMinutes
             prefs[LOCK_INTERVAL_MINUTES] = settings.lockIntervalMinutes
             prefs[LIVE_INTERVAL_MINUTES] = settings.liveIntervalMinutes
-            prefs[HOME_SCALING_TYPE] = settings.homeScalingType.name
-            prefs[LOCK_SCALING_TYPE] = settings.lockScalingType.name
+            prefs[HOME_SCALING_TYPE] = settings.scalingType.name
             prefs[LIVE_SCALING_TYPE] = settings.liveScalingType.name
             prefs[HOME_SCROLLING_ENABLED] = settings.homeScrollingEnabled
             prefs[BLUR_FIT_BACKGROUND] = settings.blurFitBackground
             prefs.writeEffects(HOME_EFFECTS, settings.homeEffects)
             prefs.writeEffects(LOCK_EFFECTS, settings.lockEffects)
             prefs.writeEffects(LIVE_EFFECTS, settings.liveEffects)
+            prefs[LIVE_DOUBLE_TAP] = settings.liveDoubleTap
+            prefs[LIVE_CHANGE_ON_SCREEN_OFF] = settings.liveChangeOnScreenOff
+            prefs[LIVE_PARALLAX] = settings.liveParallax
+            prefs[LIVE_PARALLAX_INTENSITY] = settings.liveParallaxIntensity
             prefs[ADAPTIVE_BRIGHTNESS] = settings.adaptiveBrightness
         }
         return scheduleSettings(updated)
@@ -135,32 +129,6 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun clearAllSettings() {
         dataStore.edit { it.clear() }
-    }
-
-    override suspend fun clearScheduleSettings() = updateScheduleSettings(ScheduleSettings())
-
-    override suspend fun updateAlbumId(screen: ScreenType, albumId: String?) {
-        dataStore.edit { prefs -> albumIdKeys(screen).forEach { prefs.setOrRemove(it, albumId) } }
-    }
-
-    override suspend fun clearAlbumSelectionsIfMatches(albumId: String): Boolean {
-        var wasCleared = false
-        dataStore.edit { prefs ->
-            val targets = listOf(HOME_ALBUM_ID, LOCK_ALBUM_ID, LIVE_ALBUM_ID).filter { prefs[it] == albumId }
-            targets.forEach { prefs.remove(it) }
-            wasCleared = targets.isNotEmpty()
-        }
-        return wasCleared
-    }
-
-    override suspend fun clearEmptyAlbumSelection(albumId: String, screen: ScreenType) {
-        dataStore.edit { prefs ->
-            val targets = albumIdKeys(screen).filter { prefs[it] == albumId }
-            if (targets.isEmpty()) return@edit
-            targets.forEach { prefs.remove(it) }
-            val mode = WallpaperMode.fromString(prefs[WALLPAPER_MODE])
-            if (scheduleSettings(prefs).activeScreens(mode).isEmpty()) prefs[ENABLE_CHANGER] = false
-        }
     }
 
     override suspend fun updateDarkMode(enabled: Boolean) {
@@ -179,10 +147,6 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.edit { it[FIRST_LAUNCH] = false }
     }
 
-    override suspend fun updateEnableChanger(enabled: Boolean) {
-        dataStore.edit { it[ENABLE_CHANGER] = enabled }
-    }
-
     private fun scheduleSettings(prefs: Preferences): ScheduleSettings {
         val defaults = ScheduleSettings()
         return ScheduleSettings(
@@ -197,16 +161,19 @@ class SettingsRepositoryImpl @Inject constructor(
             homeIntervalMinutes = prefs[HOME_INTERVAL_MINUTES] ?: defaults.homeIntervalMinutes,
             lockIntervalMinutes = prefs[LOCK_INTERVAL_MINUTES] ?: defaults.lockIntervalMinutes,
             liveIntervalMinutes = prefs[LIVE_INTERVAL_MINUTES] ?: defaults.liveIntervalMinutes,
-            homeScalingType = ScalingType.fromString(prefs[HOME_SCALING_TYPE]),
-            lockScalingType = ScalingType.fromString(prefs[LOCK_SCALING_TYPE]),
+            scalingType = ScalingType.fromString(prefs[HOME_SCALING_TYPE]),
             liveScalingType = ScalingType.fromString(prefs[LIVE_SCALING_TYPE]),
             homeScrollingEnabled = prefs[HOME_SCROLLING_ENABLED] ?: defaults.homeScrollingEnabled,
             blurFitBackground = prefs[BLUR_FIT_BACKGROUND] ?: defaults.blurFitBackground,
             homeEffects = prefs.readEffects(HOME_EFFECTS),
             lockEffects = prefs.readEffects(LOCK_EFFECTS),
             liveEffects = prefs.readEffects(LIVE_EFFECTS),
+            liveDoubleTap = prefs[LIVE_DOUBLE_TAP] ?: defaults.liveDoubleTap,
+            liveChangeOnScreenOff = prefs[LIVE_CHANGE_ON_SCREEN_OFF] ?: defaults.liveChangeOnScreenOff,
+            liveParallax = prefs[LIVE_PARALLAX] ?: defaults.liveParallax,
+            liveParallaxIntensity = prefs[LIVE_PARALLAX_INTENSITY] ?: defaults.liveParallaxIntensity,
             adaptiveBrightness = prefs[ADAPTIVE_BRIGHTNESS] ?: defaults.adaptiveBrightness
-        )
+        ).validate()
     }
 
     private fun Preferences.readEffects(keys: EffectKeys): WallpaperEffects {
@@ -219,11 +186,7 @@ class SettingsRepositoryImpl @Inject constructor(
             enableVignette = this[keys.enableVignette] ?: defaults.enableVignette,
             vignettePercentage = this[keys.vignette] ?: defaults.vignettePercentage,
             enableGrayscale = this[keys.enableGrayscale] ?: defaults.enableGrayscale,
-            grayscalePercentage = this[keys.grayscale] ?: defaults.grayscalePercentage,
-            enableDoubleTap = this[keys.enableDoubleTap] ?: defaults.enableDoubleTap,
-            enableChangeOnScreenOff = this[keys.enableChangeOnScreenOff] ?: defaults.enableChangeOnScreenOff,
-            enableParallax = this[keys.enableParallax] ?: defaults.enableParallax,
-            parallaxIntensity = this[keys.parallaxIntensity] ?: defaults.parallaxIntensity
+            grayscalePercentage = this[keys.grayscale] ?: defaults.grayscalePercentage
         )
     }
 
@@ -236,20 +199,9 @@ class SettingsRepositoryImpl @Inject constructor(
         this[keys.vignette] = effects.vignettePercentage
         this[keys.enableGrayscale] = effects.enableGrayscale
         this[keys.grayscale] = effects.grayscalePercentage
-        this[keys.enableDoubleTap] = effects.enableDoubleTap
-        this[keys.enableChangeOnScreenOff] = effects.enableChangeOnScreenOff
-        this[keys.enableParallax] = effects.enableParallax
-        this[keys.parallaxIntensity] = effects.parallaxIntensity
     }
 
     private fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
         if (value != null) this[key] = value else remove(key)
-    }
-
-    private fun albumIdKeys(screen: ScreenType) = when (screen) {
-        ScreenType.HOME -> listOf(HOME_ALBUM_ID)
-        ScreenType.LOCK -> listOf(LOCK_ALBUM_ID)
-        ScreenType.BOTH -> listOf(HOME_ALBUM_ID, LOCK_ALBUM_ID)
-        ScreenType.LIVE -> listOf(LIVE_ALBUM_ID)
     }
 }

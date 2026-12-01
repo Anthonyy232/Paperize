@@ -133,7 +133,6 @@
   <string name="wallpaper_changer_disabled_empty_album">앨범이 비어 있어 배경화면 자동 변경이 꺼졌어요.</string>
   <string name="error_no_valid_wallpaper_after_retries">여러 번 시도했지만 사용 가능한 배경화면을 찾지 못했어요</string>
   <string name="wallpaper_not_found">이 배경화면을 더 이상 사용할 수 없어요.</string>
-  <string name="static_mode_required">개별 배경화면을 적용하기 전에 정적 배경화면 모드로 전환하세요.</string>
   <string name="parallax_may_not_work">시차 효과가 사용 중인 제조사 또는 런처에서 작동하지 않을 수 있어요.</string>
   <plurals name="time_unit_hours">
     <item quantity="other">%d시간</item>
@@ -179,7 +178,6 @@
   <string name="import_permission_error">선택 항목에 대한 접근 권한을 유지하지 못했어요. 접근할 수 있는 위치에서 파일이나 폴더를 다시 선택해 주세요.</string>
   <string name="import_already_added">이미 앨범에 있는 항목이에요.</string>
   <string name="delete_album_failed">앨범을 삭제하지 못했어요. 다시 시도해 주세요.</string>
-  <string name="deleting_album">삭제 중…</string>
   <string name="delete_items_failed">일부 항목을 제거하지 못했어요. 다시 시도할 수 있도록 선택된 상태로 남겨 두었어요.</string>
   <string name="album_empty_hint">이미지나 폴더를 추가해 배경화면 컬렉션을 만들어 보세요.</string>
   <string name="folder_empty_title">아직 배경화면이 없어요</string>

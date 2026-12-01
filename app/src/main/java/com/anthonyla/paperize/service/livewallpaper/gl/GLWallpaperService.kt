@@ -12,22 +12,14 @@ import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.egl.EGLSurface
 import javax.microedition.khronos.opengles.GL10
 
-/**
- * Base class for OpenGL ES 2.0 based wallpaper services.
- * Manages EGL context, rendering thread, and surface lifecycle.
- * Based on GLSurfaceView but adapted for WallpaperService.Engine.
- */
+/** GLSurfaceView's render thread, adapted to a wallpaper engine. */
 abstract class GLWallpaperService : WallpaperService() {
-
-    companion object {
-        private const val TAG = "GLWallpaperService"
-    }
 
     abstract inner class GLEngine : Engine() {
 
         @Volatile private var glThread: GLThread? = null
         private var renderer: GLSurfaceView.Renderer? = null
-        /** Must be called before the surface is created. */
+
         fun setRenderer(renderer: GLSurfaceView.Renderer) {
             this.renderer = renderer
         }
@@ -74,8 +66,7 @@ abstract class GLWallpaperService : WallpaperService() {
     ) : Thread("GLThread") {
 
         private val eventQueue = ArrayDeque<Runnable>()
-        // java.lang.Object is intentional: this monitor uses wait()/notifyAll(), which
-        // Kotlin's Any does not expose directly.
+        // java.lang.Object for wait() and notifyAll()
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         private val lock = Object()
 
@@ -160,7 +151,7 @@ abstract class GLWallpaperService : WallpaperService() {
                                 break
                             }
 
-                            // Run accepted events before releasing EGL so their bitmaps are recycled.
+                            // After the accepted events, so their bitmaps are recycled
                             if (shouldExit) return
 
                             if (!paused && width > 0 && height > 0 && requestRender) {
@@ -192,12 +183,11 @@ abstract class GLWallpaperService : WallpaperService() {
                             Log.w(TAG, "eglSwapBuffers failed")
                         }
                     }
-
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "GL thread error", e)
             } finally {
-                // After a renderer crash nothing drains the queue; make queueEvent refuse work.
+                // Nothing drains the queue after a crash
                 synchronized(lock) {
                     shouldExit = true
                     eventQueue.clear()
@@ -210,14 +200,10 @@ abstract class GLWallpaperService : WallpaperService() {
             egl = EGLContext.getEGL() as EGL10
             eglDisplay = egl?.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)
 
-            if (eglDisplay == EGL10.EGL_NO_DISPLAY) {
-                throw RuntimeException("eglGetDisplay failed")
-            }
+            check(eglDisplay != EGL10.EGL_NO_DISPLAY) { "eglGetDisplay failed" }
 
             val version = IntArray(2)
-            if (egl?.eglInitialize(eglDisplay, version) == false) {
-                throw RuntimeException("eglInitialize failed")
-            }
+            check(egl?.eglInitialize(eglDisplay, version) == true) { "eglInitialize failed" }
 
             val eglConfig = WallpaperEglConfigChooser().chooseConfig(egl!!, eglDisplay!!)
 
@@ -233,19 +219,13 @@ abstract class GLWallpaperService : WallpaperService() {
                 attribList
             )
 
-            if (eglContext == null || eglContext == EGL10.EGL_NO_CONTEXT) {
-                throw RuntimeException("eglCreateContext failed")
-            }
+            check(eglContext != null && eglContext != EGL10.EGL_NO_CONTEXT) { "eglCreateContext failed" }
 
             eglSurface = egl?.eglCreateWindowSurface(eglDisplay, eglConfig, holder, null)
 
-            if (eglSurface == null || eglSurface == EGL10.EGL_NO_SURFACE) {
-                throw RuntimeException("eglCreateWindowSurface failed")
-            }
+            check(eglSurface != null && eglSurface != EGL10.EGL_NO_SURFACE) { "eglCreateWindowSurface failed" }
 
-            if (egl?.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext) == false) {
-                throw RuntimeException("eglMakeCurrent failed")
-            }
+            check(egl?.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext) == true) { "eglMakeCurrent failed" }
 
             gl = eglContext?.gl as? GL10
 
@@ -280,6 +260,9 @@ abstract class GLWallpaperService : WallpaperService() {
         }
     }
 
+    private companion object {
+        const val TAG = "GLWallpaperService"
+    }
 }
 
 internal class WallpaperEglConfigChooser : GLSurfaceView.EGLConfigChooser {

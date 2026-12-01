@@ -1,20 +1,24 @@
 package com.anthonyla.paperize.presentation.screens.settings
 
-import androidx.lifecycle.ViewModelStore
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
-import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.service.SettingsCoordinator
-import com.anthonyla.paperize.service.worker.WallpaperScheduler
-import io.mockk.*
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.*
-import org.junit.After
-import org.junit.Assert.*
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -22,9 +26,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
     private val settings = mockk<SettingsRepository>(relaxed = true)
-    private val albums = mockk<AlbumRepository>()
-    private val scheduler = mockk<WallpaperScheduler>(relaxed = true)
-    private val store = ViewModelStore()
+    private val coordinator = mockk<SettingsCoordinator>(relaxed = true)
     private lateinit var viewModel: SettingsViewModel
 
     @get:Rule val viewModelRule = ViewModelTestRule()
@@ -32,50 +34,49 @@ class SettingsViewModelTest {
     @Before fun setUp() {
         every { settings.getAppSettingsFlow() } returns flowOf(AppSettings())
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
-        viewModel = SettingsViewModel(settings, SettingsCoordinator(mockk(), settings, mockk(), albums, scheduler))
-        store.put("settings", viewModel)
+        viewModel = SettingsViewModel(settings, coordinator)
+        viewModelRule.store.put("settings", viewModel)
     }
 
-    @After fun tearDown() {
-        store.clear()
-    }
-
-    @Test fun `mode switch waits for deletion and persistence before navigating`() = runTest {
-        val deletion = CompletableDeferred<Unit>()
-        coEvery { albums.deleteAllAlbums() } coAnswers { deletion.await() }
+    @Test fun `mode switch navigates only after the reset and ignores a second request`() = runTest {
+        val reset = CompletableDeferred<Unit>()
+        coEvery { coordinator.resetData(WallpaperMode.LIVE) } coAnswers { reset.await() }
         var completed = false
         viewModel.switchWallpaperMode(WallpaperMode.LIVE) { completed = true }
         runCurrent()
         assertTrue(viewModel.isResetting.value)
         assertFalse(completed)
         viewModel.switchWallpaperMode(WallpaperMode.STATIC)
-        deletion.complete(Unit)
+        reset.complete(Unit)
         advanceUntilIdle()
-        coVerifyOrder {
-            settings.updateEnableChanger(false)
-            scheduler.cancelAllWallpaperChanges()
-            albums.deleteAllAlbums()
-            settings.clearScheduleSettings()
-            settings.updateWallpaperMode(WallpaperMode.LIVE)
-        }
-        coVerify(exactly = 1) { albums.deleteAllAlbums() }
         assertTrue(completed)
         assertFalse(viewModel.isResetting.value)
+        coVerify(exactly = 1) { coordinator.resetData(any()) }
     }
 
-    @Test fun `failed deletion keeps schedule settings and mode and allows retry`() = runTest {
-        coEvery { albums.deleteAllAlbums() } throws IllegalStateException("Database unavailable")
+    @Test fun `a reset that outlives its screen does not navigate`() = runTest {
+        val reset = CompletableDeferred<Unit>()
+        coEvery { coordinator.resetData(WallpaperMode.LIVE) } coAnswers { withContext(NonCancellable) { reset.await() } }
+        var completed = false
+        viewModel.switchWallpaperMode(WallpaperMode.LIVE) { completed = true }
+        runCurrent()
+        viewModelRule.store.clear()
+        reset.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(completed)
+    }
+
+    @Test fun `failed reset is reported without navigating and can be retried`() = runTest {
+        coEvery { coordinator.resetData(WallpaperMode.LIVE) } throws IllegalStateException("Database unavailable")
         var completed = false
         viewModel.switchWallpaperMode(WallpaperMode.LIVE) { completed = true }
         advanceUntilIdle()
         assertTrue(viewModel.resetFailed.value)
         assertFalse(completed)
-        coVerify(exactly = 0) { settings.clearScheduleSettings(); settings.updateWallpaperMode(any()) }
 
-        coEvery { albums.deleteAllAlbums() } just Runs
         viewModel.resetAllData()
         advanceUntilIdle()
         assertFalse(viewModel.resetFailed.value)
-        coVerify(exactly = 1) { settings.clearAllSettings() }
+        coVerify(exactly = 1) { coordinator.resetData(null) }
     }
 }

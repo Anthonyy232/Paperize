@@ -133,7 +133,6 @@
   <string name="wallpaper_changer_disabled_empty_album">相簿是空的，已停用定時更換。</string>
   <string name="error_no_valid_wallpaper_after_retries">多次重試後仍找不到可用的桌布</string>
   <string name="wallpaper_not_found">這張桌布已無法使用。</string>
-  <string name="static_mode_required">請先切換到靜態桌布模式，再套用單張桌布。</string>
   <string name="parallax_may_not_work">視差效果可能無法在你的系統或桌面上運作。</string>
   <plurals name="time_unit_hours">
     <item quantity="other">%d 小時</item>
@@ -179,7 +178,6 @@
   <string name="import_permission_error">無法保留這次選取的存取權限。請從可存取的位置重新選取檔案或資料夾。</string>
   <string name="import_already_added">選取的內容已在此相簿中。</string>
   <string name="delete_album_failed">無法刪除相簿，請再試一次。</string>
-  <string name="deleting_album">正在刪除…</string>
   <string name="delete_items_failed">部分項目無法移除，仍保持選取狀態，請再試一次。</string>
   <string name="album_empty_hint">加入圖片或資料夾，開始建立你的桌布收藏。</string>
   <string name="folder_empty_title">還沒有桌布</string>

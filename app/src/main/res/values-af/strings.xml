@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Muurpapierwisselaar is gedeaktiveer omdat die album leeg is.</string>
   <string name="error_no_valid_wallpaper_after_retries">Kon nie ná herhaalde pogings \'n geldige muurpapier vind nie</string>
   <string name="wallpaper_not_found">Hierdie muurpapier is nie meer beskikbaar nie.</string>
-  <string name="static_mode_required">Skakel oor na statiese muurpapiermodus voordat jy \'n individuele muurpapier toepas.</string>
   <string name="parallax_may_not_work">Parallaks-effek werk dalk nie met jou OEM of lanseerder nie.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d uur</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">Kon nie toegang tot hierdie keuse behou nie. Kies die lêers of vouer weer vanaf \'n toeganklike ligging.</string>
   <string name="import_already_added">Hierdie keuse is reeds in die album.</string>
   <string name="delete_album_failed">Kon nie die album uitvee nie. Probeer asseblief weer.</string>
-  <string name="deleting_album">Vee tans uit…</string>
   <string name="delete_items_failed">Sommige items kon nie verwyder word nie. Hulle is steeds gekies sodat jy weer kan probeer.</string>
   <string name="album_empty_hint">Voeg beelde of \'n vouer by om jou muurpapierversameling te begin bou.</string>
   <string name="folder_empty_title">Nog geen muurpapiere nie</string>

@@ -8,16 +8,18 @@ import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.presentation.common.launchBusy
+import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import com.anthonyla.paperize.service.SettingsCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -25,33 +27,25 @@ class SettingsViewModel @Inject constructor(
     private val coordinator: SettingsCoordinator
 ) : ViewModel() {
 
-    // Eager so the first frame already knows whether to show onboarding.
+    // Eager: the first frame depends on it
     val appSettings: StateFlow<AppSettings?> =
         settingsRepository.getAppSettingsFlow().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val wallpaperMode: StateFlow<WallpaperMode> =
-        settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, WallpaperMode.STATIC)
+    val wallpaperMode: StateFlow<WallpaperMode?> =
+        settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
     private val _isResetting = MutableStateFlow(false)
     val isResetting = _isResetting.asStateFlow()
     private val _resetFailed = MutableStateFlow(false)
     val resetFailed = _resetFailed.asStateFlow()
 
-    fun updateDarkMode(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.updateDarkMode(enabled) }
-    }
+    fun updateDarkMode(enabled: Boolean) = launchWrite { settingsRepository.updateDarkMode(enabled) }
 
-    fun updateDynamicTheming(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.updateDynamicTheming(enabled) }
-    }
+    fun updateDynamicTheming(enabled: Boolean) = launchWrite { settingsRepository.updateDynamicTheming(enabled) }
 
-    fun updateAnimate(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.updateAnimate(enabled) }
-    }
+    fun updateAnimate(enabled: Boolean) = launchWrite { settingsRepository.updateAnimate(enabled) }
 
-    fun completeFirstLaunch() {
-        viewModelScope.launch { settingsRepository.completeFirstLaunch() }
-    }
+    fun completeFirstLaunch() = launchWrite { settingsRepository.completeFirstLaunch() }
 
     fun switchWallpaperMode(newMode: WallpaperMode, onSuccess: () -> Unit = {}) = resetData(newMode, onSuccess)
 
@@ -63,6 +57,7 @@ class SettingsViewModel @Inject constructor(
         launchBusy(_isResetting) {
             runCatchingCancellable {
                 coordinator.resetData(mode)
+                currentCoroutineContext().ensureActive() // a started reset finishes even after the screen is left
                 onSuccess()
             }.onFailure { e ->
                 Log.e(TAG, "Could not reset app data", e)

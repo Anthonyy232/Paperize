@@ -4,8 +4,6 @@ data class Album(
     val id: String,
     val name: String,
     val coverUri: String?,
-    val wallpapers: List<Wallpaper> = emptyList(),
-    val folders: List<Folder> = emptyList(),
-    val createdAt: Long = System.currentTimeMillis(),
-    val modifiedAt: Long = System.currentTimeMillis()
+    val wallpapers: List<Wallpaper>,
+    val folders: List<Folder>
 )

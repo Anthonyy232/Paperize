@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">البم خالی ہونے کی وجہ سے وال پیپر چینجر بند کر دیا گیا ہے۔</string>
   <string name="error_no_valid_wallpaper_after_retries">متعدد کوششوں کے بعد بھی کوئی درست وال پیپر نہیں ملا</string>
   <string name="wallpaper_not_found">یہ وال پیپر اب دستیاب نہیں ہے۔</string>
-  <string name="static_mode_required">انفرادی وال پیپر لگانے سے پہلے اسٹیٹک وال پیپر موڈ پر جائیں۔</string>
   <string name="parallax_may_not_work">ہو سکتا ہے پیرالیکس اثر آپ کے OEM یا لانچر کے ساتھ کام نہ کرے۔</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d گھنٹہ</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">اس انتخاب تک رسائی برقرار نہیں رکھی جا سکی۔ قابل رسائی مقام سے فائلیں یا فولڈر دوبارہ منتخب کریں۔</string>
   <string name="import_already_added">یہ انتخاب پہلے سے البم میں موجود ہے۔</string>
   <string name="delete_album_failed">البم حذف نہیں کیا جا سکا۔ براہ کرم دوبارہ کوشش کریں۔</string>
-  <string name="deleting_album">حذف ہو رہا ہے…</string>
   <string name="delete_items_failed">کچھ آئٹمز ہٹائے نہیں جا سکے۔ وہ اب بھی منتخب ہیں تاکہ آپ دوبارہ کوشش کر سکیں۔</string>
   <string name="album_empty_hint">اپنے وال پیپر کلیکشن کی تعمیر شروع کرنے کے لیے تصاویر یا فولڈر شامل کریں۔</string>
   <string name="folder_empty_title">ابھی تک کوئی وال پیپر نہیں</string>

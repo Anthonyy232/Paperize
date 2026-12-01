@@ -15,12 +15,12 @@ data class FolderWithWallpapers(
         entityColumn = "folderId",
         entity = WallpaperEntity::class
     )
-    val wallpapers: List<WallpaperEntity> = emptyList(),
+    val wallpapers: List<WallpaperEntity>,
 
     @Relation(
         parentColumn = "id",
         entityColumn = "folderId",
         entity = ExcludedWallpaperEntity::class
     )
-    val excluded: List<ExcludedWallpaperEntity> = emptyList()
+    val excluded: List<ExcludedWallpaperEntity>
 )

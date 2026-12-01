@@ -17,7 +17,7 @@ import com.anthonyla.paperize.R
 @Composable
 fun BackTopAppBar(
     title: String,
-    onBack: () -> Unit,
+    onNavigateBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     TopAppBar(
@@ -29,7 +29,7 @@ fun BackTopAppBar(
             )
         },
         navigationIcon = {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onNavigateBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.back)

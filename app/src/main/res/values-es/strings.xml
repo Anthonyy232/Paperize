@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">El cambio de fondo se ha desactivado porque el álbum está vacío.</string>
   <string name="error_no_valid_wallpaper_after_retries">No se encontró un fondo válido tras varios intentos</string>
   <string name="wallpaper_not_found">Este fondo ya no está disponible.</string>
-  <string name="static_mode_required">Cambia al modo de fondo estático antes de aplicar un fondo individual.</string>
   <string name="parallax_may_not_work">Es posible que el efecto parallax no funcione con tu fabricante o launcher.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d hora</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">No se pudo mantener el acceso a esta selección. Vuelve a seleccionar los archivos o la carpeta desde una ubicación accesible.</string>
   <string name="import_already_added">Esta selección ya está en el álbum.</string>
   <string name="delete_album_failed">No se pudo eliminar el álbum. Inténtalo de nuevo.</string>
-  <string name="deleting_album">Eliminando…</string>
   <string name="delete_items_failed">No se pudieron quitar algunos elementos. Siguen seleccionados para que puedas intentarlo de nuevo.</string>
   <string name="album_empty_hint">Añade imágenes o una carpeta para empezar a crear tu colección de fondos.</string>
   <string name="folder_empty_title">Aún no hay fondos</string>

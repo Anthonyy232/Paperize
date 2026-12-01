@@ -20,14 +20,13 @@ class AlbumRefreshWorker @AssistedInject constructor(
     private val refreshFolderUseCase: RefreshFolderUseCase
 ) : CoroutineWorker(appContext, workerParams) {
 
-    /** Prune missing items and pick up new folder files. One failing album or folder does not stop the rest. */
     override suspend fun doWork(): Result {
-        albumRepository.getAlbumSummaries().first().forEach { album ->
+        albumRepository.getAlbumSummariesFlow().first().forEach { album ->
             runCatchingCancellable { albumRepository.pruneMissingEntries(album.id) }
                 .onFailure { Log.e(TAG, "Error validating album '${album.name}'", it) }
 
-            // Reload after validation, which may have removed folders from the snapshot.
-            albumRepository.getAlbumById(album.id).first()?.folders.orEmpty().forEach { folder ->
+            // After pruning, which can remove folders
+            albumRepository.getFolderSummaries(album.id).forEach { folder ->
                 runCatchingCancellable { refreshFolderUseCase(folder.id) }
                     .onFailure { Log.e(TAG, "Error refreshing folder '${folder.name}'", it) }
             }

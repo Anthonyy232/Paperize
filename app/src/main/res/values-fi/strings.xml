@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Taustakuvan vaihto on poistettu käytöstä, koska albumi on tyhjä.</string>
   <string name="error_no_valid_wallpaper_after_retries">Kelvollista taustakuvaa ei löytynyt useiden yritysten jälkeen</string>
   <string name="wallpaper_not_found">Tämä taustakuva ei ole enää saatavilla.</string>
-  <string name="static_mode_required">Siirry staattiseen tilaan, ennen kuin asetat yksittäisen taustakuvan.</string>
   <string name="parallax_may_not_work">Parallaksitehoste ei välttämättä toimi laitteesi valmistajan järjestelmän tai käynnistimen kanssa.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d tunti</item>
@@ -183,7 +182,6 @@
   <string name="import_permission_error">Pääsyä tähän valintaan ei voitu säilyttää. Valitse tiedostot tai kansio uudelleen sijainnista, johon on pääsy.</string>
   <string name="import_already_added">Tämä valinta on jo albumissa.</string>
   <string name="delete_album_failed">Albumin poistaminen epäonnistui. Yritä uudelleen.</string>
-  <string name="deleting_album">Poistetaan…</string>
   <string name="delete_items_failed">Joitakin kohteita ei voitu poistaa. Ne ovat edelleen valittuina, joten voit yrittää uudelleen.</string>
   <string name="album_empty_hint">Lisää kuvia tai kansio aloittaaksesi taustakuvakokoelman rakentamisen.</string>
   <string name="folder_empty_title">Ei vielä taustakuvia</string>

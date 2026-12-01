@@ -2,7 +2,6 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="change_wallpaper"
-        android:enabled="true"
         android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/change_wallpaper_now"
         android:shortcutLongLabel="@string/change_next_wallpaper_shortcut">

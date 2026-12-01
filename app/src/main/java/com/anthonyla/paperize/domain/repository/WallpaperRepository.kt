@@ -7,43 +7,30 @@ import kotlinx.coroutines.flow.Flow
 interface WallpaperRepository {
     suspend fun getWallpaperById(wallpaperId: String): Wallpaper?
 
-    /** Atomic, so concurrent wallpaper changes never receive the same item. */
-    suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType): Wallpaper?
+    suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper?
 
     suspend fun removeWallpaperFromQueue(
         albumId: String,
         screenType: ScreenType,
-        wallpaperId: String
+        wallpaperId: String,
+        shuffle: Boolean
     )
 
-    /** Restore a prepared wallpaper to the front when applying it did not succeed. */
     suspend fun restoreWallpaperToQueueFront(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String
     )
 
-    /** Fill an empty wallpaper queue; preserve a queue already filled by another caller. */
-    suspend fun ensureWallpaperQueue(
-        albumId: String,
-        screenType: ScreenType,
-        shuffle: Boolean = false
-    )
-
-    /** Requeue only the album-ordered wallpapers after [wallpaperId]. */
     suspend fun startSequenceAfter(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String
     )
 
-    /** Used when the shuffle setting changes, so every queue rebuilds in the new order. */
     suspend fun clearAllQueues()
-
-    suspend fun getCurrentWallpaper(albumId: String, screenType: ScreenType): Wallpaper?
 
     fun getCurrentWallpaperFlow(albumId: String, screenType: ScreenType): Flow<Wallpaper?>
 
     suspend fun setCurrentWallpaper(albumId: String, screenType: ScreenType, wallpaperId: String)
-
 }

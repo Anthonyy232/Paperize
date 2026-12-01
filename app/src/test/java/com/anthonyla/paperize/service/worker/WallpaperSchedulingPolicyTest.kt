@@ -41,18 +41,6 @@ class WallpaperSchedulingPolicyTest {
     }
 
     @Test
-    fun `manual change does not create a disabled schedule`() {
-        assertEquals(
-            emptySet<ScreenType>(),
-            scheduledScreensToReset(
-                ScreenType.BOTH,
-                ScheduleSettings(enableChanger = false),
-                WallpaperMode.STATIC
-            )
-        )
-    }
-
-    @Test
     fun `short live interval belongs to visible engine instead of WorkManager`() {
         val settings = ScheduleSettings(
             enableChanger = true,

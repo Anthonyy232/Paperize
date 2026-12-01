@@ -29,7 +29,5 @@ data class FolderEntity(
     val name: String,
     val uri: String,
     val coverUri: String?,
-    val dateModified: Long,
-    val displayOrder: Int = 0,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long
 )
