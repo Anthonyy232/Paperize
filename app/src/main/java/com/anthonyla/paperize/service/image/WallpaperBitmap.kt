@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.service.image
 
+import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -49,38 +50,45 @@ fun retrieveBitmap(
     preserveSourceOverflow: Boolean,
     blurFitBackground: Boolean
 ): Bitmap? {
-    // EXIF orientation already applied by ImageDecoder
-    val bitmap = try {
-        val source = ImageDecoder.createSource(context.contentResolver, wallpaperUri)
-        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            val (targetW, targetH) = calculateDecodeSize(
-                info.size.width, info.size.height, width, height, scaling
-            )
-            decoder.setTargetSize(targetW, targetH)
-            // Cropped while decoding, so the overflow is never allocated
-            if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
-                (targetW > width || targetH > height)
-            ) {
-                val cropX = (targetW - width) / 2
-                val cropY = (targetH - height) / 2
-                decoder.setCrop(Rect(cropX, cropY, cropX + width, cropY + height))
-            }
-
-            decoder.isMutableRequired = true
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.setOnPartialImageListener { true }
+    val bitmap = decodeBitmap(context.contentResolver, wallpaperUri, width, height, scaling) { decodedWidth, decodedHeight ->
+        // Cropped while decoding, so the overflow is never allocated
+        if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
+            (decodedWidth > width || decodedHeight > height)
+        ) {
+            val cropX = (decodedWidth - width) / 2
+            val cropY = (decodedHeight - height) / 2
+            crop = Rect(cropX, cropY, cropX + width, cropY + height)
         }
-    } catch (e: Exception) {
-        Log.w(TAG, "Could not decode $wallpaperUri", e)
-        null
-    } catch (e: OutOfMemoryError) {
-        Log.e(TAG, "OOM during retrieveBitmap for $wallpaperUri", e)
-        null
+        isMutableRequired = true
     }
 
     // Exact canvas, or the launcher rescales FIT and NONE
     if (bitmap == null || scaling == ScalingType.FILL || scaling == ScalingType.STRETCH) return bitmap
     return centerOnCanvas(bitmap, width, height, blurredBackdrop = scaling == ScalingType.FIT && blurFitBackground)
+}
+
+/** EXIF orientation already applied by ImageDecoder. */
+internal fun decodeBitmap(
+    contentResolver: ContentResolver,
+    uri: Uri,
+    targetWidth: Int,
+    targetHeight: Int,
+    scaling: ScalingType,
+    configure: ImageDecoder.(decodedWidth: Int, decodedHeight: Int) -> Unit = { _, _ -> }
+): Bitmap? = try {
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+        val (width, height) = calculateDecodeSize(info.size.width, info.size.height, targetWidth, targetHeight, scaling)
+        decoder.setTargetSize(width, height)
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.setOnPartialImageListener { true }
+        decoder.configure(width, height)
+    }
+} catch (e: Exception) {
+    Log.w(TAG, "Could not decode $uri", e)
+    null
+} catch (e: OutOfMemoryError) {
+    Log.e(TAG, "OOM decoding $uri", e)
+    null
 }
 
 private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBackdrop: Boolean): Bitmap {
