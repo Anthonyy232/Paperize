@@ -3,19 +3,21 @@ package com.anthonyla.paperize.di
 import android.app.WallpaperManager
 import android.content.Context
 import androidx.room.Room
-import com.anthonyla.paperize.core.constants.Constants
+import com.anthonyla.paperize.data.DATABASE_NAME
 import com.anthonyla.paperize.data.database.LIBRARY_MIGRATIONS
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.repository.AlbumRepositoryImpl
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
 import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
-import com.anthonyla.paperize.data.source.AndroidWallpaperRenderer
+import com.anthonyla.paperize.domain.platform.RotationScheduler
+import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.source.DocumentSource
-import com.anthonyla.paperize.domain.source.WallpaperRenderer
+import com.anthonyla.paperize.service.AndroidWallpaperActions
+import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -30,7 +32,7 @@ object AppModule {
     @Provides
     @Singleton
     fun providePaperizeDatabase(@ApplicationContext context: Context): PaperizeDatabase =
-        Room.databaseBuilder(context, PaperizeDatabase::class.java, Constants.DATABASE_NAME)
+        Room.databaseBuilder(context, PaperizeDatabase::class.java, DATABASE_NAME)
             .addMigrations(*LIBRARY_MIGRATIONS)
             .build()
 
@@ -42,9 +44,6 @@ object AppModule {
     fun provideDocumentSource(source: AndroidDocumentSource): DocumentSource = source
 
     @Provides
-    fun provideWallpaperRenderer(renderer: AndroidWallpaperRenderer): WallpaperRenderer = renderer
-
-    @Provides
     fun provideAlbumRepository(repository: AlbumRepositoryImpl): AlbumRepository = repository
 
     @Provides
@@ -52,4 +51,10 @@ object AppModule {
 
     @Provides
     fun provideSettingsRepository(repository: SettingsRepositoryImpl): SettingsRepository = repository
+
+    @Provides
+    fun provideRotationScheduler(scheduler: WallpaperScheduler): RotationScheduler = scheduler
+
+    @Provides
+    fun provideWallpaperActions(actions: AndroidWallpaperActions): WallpaperActions = actions
 }

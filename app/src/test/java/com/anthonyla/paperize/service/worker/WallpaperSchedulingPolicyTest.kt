@@ -61,4 +61,16 @@ class WallpaperSchedulingPolicyTest {
             )
         )
     }
+
+    @Test
+    fun `manual change does not bring back a stopped schedule`() {
+        assertEquals(
+            emptySet<ScreenType>(),
+            scheduledScreensToReset(
+                ScreenType.HOME,
+                ScheduleSettings(homeEnabled = true, homeAlbumId = "album"),
+                WallpaperMode.STATIC
+            )
+        )
+    }
 }

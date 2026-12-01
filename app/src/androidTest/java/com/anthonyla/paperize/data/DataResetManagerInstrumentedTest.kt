@@ -1,0 +1,51 @@
+package com.anthonyla.paperize.data
+
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.core.content.edit
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DataResetManagerInstrumentedTest {
+    // Storage the app never uses; DataStore goes through applicationContext
+    private val context = object : ContextWrapper(
+        ApplicationProvider.getApplicationContext<Context>().createDeviceProtectedStorageContext()
+    ) {
+        override fun getApplicationContext() = this
+    }
+    private val database = context.getDatabasePath(DATABASE_NAME)
+    private val preferences = context.preferencesDataStoreFile(PREFERENCES_NAME)
+
+    @After fun cleanUp() {
+        context.deleteDatabase(DATABASE_NAME)
+        preferences.delete()
+        context.deleteSharedPreferences("version_prefs")
+    }
+
+    @Test fun preV4DataIsWipedOnceAndNeverAgain() {
+        setLastResetVersion(3)
+        writeData()
+        DataResetManager.performResetIfNeeded(context)
+        assertEquals(listOf(false, false), dataExists())
+
+        writeData()
+        DataResetManager.performResetIfNeeded(context)
+        assertEquals(listOf(true, true), dataExists())
+    }
+
+    private fun setLastResetVersion(version: Int) =
+        context.getSharedPreferences("version_prefs", Context.MODE_PRIVATE).edit { putInt("last_reset_version", version) }
+
+    private fun writeData() = listOf(database, preferences).forEach {
+        it.parentFile!!.mkdirs()
+        it.writeText("data")
+    }
+
+    private fun dataExists() = listOf(database.exists(), preferences.exists())
+}

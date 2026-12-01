@@ -9,7 +9,4 @@ data class Wallpaper(
     val dateModified: Long,
     val displayOrder: Int = 0,
     val addedAt: Long = System.currentTimeMillis()
-) {
-    val displayFileName: String
-        get() = decodedLastSegment(fileName)
-}
+)

@@ -1,7 +1,5 @@
 package com.anthonyla.paperize.domain.model
 
-import android.net.Uri
-
 data class Folder(
     val id: String,
     val albumId: String,
@@ -11,11 +9,4 @@ data class Folder(
     val wallpapers: List<Wallpaper> = emptyList(),
     val removedWallpapers: List<Wallpaper> = emptyList(),
     val addedAt: Long = System.currentTimeMillis()
-) {
-    val displayName: String
-        get() = decodedLastSegment(name)
-}
-
-internal fun decodedLastSegment(encoded: String): String = Uri.decode(encoded).let { decoded ->
-    decoded.substringAfterLast('/', decoded.substringAfterLast(':', decoded))
-}
+)

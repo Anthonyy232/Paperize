@@ -14,12 +14,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
-import com.anthonyla.paperize.service.SettingsCoordinator
-import com.anthonyla.paperize.service.WallpaperChangeLock
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -108,7 +106,7 @@ class WallpaperChangeService : Service() {
     }
 
     private fun createNotification(): Notification =
-        NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL_ID)
+        NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.changing_wallpaper))
             .setSmallIcon(R.drawable.ic_notification)
@@ -117,7 +115,7 @@ class WallpaperChangeService : Service() {
             .build()
 
     private fun showErrorNotification(title: String, message: String) {
-        val notification = NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(message)
             .setSmallIcon(R.drawable.ic_notification)
@@ -135,6 +133,7 @@ class WallpaperChangeService : Service() {
     }
 
     companion object {
+        const val NOTIFICATION_CHANNEL_ID = "paperize_channel"
         private const val TAG = "WallpaperChangeService"
         private const val ACTION_CHANGE_WALLPAPER = "com.anthonyla.paperize.ACTION_CHANGE_WALLPAPER"
         private const val ACTION_APPLY_SPECIFIC_WALLPAPER = "com.anthonyla.paperize.ACTION_APPLY_SPECIFIC_WALLPAPER"

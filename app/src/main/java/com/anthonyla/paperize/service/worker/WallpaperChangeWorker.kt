@@ -8,8 +8,8 @@ import androidx.work.WorkerParameters
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import com.anthonyla.paperize.service.SettingsCoordinator
-import com.anthonyla.paperize.service.WallpaperChangeLock
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.service.wallpaper.WallpaperChangeLock
 import com.anthonyla.paperize.service.wallpaper.WallpaperController
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject

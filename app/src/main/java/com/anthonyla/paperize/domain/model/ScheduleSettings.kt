@@ -1,10 +1,11 @@
 package com.anthonyla.paperize.domain.model
 
+import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.ScalingType
-import com.anthonyla.paperize.core.constants.Constants
 
+const val MIN_LIVE_INTERVAL_MINUTES = 1
+const val MIN_INTERVAL_MINUTES = 15
 private const val DEFAULT_INTERVAL_MINUTES = 60
 
 data class ScheduleSettings(
@@ -74,13 +75,13 @@ data class ScheduleSettings(
     }
 
     fun validate(): ScheduleSettings = copy(
-        homeIntervalMinutes = homeIntervalMinutes.coerceAtLeast(Constants.MIN_INTERVAL_MINUTES),
-        lockIntervalMinutes = lockIntervalMinutes.coerceAtLeast(Constants.MIN_INTERVAL_MINUTES),
-        liveIntervalMinutes = liveIntervalMinutes.coerceAtLeast(Constants.MIN_LIVE_INTERVAL_MINUTES),
+        homeIntervalMinutes = homeIntervalMinutes.coerceAtLeast(MIN_INTERVAL_MINUTES),
+        lockIntervalMinutes = lockIntervalMinutes.coerceAtLeast(MIN_INTERVAL_MINUTES),
+        liveIntervalMinutes = liveIntervalMinutes.coerceAtLeast(MIN_LIVE_INTERVAL_MINUTES),
         homeEffects = homeEffects.validate(),
         lockEffects = lockEffects.validate(),
         liveEffects = liveEffects.validate(),
-        liveParallaxIntensity = liveParallaxIntensity.coerceIn(Constants.MIN_EFFECT_PERCENTAGE, Constants.MAX_EFFECT_PERCENTAGE)
+        liveParallaxIntensity = liveParallaxIntensity.coerceIn(EFFECT_PERCENTAGES)
     )
 
     fun hasSchedulingChanges(other: ScheduleSettings): Boolean {
@@ -108,4 +109,4 @@ data class ScheduleSettings(
 
 /** Below WorkManager's 15-minute minimum: timed by the engine while visible. */
 fun usesVisibleLiveTimer(intervalMinutes: Int): Boolean =
-    intervalMinutes in Constants.MIN_LIVE_INTERVAL_MINUTES until Constants.MIN_INTERVAL_MINUTES
+    intervalMinutes in MIN_LIVE_INTERVAL_MINUTES until MIN_INTERVAL_MINUTES

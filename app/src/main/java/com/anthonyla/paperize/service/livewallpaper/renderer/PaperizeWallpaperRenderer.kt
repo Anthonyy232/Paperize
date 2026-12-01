@@ -7,14 +7,18 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.util.Log
 import com.anthonyla.paperize.core.ScalingType
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.core.runCatchingCancellable
-import com.anthonyla.paperize.core.util.BrightnessCalculator
-import com.anthonyla.paperize.core.util.createBlurredBackdrop
-import com.anthonyla.paperize.core.util.getAdaptiveBrightnessMultiplier
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.service.image.BrightnessCalculator
+import com.anthonyla.paperize.service.image.MAX_BLUR_RADIUS
+import com.anthonyla.paperize.service.image.createBlurredBackdrop
+import com.anthonyla.paperize.service.image.getAdaptiveBrightnessMultiplier
 import com.anthonyla.paperize.service.livewallpaper.gl.GLPicture
 import com.anthonyla.paperize.service.livewallpaper.gl.GLUtil
+import java.nio.FloatBuffer
+import java.util.concurrent.atomic.AtomicLong
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,10 +29,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.nio.FloatBuffer
-import java.util.concurrent.atomic.AtomicLong
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
+
+internal const val CROSSFADE_DURATION_MS = 750f
 
 class PaperizeWallpaperRenderer(
     private val context: Context,
@@ -149,7 +151,7 @@ class PaperizeWallpaperRenderer(
     override fun onDrawFrame(gl: GL10) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-        val blurRadius = if (currentEffects.enableBlur) liveBlurRadius(currentEffects.blurPercentage) else 0f
+        val blurRadius = liveBlurRadius(currentEffects.activeBlur)
 
         // Current stays opaque under the next: fading both dips the brightness midway
         currentLayer?.let { layer ->
@@ -158,7 +160,7 @@ class PaperizeWallpaperRenderer(
 
         nextLayer?.let { layer ->
             val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
-            val crossfadeProgress = (elapsedMs / Constants.CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
+            val crossfadeProgress = (elapsedMs / CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
             drawPictureWithEffects(layer, crossfadeProgress, blurRadius)
 
             if (crossfadeProgress >= 1.0f) {
@@ -232,21 +234,13 @@ class PaperizeWallpaperRenderer(
     }
 
     private fun setEffectUniforms(picture: GLPicture, alpha: Float) {
+        val effects = currentEffects
         GLES20.glUseProgram(effectsProgram)
 
         GLES20.glUniform1f(uAlphaHandle, alpha)
-        GLES20.glUniform1f(
-            uDarkenFactorHandle,
-            if (currentEffects.enableDarken) currentEffects.darkenPercentage / 100f else 0f
-        )
-        GLES20.glUniform1f(
-            uVignetteFactorHandle,
-            if (currentEffects.enableVignette) currentEffects.vignettePercentage / 100f else 0f
-        )
-        GLES20.glUniform1f(
-            uGrayscaleFactorHandle,
-            if (currentEffects.enableGrayscale) currentEffects.grayscalePercentage / 100f else 0f
-        )
+        GLES20.glUniform1f(uDarkenFactorHandle, effects.activeDarken / 100f)
+        GLES20.glUniform1f(uVignetteFactorHandle, effects.activeVignette / 100f)
+        GLES20.glUniform1f(uGrayscaleFactorHandle, effects.activeGrayscale / 100f)
         GLES20.glUniform1f(uAdaptiveBrightnessFactorHandle, adaptiveBrightnessFactor(picture))
     }
 
@@ -538,7 +532,7 @@ class PaperizeWallpaperRenderer(
         /** Blurs as much as the static path at [percent]. */
         fun liveBlurRadius(percent: Int): Float {
             if (percent == 0) return 0f
-            val staticRadius = percent / 100f * Constants.MAX_BLUR_RADIUS
+            val staticRadius = percent / 100f * MAX_BLUR_RADIUS
             return (SKIA_SIGMA_PER_RADIUS * staticRadius + SKIA_SIGMA_OFFSET) / SHADER_SIGMA_PER_RADIUS
         }
     }

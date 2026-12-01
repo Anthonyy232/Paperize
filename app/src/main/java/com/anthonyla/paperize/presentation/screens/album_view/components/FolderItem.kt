@@ -23,10 +23,11 @@ import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.size.Size
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.presentation.common.components.SelectableGridCard
+import com.anthonyla.paperize.presentation.common.displayName
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 
 @Composable
 fun FolderItem(
@@ -62,7 +63,7 @@ fun FolderItem(
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(coverUri.toUri())
-                    .size(Size(Constants.GRID_THUMBNAIL_WIDTH, Constants.GRID_THUMBNAIL_HEIGHT))
+                    .size(Size(AppThumbnails.GRID_WIDTH, AppThumbnails.GRID_HEIGHT))
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

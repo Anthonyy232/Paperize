@@ -3,8 +3,8 @@ package com.anthonyla.paperize.presentation.screens.settings
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.ViewModelTestRule
-import com.anthonyla.paperize.service.SettingsCoordinator
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

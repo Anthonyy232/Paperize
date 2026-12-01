@@ -39,6 +39,8 @@ import com.anthonyla.paperize.presentation.common.components.SortOption
 import com.anthonyla.paperize.presentation.common.components.WallpaperGrid
 import com.anthonyla.paperize.presentation.common.components.WallpaperItem
 import com.anthonyla.paperize.presentation.common.components.wallpaperGridItem
+import com.anthonyla.paperize.presentation.common.displayFileName
+import com.anthonyla.paperize.presentation.common.displayName
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
 private const val REMOVED_HEADER_KEY = "removed"

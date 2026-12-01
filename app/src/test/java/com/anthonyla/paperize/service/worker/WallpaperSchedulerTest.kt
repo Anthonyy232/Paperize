@@ -9,7 +9,6 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import io.mockk.every
 import io.mockk.mockk
@@ -57,9 +56,9 @@ class WallpaperSchedulerTest {
             ),
             WallpaperMode.STATIC
         )
-        assertEquals(listOf(Constants.WORK_NAME_LOCK, Constants.WORK_NAME_REFRESH), enqueued.map { it.first })
+        assertEquals(listOf(WORK_NAME_LOCK, WORK_NAME_REFRESH), enqueued.map { it.first })
         assertEquals(TimeUnit.MINUTES.toMillis(90), enqueued.first().third.workSpec.intervalDuration)
-        assertEquals(setOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), cancelled.toSet())
+        assertEquals(setOf(WORK_NAME_HOME, WORK_NAME_BOTH, WORK_NAME_LIVE), cancelled.toSet())
     }
 
     @Test
@@ -69,8 +68,8 @@ class WallpaperSchedulerTest {
             WallpaperMode.STATIC
         )
         assertTrue(enqueued.isEmpty())
-        assertEquals(setOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH,
-            Constants.WORK_NAME_LIVE, Constants.WORK_NAME_REFRESH), cancelled.toSet())
+        assertEquals(setOf(WORK_NAME_HOME, WORK_NAME_LOCK, WORK_NAME_BOTH,
+            WORK_NAME_LIVE, WORK_NAME_REFRESH), cancelled.toSet())
     }
 
     @Test
@@ -79,10 +78,10 @@ class WallpaperSchedulerTest {
             ScheduleSettings(enableChanger = true, liveAlbumId = "live", liveIntervalMinutes = 1),
             WallpaperMode.LIVE, onlyIfNotScheduled = true
         )
-        assertEquals(Constants.WORK_NAME_REFRESH, enqueued.single().first)
+        assertEquals(WORK_NAME_REFRESH, enqueued.single().first)
         assertEquals(ExistingPeriodicWorkPolicy.KEEP, enqueued.single().second)
-        assertEquals(setOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH,
-            Constants.WORK_NAME_LIVE), cancelled.toSet())
+        assertEquals(setOf(WORK_NAME_HOME, WORK_NAME_LOCK, WORK_NAME_BOTH,
+            WORK_NAME_LIVE), cancelled.toSet())
     }
 
     @Test
@@ -103,6 +102,6 @@ class WallpaperSchedulerTest {
             assertEquals(screen.name, request.workSpec.input.getString(WallpaperChangeWorker.KEY_SCREEN_TYPE))
             name
         }
-        assertEquals(listOf(Constants.WORK_NAME_HOME, Constants.WORK_NAME_LOCK, Constants.WORK_NAME_BOTH, Constants.WORK_NAME_LIVE), names)
+        assertEquals(listOf(WORK_NAME_HOME, WORK_NAME_LOCK, WORK_NAME_BOTH, WORK_NAME_LIVE), names)
     }
 }

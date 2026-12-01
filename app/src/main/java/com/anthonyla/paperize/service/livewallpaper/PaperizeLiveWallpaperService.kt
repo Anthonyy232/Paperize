@@ -3,10 +3,12 @@ package com.anthonyla.paperize.service.livewallpaper
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
@@ -17,25 +19,26 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.core.EmptyAlbumException
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.util.isReadable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.usesVisibleLiveTimer
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
-import com.anthonyla.paperize.service.LiveWallpaperReload
 import com.anthonyla.paperize.service.livewallpaper.gl.GLWallpaperService
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
 import com.anthonyla.paperize.service.livewallpaper.renderer.EmptyImageLoader
 import com.anthonyla.paperize.service.livewallpaper.renderer.ImageLoader
 import com.anthonyla.paperize.service.livewallpaper.renderer.PaperizeRenderController
 import com.anthonyla.paperize.service.livewallpaper.renderer.PaperizeWallpaperRenderer
+import com.anthonyla.paperize.service.wallpaper.EmptyAlbumException
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload
+import com.anthonyla.paperize.service.wallpaper.WallpaperPreparer
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,14 +52,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 @AndroidEntryPoint
 class PaperizeLiveWallpaperService : GLWallpaperService() {
 
     @Inject lateinit var settingsRepository: SettingsRepository
-    @Inject lateinit var changeWallpaperUseCase: ChangeWallpaperUseCase
+    @Inject lateinit var wallpaperPreparer: WallpaperPreparer
     @Inject lateinit var liveWallpaperReload: LiveWallpaperReload
 
     private val engines = mutableSetOf<PaperizeLiveWallpaperEngine>()
@@ -141,9 +142,9 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
             return try {
                 val loader = withContext(Dispatchers.IO) {
-                    changeWallpaperUseCase.dequeueReadable(albumId, ScreenType.LIVE, settings.shuffleEnabled) { candidate ->
+                    wallpaperPreparer.dequeueReadable(albumId, ScreenType.LIVE, settings.shuffleEnabled) { candidate ->
                         val uri = candidate.uri.toUri()
-                        if (uri.isReadable(contentResolver)) {
+                        if (isReadable(uri)) {
                             currentWallpaper = candidate
                             ContentUriImageLoader(contentResolver, uri, settings.liveScalingType)
                         } else {
@@ -157,6 +158,12 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                 Log.w(TAG, "No wallpapers in album $albumId")
                 EmptyImageLoader
             }
+        }
+
+        private fun isReadable(uri: Uri): Boolean = uri.scheme == ContentResolver.SCHEME_CONTENT && try {
+            contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+        } catch (_: Exception) {
+            false
         }
 
         private fun observeSettings() {

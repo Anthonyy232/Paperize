@@ -9,7 +9,6 @@ import androidx.work.WorkManager
 import androidx.work.impl.WorkManagerImpl
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
@@ -29,10 +28,10 @@ class WallpaperSchedulerInstrumentedTest {
     private val workManager = WorkManager.getInstance(context) as WorkManagerImpl
     private val scheduler = WallpaperScheduler(context)
     private val targets = mapOf(
-        ScreenType.HOME to Constants.WORK_NAME_HOME,
-        ScreenType.LOCK to Constants.WORK_NAME_LOCK,
-        ScreenType.BOTH to Constants.WORK_NAME_BOTH,
-        ScreenType.LIVE to Constants.WORK_NAME_LIVE
+        ScreenType.HOME to WORK_NAME_HOME,
+        ScreenType.LOCK to WORK_NAME_LOCK,
+        ScreenType.BOTH to WORK_NAME_BOTH,
+        ScreenType.LIVE to WORK_NAME_LIVE
     )
     private val twoAlbums = ScheduleSettings(
         enableChanger = true, homeEnabled = true, lockEnabled = true,
@@ -42,7 +41,7 @@ class WallpaperSchedulerInstrumentedTest {
     @Before
     @After
     fun clearTestSchedules() {
-        (targets.values + Constants.WORK_NAME_REFRESH).forEach { name ->
+        (targets.values + WORK_NAME_REFRESH).forEach { name ->
             workManager.cancelUniqueWork(name).result.get(10, TimeUnit.SECONDS)
         }
     }
@@ -68,11 +67,11 @@ class WallpaperSchedulerInstrumentedTest {
     @Test
     fun settingsUpdatePreservesThePendingManualResetDelay() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
-        val reset = awaitEnqueued(Constants.WORK_NAME_HOME)
+        val reset = awaitEnqueued(WORK_NAME_HOME)
 
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
 
-        val updated = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = reset.generation + 1)
+        val updated = awaitEnqueued(WORK_NAME_HOME, minimumGeneration = reset.generation + 1)
         assertEquals(reset.id, updated.id)
         assertEquals(reset.nextScheduleTimeMillis, updated.nextScheduleTimeMillis)
         val spec = requireNotNull(workManager.workDatabase.workSpecDao().getWorkSpec(updated.id.toString()))
@@ -84,18 +83,18 @@ class WallpaperSchedulerInstrumentedTest {
         val settings = twoAlbums.copy(separateSchedules = true, lockIntervalMinutes = 90)
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
         scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
-        var home = awaitEnqueued(Constants.WORK_NAME_HOME)
-        var lock = awaitEnqueued(Constants.WORK_NAME_LOCK)
+        var home = awaitEnqueued(WORK_NAME_HOME)
+        var lock = awaitEnqueued(WORK_NAME_LOCK)
 
         for (minutes in listOf(15, 60)) {
             val before = System.currentTimeMillis()
             scheduler.updateSchedules(
                 settings.copy(homeIntervalMinutes = minutes), WallpaperMode.STATIC, resetCountdowns = setOf(ScreenType.HOME)
             )
-            val edited = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = home.generation + 1)
+            val edited = awaitEnqueued(WORK_NAME_HOME, minimumGeneration = home.generation + 1)
             assertEquals(home.id, edited.id)
             assertWaitsAFullInterval(edited, minutes.toLong(), before)
-            val kept = awaitEnqueued(Constants.WORK_NAME_LOCK, minimumGeneration = lock.generation + 1)
+            val kept = awaitEnqueued(WORK_NAME_LOCK, minimumGeneration = lock.generation + 1)
             assertEquals(lock.id, kept.id)
             assertEquals(lock.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
             home = edited
@@ -107,8 +106,8 @@ class WallpaperSchedulerInstrumentedTest {
     fun repeatedHomeResetLeavesTheIndependentLockCountdownUntouched() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
         scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
-        val home = awaitEnqueued(Constants.WORK_NAME_HOME)
-        val lock = awaitEnqueued(Constants.WORK_NAME_LOCK)
+        val home = awaitEnqueued(WORK_NAME_HOME)
+        val lock = awaitEnqueued(WORK_NAME_LOCK)
         val before = System.currentTimeMillis()
 
         scheduler.resetAfterManualChange(
@@ -117,8 +116,8 @@ class WallpaperSchedulerInstrumentedTest {
             WallpaperMode.STATIC
         )
 
-        val newHome = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = home.generation + 1)
-        val sameLock = awaitEnqueued(Constants.WORK_NAME_LOCK)
+        val newHome = awaitEnqueued(WORK_NAME_HOME, minimumGeneration = home.generation + 1)
+        val sameLock = awaitEnqueued(WORK_NAME_LOCK)
         assertEquals(home.id, newHome.id)
         assertTrue(newHome.nextScheduleTimeMillis >= before + TimeUnit.MINUTES.toMillis(60))
         assertEquals(lock.id, sameLock.id)
@@ -129,8 +128,8 @@ class WallpaperSchedulerInstrumentedTest {
     fun resumeKeepsExistingCountdownsAndSwitchesBetweenCombinedAndSeparateJobs() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60, resetInterval = true)
         scheduler.scheduleWallpaperChange(ScreenType.LOCK, 90, resetInterval = true)
-        val home = awaitEnqueued(Constants.WORK_NAME_HOME)
-        val lock = awaitEnqueued(Constants.WORK_NAME_LOCK)
+        val home = awaitEnqueued(WORK_NAME_HOME)
+        val lock = awaitEnqueued(WORK_NAME_LOCK)
 
         val settings = ScheduleSettings(
             enableChanger = true, homeEnabled = true, lockEnabled = true,
@@ -138,8 +137,8 @@ class WallpaperSchedulerInstrumentedTest {
             homeIntervalMinutes = 15, lockIntervalMinutes = 15
         )
         scheduler.updateSchedules(settings, WallpaperMode.STATIC, onlyIfNotScheduled = true)
-        awaitEnqueued(Constants.WORK_NAME_REFRESH)
-        for ((name, previous) in listOf(Constants.WORK_NAME_HOME to home, Constants.WORK_NAME_LOCK to lock)) {
+        awaitEnqueued(WORK_NAME_REFRESH)
+        for ((name, previous) in listOf(WORK_NAME_HOME to home, WORK_NAME_LOCK to lock)) {
             val kept = awaitEnqueued(name)
             assertEquals(previous.id, kept.id)
             assertEquals(previous.generation, kept.generation)
@@ -147,14 +146,14 @@ class WallpaperSchedulerInstrumentedTest {
         }
 
         scheduler.updateSchedules(settings.copy(homeIntervalMinutes = 60, lockAlbumId = "home", separateSchedules = false), WallpaperMode.STATIC, onlyIfNotScheduled = true)
-        awaitEnqueued(Constants.WORK_NAME_BOTH)
-        awaitCancelled(Constants.WORK_NAME_HOME)
-        awaitCancelled(Constants.WORK_NAME_LOCK)
+        awaitEnqueued(WORK_NAME_BOTH)
+        awaitCancelled(WORK_NAME_HOME)
+        awaitCancelled(WORK_NAME_LOCK)
 
         scheduler.updateSchedules(settings.copy(homeIntervalMinutes = 30, lockIntervalMinutes = 45), WallpaperMode.STATIC, onlyIfNotScheduled = true)
-        val newHome = awaitEnqueued(Constants.WORK_NAME_HOME)
-        val newLock = awaitEnqueued(Constants.WORK_NAME_LOCK)
-        awaitCancelled(Constants.WORK_NAME_BOTH)
+        val newHome = awaitEnqueued(WORK_NAME_HOME)
+        val newLock = awaitEnqueued(WORK_NAME_LOCK)
+        awaitCancelled(WORK_NAME_BOTH)
         assertTrue(home.id != newHome.id)
         assertTrue(lock.id != newLock.id)
     }
@@ -162,11 +161,11 @@ class WallpaperSchedulerInstrumentedTest {
     @Test
     fun anUnrelatedUpdateKeepsTheFirstCountdownOfANewJob() = runBlocking {
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
-        val first = awaitEnqueued(Constants.WORK_NAME_HOME)
+        val first = awaitEnqueued(WORK_NAME_HOME)
 
         scheduler.scheduleWallpaperChange(ScreenType.HOME, 60)
 
-        val updated = awaitEnqueued(Constants.WORK_NAME_HOME, minimumGeneration = first.generation + 1)
+        val updated = awaitEnqueued(WORK_NAME_HOME, minimumGeneration = first.generation + 1)
         assertEquals(first.nextScheduleTimeMillis, updated.nextScheduleTimeMillis)
     }
 

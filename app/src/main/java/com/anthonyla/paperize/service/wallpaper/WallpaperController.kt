@@ -3,21 +3,17 @@ package com.anthonyla.paperize.service.wallpaper
 import android.app.WallpaperManager
 import android.graphics.Bitmap
 import android.util.Log
-import com.anthonyla.paperize.core.EmptyAlbumException
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
-import com.anthonyla.paperize.core.util.setBitmapChecked
-import com.anthonyla.paperize.domain.model.PreparedWallpaper
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
-import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
-import com.anthonyla.paperize.service.LiveWallpaperReload
+import java.io.IOException
+import javax.inject.Inject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
 data class WallpaperChangeOutcome(
     val changed: Boolean = false,
@@ -28,7 +24,7 @@ data class WallpaperChangeOutcome(
 /** Only while holding WallpaperChangeLock, so applies and schedule resets stay ordered. */
 class WallpaperController @Inject constructor(
     private val wallpaperManager: WallpaperManager,
-    private val prepare: ChangeWallpaperUseCase,
+    private val prepare: WallpaperPreparer,
     private val liveWallpaperReload: LiveWallpaperReload
 ) {
     suspend fun change(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome {
@@ -85,7 +81,7 @@ class WallpaperController @Inject constructor(
         var accepted = false
         try {
             currentCoroutineContext().ensureActive()
-            wallpaperManager.setBitmapChecked(prepared.bitmap, screen.flags())
+            setBitmap(prepared.bitmap, screen)
             accepted = true
             // Applied: cancellation must not leave the record stale
             withContext(NonCancellable) {
@@ -151,7 +147,7 @@ class WallpaperController @Inject constructor(
     private suspend fun applyBitmap(bitmap: Bitmap, screen: ScreenType, onApplied: suspend () -> Unit = {}) {
         try {
             currentCoroutineContext().ensureActive()
-            wallpaperManager.setBitmapChecked(bitmap, screen.flags())
+            setBitmap(bitmap, screen)
             withContext(NonCancellable) { onApplied() }
         } finally {
             bitmap.recycle()
@@ -174,6 +170,13 @@ class WallpaperController @Inject constructor(
         ScreenType.LOCK -> WallpaperManager.FLAG_LOCK
         ScreenType.BOTH -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
         ScreenType.LIVE -> error("Live wallpaper is applied by its engine")
+    }
+
+    /** Zero is setBitmap's documented failure result. */
+    private fun setBitmap(bitmap: Bitmap, screen: ScreenType) {
+        if (wallpaperManager.setBitmap(bitmap, null, true, screen.flags()) == 0) {
+            throw IOException("WallpaperManager rejected the wallpaper")
+        }
     }
 
     private companion object {

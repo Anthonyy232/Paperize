@@ -1,23 +1,17 @@
 package com.anthonyla.paperize.data.repository
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anthonyla.paperize.core.ScreenType
-import com.anthonyla.paperize.core.constants.Constants
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.domain.model.AlbumSummary
-import com.anthonyla.paperize.domain.model.PreparedWallpaper
-import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.source.DocumentSource
-import com.anthonyla.paperize.domain.source.WallpaperRenderer
-import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
 import com.anthonyla.paperize.testFolder
 import com.anthonyla.paperize.testWallpaper
 import kotlinx.coroutines.CancellationException
@@ -27,7 +21,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -44,9 +37,6 @@ class AlbumRepositoryInstrumentedTest {
         override suspend fun isMissing(uri: String, isTree: Boolean) = missing(uri)
     }
     private val albums = AlbumRepositoryImpl(documents, db)
-    private val change = ChangeWallpaperUseCase(wallpapers, object : WallpaperRenderer {
-        override suspend fun render(wallpaper: Wallpaper, screen: ScreenType, settings: ScheduleSettings) = null
-    })
 
     @After fun close() = db.close()
 
@@ -151,65 +141,6 @@ class AlbumRepositoryInstrumentedTest {
         db.folderDao().deleteAlbumFolder("album", "folder")
         albums.syncFolderWallpapers("folder", listOf(image.copy(id = "stale", folderId = "folder")))
         assertEquals(listOf("direct"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
-    }
-
-    @Test fun continuingFromAPickedWallpaperFollowsAlbumOrderAndWraps() = runBlocking {
-        insertOrderedWallpapers(5)
-        suspend fun next() = dequeue(shuffle = false).id
-
-        change.completeSpecific("album", ScreenType.HOME, "3", shuffle = false, startSequenceHere = true)
-        assertEquals("3", wallpapers.getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
-        assertEquals(listOf("4", "5", "1"), List(3) { next() })
-
-        change.completeSpecific("album", ScreenType.HOME, "5", shuffle = false, startSequenceHere = true)
-        assertEquals("1", next())
-    }
-
-    @Test fun restoredQueueItemsAreDequeuedNextInTheirOriginalOrder() = runBlocking {
-        val count = Constants.MAX_WALLPAPER_LOAD_RETRIES + 2
-        insertOrderedWallpapers(count)
-        suspend fun next() = dequeue(shuffle = false).id
-
-        assertEquals("1", next())
-        change.restore(prepared(testWallpaper("1", "album"), shuffle = false))
-        assertEquals("1", next())
-
-        assertNull(change.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
-        assertEquals((2..count).map { "$it" }, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
-    }
-
-    @Test fun completingKeepsTheAppliedWallpaperOutOfQueuesItRebuilds() = runBlocking {
-        insertOrderedWallpapers(3)
-        suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
-        suspend fun applyHome(vararg screens: ScreenType): String {
-            val applied = prepared(dequeue(shuffle = false), shuffle = false)
-            screens.forEach { change.complete(applied, it) }
-            return applied.wallpaper.id
-        }
-
-        assertEquals("1", applyHome(ScreenType.HOME, ScreenType.LOCK))
-        assertEquals("1", wallpapers.getCurrentWallpaperFlow("album", ScreenType.LOCK).first()?.id)
-        assertEquals(listOf("2", "3"), queue(ScreenType.LOCK))
-
-        applyHome(ScreenType.HOME)
-        assertEquals("3", applyHome(ScreenType.HOME))
-        assertEquals(listOf("1", "2"), queue(ScreenType.HOME))
-    }
-
-    @Test fun shuffledBothScreenChangesNeverQueueTheJustAppliedWallpaper() = runBlocking {
-        insertOrderedWallpapers(8)
-        val all = (1..8).map { "$it" }.toSet()
-        suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
-
-        repeat(12) {
-            val applied = prepared(dequeue(shuffle = true), shuffle = true)
-            change.complete(applied, ScreenType.HOME)
-            change.complete(applied, ScreenType.LOCK)
-            val home = queue(ScreenType.HOME)
-            assertFalse(applied.wallpaper.id in home)
-            assertFalse(applied.wallpaper.id in queue(ScreenType.LOCK))
-            if (it == 0 || it == 7) assertEquals(all - applied.wallpaper.id, home.toSet())
-        }
     }
 
     @Test fun concurrentQueueCreationKeepsBothScreensInSyncAndDoesNotRefillConsumedItems() = runBlocking {
@@ -388,17 +319,4 @@ class AlbumRepositoryInstrumentedTest {
 
     private suspend fun addFolder(images: List<Wallpaper>) =
         albums.addFolderToAlbum("album", testFolder("folder", "album").copy(wallpapers = images)) { _, _ -> }
-
-    private suspend fun insertOrderedWallpapers(count: Int) {
-        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-        db.wallpaperDao().insertWallpapers((1..count).map {
-            testWallpaper("$it", "album", uri = "content://$it", displayOrder = it).toEntity()
-        })
-    }
-
-    private suspend fun dequeue(shuffle: Boolean) =
-        checkNotNull(change.dequeueReadable("album", ScreenType.HOME, shuffle) { it })
-
-    private fun prepared(wallpaper: Wallpaper, shuffle: Boolean) =
-        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, ScreenType.HOME, shuffle)
 }

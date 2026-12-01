@@ -34,6 +34,7 @@ import com.anthonyla.paperize.presentation.common.components.SortOption
 import com.anthonyla.paperize.presentation.common.components.WallpaperGrid
 import com.anthonyla.paperize.presentation.common.components.WallpaperItem
 import com.anthonyla.paperize.presentation.common.components.wallpaperGridItem
+import com.anthonyla.paperize.presentation.common.displayFileName
 import com.anthonyla.paperize.presentation.screens.album_view.components.AlbumViewTopBar
 import com.anthonyla.paperize.presentation.screens.album_view.components.FolderItem
 import com.anthonyla.paperize.presentation.screens.album_view.components.ImportProgressDialog

@@ -23,6 +23,12 @@ object AppIconSizes {
     val huge = 64.dp
 }
 
+object AppThumbnails {
+    const val GRID_WIDTH = 300
+    const val GRID_HEIGHT = 500
+    const val LIST_SIZE = 150
+}
+
 object AppMotion {
     const val NAVIGATION_MILLIS = 300
 }

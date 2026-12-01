@@ -1,0 +1,259 @@
+package com.anthonyla.paperize.service.image
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.HardwareRenderer
+import android.graphics.ImageDecoder
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.RenderNode
+import android.graphics.Shader
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
+import android.net.Uri
+import android.util.Log
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.domain.model.WallpaperEffects
+import kotlin.math.hypot
+
+private const val TAG = "WallpaperBitmap"
+const val MAX_BLUR_RADIUS = 25.0f
+
+private const val BACKDROP_MAX_SIZE = 64
+private const val BACKDROP_BLUR_PERCENT = 25
+
+private const val VIGNETTE_DIVISOR = 150f
+private const val VIGNETTE_MIN_RADIUS = 1f  // guards against zero-radius RadialGradient crash
+private const val VIGNETTE_INNER_ALPHA = 0.1f
+private const val VIGNETTE_OUTER_ALPHA = 0.8f
+private val VIGNETTE_GRADIENT_POSITIONS = floatArrayOf(0f, 0.7f, 1f)
+
+fun retrieveBitmap(
+    context: Context,
+    wallpaperUri: Uri,
+    width: Int,
+    height: Int,
+    scaling: ScalingType,
+    preserveSourceOverflow: Boolean,
+    blurFitBackground: Boolean
+): Bitmap? {
+    // EXIF orientation already applied by ImageDecoder
+    val bitmap = try {
+        val source = ImageDecoder.createSource(context.contentResolver, wallpaperUri)
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val (targetW, targetH) = calculateDecodeSize(
+                info.size.width, info.size.height, width, height, scaling
+            )
+            decoder.setTargetSize(targetW, targetH)
+            // Cropped while decoding, so the overflow is never allocated
+            if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
+                (targetW > width || targetH > height)
+            ) {
+                val cropX = (targetW - width) / 2
+                val cropY = (targetH - height) / 2
+                decoder.setCrop(Rect(cropX, cropY, cropX + width, cropY + height))
+            }
+
+            decoder.isMutableRequired = true
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setOnPartialImageListener { true }
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not decode $wallpaperUri", e)
+        null
+    } catch (e: OutOfMemoryError) {
+        Log.e(TAG, "OOM during retrieveBitmap for $wallpaperUri", e)
+        null
+    }
+
+    // Exact canvas, or the launcher rescales FIT and NONE
+    if (bitmap == null || scaling == ScalingType.FILL || scaling == ScalingType.STRETCH) return bitmap
+    return centerOnCanvas(bitmap, width, height, blurredBackdrop = scaling == ScalingType.FIT && blurFitBackground)
+}
+
+private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBackdrop: Boolean): Bitmap {
+    if (source.width == canvasW && source.height == canvasH) return source
+    fun centered(width: Float, height: Float) =
+        RectF((canvasW - width) / 2f, (canvasH - height) / 2f, (canvasW + width) / 2f, (canvasH + height) / 2f)
+    val result = createBitmap(canvasW, canvasH)
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    Canvas(result).apply {
+        if (blurredBackdrop) {
+            val backdrop = createBlurredBackdrop(source)
+            val cover = maxOf(canvasW.toFloat() / backdrop.width, canvasH.toFloat() / backdrop.height)
+            drawBitmap(backdrop, null, centered(backdrop.width * cover, backdrop.height * cover), paint)
+            backdrop.recycle()
+        } else {
+            drawColor(Color.BLACK)
+        }
+        drawBitmap(source, null, centered(source.width.toFloat(), source.height.toFloat()), paint)
+    }
+    source.recycle()
+    return result
+}
+
+/** Halved stepwise: one large downscale leaves noise. */
+fun createBlurredBackdrop(source: Bitmap): Bitmap {
+    var small = source
+    while (maxOf(small.width, small.height) > BACKDROP_MAX_SIZE) {
+        val half = small.scale(maxOf(1, small.width / 2), maxOf(1, small.height / 2))
+        if (small !== source) small.recycle()
+        small = half
+    }
+    if (small === source) small = source.copy(Bitmap.Config.ARGB_8888, false)
+    val blurred = processBitmap(small, WallpaperEffects(enableBlur = true, blurPercentage = BACKDROP_BLUR_PERCENT))
+    if (blurred !== small) small.recycle()
+    return blurred
+}
+
+private fun drawVignette(canvas: Canvas, width: Int, height: Int, percent: Int) {
+    val centerX = width / 2f
+    val centerY = height / 2f
+    val radius = (hypot(centerX, centerY) *
+        (1 - percent / VIGNETTE_DIVISOR))
+        .coerceAtLeast(VIGNETTE_MIN_RADIUS)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(
+            centerX, centerY, radius,
+            intArrayOf(
+                Color.TRANSPARENT,
+                Color.argb((VIGNETTE_INNER_ALPHA * 255).toInt(), 0, 0, 0),
+                Color.argb((VIGNETTE_OUTER_ALPHA * 255).toInt(), 0, 0, 0)
+            ),
+            VIGNETTE_GRADIENT_POSITIONS, Shader.TileMode.CLAMP
+        )
+    }
+    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+}
+
+private fun adjustBitmapBrightness(source: Bitmap, brightnessFactor: Float) {
+    if (brightnessFactor == 1.0f) return
+    val paint = Paint().apply {
+        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
+            setScale(brightnessFactor, brightnessFactor, brightnessFactor, 1f)
+        })
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+    }
+    Canvas(source).drawBitmap(source, 0f, 0f, paint)
+}
+
+fun getAdaptiveBrightnessMultiplier(context: Context, brightness: Float): Float {
+    return BrightnessCalculator.getAdaptiveMultiplier(context.resources.configuration.isNightModeActive, brightness)
+}
+
+fun adaptiveBrightnessAdjustment(context: Context, source: Bitmap) {
+    val brightness = BrightnessCalculator.calculateBitmapBrightness(source)
+    adjustBitmapBrightness(source, getAdaptiveBrightnessMultiplier(context, brightness))
+}
+
+fun processBitmap(source: Bitmap, effects: WallpaperEffects): Bitmap {
+    if (effects.activeDarken == 0 && effects.activeBlur == 0 && effects.activeVignette == 0 && effects.activeGrayscale == 0) {
+        return source
+    }
+
+    try {
+        return processBitmapGpu(source, effects)
+    } catch (e: Exception) {
+        Log.w(TAG, "GPU effects pipeline failed, falling back to CPU", e)
+    } catch (e: OutOfMemoryError) {
+        Log.w(TAG, "OOM in GPU effects pipeline, falling back to CPU", e)
+    }
+
+    return processBitmapCpu(source, effects)
+}
+
+private fun processBitmapGpu(source: Bitmap, effects: WallpaperEffects): Bitmap {
+    val w = source.width
+    val h = source.height
+
+    val imageReader = ImageReader.newInstance(
+        w, h, PixelFormat.RGBA_8888, 1,
+        HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
+    )
+    val renderNode = RenderNode("EffectsChain")
+    val hardwareRenderer = HardwareRenderer()
+
+    try {
+        hardwareRenderer.setSurface(imageReader.surface)
+        hardwareRenderer.setContentRoot(renderNode)
+        renderNode.setPosition(0, 0, w, h)
+
+        val chain = buildList {
+            if (effects.activeDarken > 0) {
+                val factor = (100 - effects.activeDarken) / 100f
+                val matrix = ColorMatrix().apply { setScale(factor, factor, factor, 1f) }
+                add(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)))
+            }
+            if (effects.activeBlur > 0) {
+                val radius = (effects.activeBlur / 100f) * MAX_BLUR_RADIUS
+                add(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+            }
+            if (effects.activeGrayscale > 0) {
+                val matrix = ColorMatrix().apply { setSaturation(1 - effects.activeGrayscale / 100f) }
+                add(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)))
+            }
+        }
+        renderNode.setRenderEffect(chain.reduceOrNull { inner, outer -> RenderEffect.createChainEffect(outer, inner) })
+
+        val canvas = renderNode.beginRecording()
+        canvas.drawBitmap(source, 0f, 0f, null)
+
+        if (effects.activeVignette > 0) {
+            drawVignette(canvas, w, h, effects.activeVignette)
+        }
+
+        renderNode.endRecording()
+
+        hardwareRenderer.createRenderRequest()
+            .setWaitForPresent(true)
+            .syncAndDraw()
+
+        return checkNotNull(imageReader.acquireNextImage()) { "Failed to acquire rendered image" }.use { image ->
+            checkNotNull(image.hardwareBuffer) { "Failed to acquire hardware buffer" }.use { buffer ->
+                val bitmap = checkNotNull(Bitmap.wrapHardwareBuffer(buffer, null)) { "Failed to wrap hardware buffer" }
+                try {
+                    checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, true)) { "Failed to copy hardware bitmap" }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+    } finally {
+        hardwareRenderer.destroy()
+        renderNode.discardDisplayList()
+        imageReader.close()
+    }
+}
+
+/** Fallback for a failed GPU pipeline; no blur, which needs [RenderEffect]. */
+private fun processBitmapCpu(source: Bitmap, effects: WallpaperEffects): Bitmap {
+    val result = if (source.isMutable) source else source.copy(source.config ?: Bitmap.Config.ARGB_8888, true)
+    val canvas = Canvas(result)
+    if (effects.activeDarken > 0 || effects.activeGrayscale > 0) {
+        val colorMatrix = ColorMatrix()
+        if (effects.activeGrayscale > 0) colorMatrix.setSaturation(1 - effects.activeGrayscale / 100f)
+        if (effects.activeDarken > 0) {
+            val factor = (100 - effects.activeDarken) / 100f
+            colorMatrix.postConcat(ColorMatrix().apply { setScale(factor, factor, factor, 1f) })
+        }
+        val paint = Paint().apply {
+            colorFilter = ColorMatrixColorFilter(colorMatrix)
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+        }
+        canvas.drawBitmap(result, 0f, 0f, paint)
+    }
+    if (effects.activeVignette > 0) drawVignette(canvas, result.width, result.height, effects.activeVignette)
+    return result
+}

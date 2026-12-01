@@ -8,9 +8,6 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
-import com.anthonyla.paperize.domain.source.WallpaperRenderer
-import com.anthonyla.paperize.domain.usecase.ChangeWallpaperUseCase
-import com.anthonyla.paperize.service.LiveWallpaperReload
 import com.anthonyla.paperize.testWallpaper
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -34,7 +31,7 @@ class WallpaperControllerTest {
     private val repository = mockk<WallpaperRepository>(relaxed = true)
     private val renderer = mockk<WallpaperRenderer>()
     private val controller = WallpaperController(
-        manager, ChangeWallpaperUseCase(repository, renderer), LiveWallpaperReload()
+        manager, WallpaperPreparer(repository, renderer), LiveWallpaperReload()
     )
     private val settings =
         ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album", lockAlbumId = "album")
