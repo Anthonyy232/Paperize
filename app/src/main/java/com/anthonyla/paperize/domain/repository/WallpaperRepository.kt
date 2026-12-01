@@ -13,10 +13,12 @@ interface WallpaperRepository {
      */
     suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper?
 
+    /** Fills an empty queue first. */
     suspend fun removeWallpaperFromQueue(
         albumId: String,
         screenType: ScreenType,
-        wallpaperId: String
+        wallpaperId: String,
+        shuffle: Boolean
     )
 
     /** Restore a prepared wallpaper to the front when applying it did not succeed. */
@@ -24,13 +26,6 @@ interface WallpaperRepository {
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String
-    )
-
-    /** Fill an empty wallpaper queue; preserve a queue already filled by another caller. */
-    suspend fun ensureWallpaperQueue(
-        albumId: String,
-        screenType: ScreenType,
-        shuffle: Boolean
     )
 
     /** Requeue only the album-ordered wallpapers after [wallpaperId]. */

@@ -38,7 +38,7 @@ class ChangeWallpaperUseCaseTest {
         useCase.completeSpecific("album", ScreenType.HOME, "picked", shuffle = true, startSequenceHere = true)
 
         coVerify(exactly = 0) { repository.startSequenceAfter(any(), any(), any()) }
-        coVerify { repository.removeWallpaperFromQueue("album", ScreenType.HOME, "picked") }
+        coVerify { repository.removeWallpaperFromQueue("album", ScreenType.HOME, "picked", true) }
     }
 
     @Test

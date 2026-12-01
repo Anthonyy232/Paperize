@@ -83,8 +83,7 @@ class ChangeWallpaperUseCase @Inject constructor(
     /**
      * Record a successfully applied wallpaper and keep the target screen queue in sync.
      *
-     * [screenType] can differ from the prepared queue when one HOME item was atomically applied to
-     * both screens. The exact item is removed from LOCK rather than blindly dequeuing its head.
+     * [screenType] differs from the prepared queue when one image goes on both screens.
      */
     suspend fun complete(
         prepared: PreparedWallpaper,
@@ -120,9 +119,7 @@ class ChangeWallpaperUseCase @Inject constructor(
         }
 
         runCatchingCancellable {
-            wallpaperRepository.ensureWallpaperQueue(albumId, screenType, shuffle)
-            // After the build, or a fresh queue would bring the applied wallpaper back.
-            wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId)
+            wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId, shuffle)
         }.onFailure { Log.w(TAG, "Queue sync failed; it will rebuild on the next change", it) }
     }
 

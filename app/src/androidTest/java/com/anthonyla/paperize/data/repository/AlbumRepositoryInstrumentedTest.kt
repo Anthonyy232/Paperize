@@ -218,14 +218,13 @@ class AlbumRepositoryInstrumentedTest {
         addImages((1..8).map {
             testWallpaper("image-$it", "album", uri = "content://image-$it")
         })
-        val home = async(Dispatchers.IO) { wallpapers.ensureWallpaperQueue("album", ScreenType.HOME, true) }
-        val lock = async(Dispatchers.IO) { wallpapers.ensureWallpaperQueue("album", ScreenType.LOCK, true) }
-        home.await(); lock.await()
+        val home = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, true) }
+        val lock = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, true) }
+        assertEquals(home.await(), lock.await())
         val expected = db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME)
-        assertEquals(8, expected.toSet().size)
+        assertEquals(7, expected.toSet().size)
         assertEquals(expected, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, true)
-        wallpapers.ensureWallpaperQueue("album", ScreenType.HOME, true)
+        wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected.first(), true)
         assertEquals(expected.drop(1), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
     }
 

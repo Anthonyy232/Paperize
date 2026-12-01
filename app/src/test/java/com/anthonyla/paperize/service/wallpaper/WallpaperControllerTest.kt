@@ -145,7 +145,7 @@ class WallpaperControllerTest {
         assertTrue(controller.change(ScreenType.BOTH, given).changed)
 
         verify { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM); manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) }
-        coVerify(exactly = 0) { repository.ensureWallpaperQueue(any(), any(), false) }
+        coVerify(exactly = 0) { repository.removeWallpaperFromQueue(any(), any(), any(), false) }
     }
 
     @Test fun `specific selection commits both screens without advancing a queue`() = runTest {
