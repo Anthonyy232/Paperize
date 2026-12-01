@@ -106,8 +106,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
 
-            setOffsetNotificationsEnabled(true)
-
             setTouchEventsEnabled(true)
 
             renderer = PaperizeWallpaperRenderer(applicationContext, this)
@@ -115,7 +113,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                 PaperizeRenderController(renderer::queueWallpaper, engineScope, ::openNextWallpaper)
 
             setRenderer(renderer)
-            requestRender()
             engines += this
 
             observeSettings()
@@ -183,7 +180,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     if (mode != WallpaperMode.LIVE) {
                         return@collect
                     }
-                    
+
                     val albumId = settings.liveAlbumId
                     val effects = settings.liveEffects
                     val scalingType = settings.liveScalingType
@@ -214,7 +211,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                             )
                         }
                     }
-                    
+
                     if (settings.liveParallax && !hasShownParallaxWarning && launcherMayIgnoreParallax()) {
                         hasShownParallaxWarning = true
                         Toast.makeText(
@@ -223,7 +220,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                             Toast.LENGTH_LONG
                         ).show()
                     }
-                    
+
                     if (albumChanged) {
                         currentAlbumId = albumId
                         renderController.reloadCurrentArtwork()
@@ -235,11 +232,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         override fun onVisibilityChanged(visible: Boolean) {
             renderController.visible = visible
             engineVisible.value = visible
-            if (visible) {
-                // Re-evaluate draw-time effects such as adaptive brightness after
-                // configuration changes while the wallpaper was hidden.
-                requestRender()
-            }
             restartLiveIntervalTimer()
             super.onVisibilityChanged(visible)
         }
@@ -276,7 +268,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         private fun handleDoubleTap() {
             engineScope.launch {
                 val settings = settingsRepository.getScheduleSettings()
-                
+
                 val doubleTapEnabled = settings.liveDoubleTap
 
                 if (doubleTapEnabled) {

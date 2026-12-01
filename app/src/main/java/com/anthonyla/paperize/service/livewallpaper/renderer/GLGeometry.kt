@@ -25,9 +25,6 @@ object GLGeometry {
         parallaxIntensity: Int,
         normalizedOffsetX: Float
     ): WallpaperTransform {
-        require(viewWidth > 0f && viewHeight > 0f)
-        require(imageWidth > 0f && imageHeight > 0f)
-
         val scaleX = viewWidth / imageWidth
         val scaleY = viewHeight / imageHeight
         val (baseScaleX, baseScaleY) = when (scalingType) {
@@ -54,11 +51,10 @@ object GLGeometry {
         val scaledWidth = imageWidth * effectiveScaleX
         val scaledHeight = imageHeight * effectiveScaleY
         val extraWidth = max(0f, scaledWidth - viewWidth)
-        val offset = normalizedOffsetX.coerceIn(0f, 1f)
         return WallpaperTransform(
             scaledWidth = scaledWidth,
             scaledHeight = scaledHeight,
-            horizontalOffset = extraWidth * intensity * (0.5f - offset)
+            horizontalOffset = extraWidth * intensity * (0.5f - normalizedOffsetX)
         )
     }
 

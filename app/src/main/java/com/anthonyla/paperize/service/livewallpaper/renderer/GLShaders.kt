@@ -69,16 +69,13 @@ object GLShaders {
         uniform float u_adaptiveBrightnessFactor;
         varying vec2 v_texCoord;
         varying vec2 v_imageCoord;
- 
+
         void main() {
             vec4 color = texture2D(u_texture, v_texCoord);
- 
+
             color.rgb *= (1.0 - u_darkenFactor);
- 
-            // Vignette: darkening ramps to 10% at 70% of the radius and 80% at the edge,
-            // scaled by u_vignetteFactor over a fixed radius of 0.5 in image coordinates.
-            // The static path (drawVignette in WallpaperUtil) instead shrinks its radius
-            // with the percentage, so the two looks do not match.
+
+            // Fixed radius; the static drawVignette shrinks its radius instead.
             vec2 vignetteCenter = v_imageCoord - 0.5;
             float dist = length(vignetteCenter);
             float t = clamp(dist / 0.5, 0.0, 1.0);
@@ -86,10 +83,10 @@ object GLShaders {
             float outerDark = smoothstep(0.7, 1.0, t) * 0.7;
             float darkAmount = innerDark + outerDark;
             color.rgb *= (1.0 - darkAmount * u_vignetteFactor);
- 
+
             float gray = dot(color.rgb, vec3(${Constants.LUMINANCE_RED}, ${Constants.LUMINANCE_GREEN}, ${Constants.LUMINANCE_BLUE}));
             color.rgb = mix(color.rgb, vec3(gray), u_grayscaleFactor);
- 
+
             color.rgb *= u_adaptiveBrightnessFactor;
 
             gl_FragColor = vec4(color.rgb, color.a * u_alpha);
