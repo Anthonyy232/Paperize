@@ -66,21 +66,9 @@ Paperize needs Android 12 or newer. Get it from [F-Droid](https://f-droid.org/en
 
 Paperize ships in more than 35 languages. To add or improve a language, translate it on [Crowdin](https://crowdin.com/project/paperize). Translations are reviewed there before they reach the app, and a new language is added once 90% of it has been reviewed.
 
-## Building from source
+## Feedback
 
-You need Java 17 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`).
-
-```bash
-git clone https://github.com/Anthonyy232/Paperize.git
-cd Paperize
-./gradlew assembleDebug
-```
-
-The APK lands in `app/build/outputs/apk/debug`. Or open the folder in Android Studio and press Run.
-
-## Contributing
-
-Report bugs in [issues](https://github.com/Anthonyy232/Paperize/issues) and suggest features in [Discussions](https://github.com/Anthonyy232/Paperize/discussions). Pull requests are welcome: run `./gradlew testDebugUnitTest lintDebug` before opening one.
+Report bugs in [issues](https://github.com/Anthonyy232/Paperize/issues) and suggest features in [Discussions](https://github.com/Anthonyy232/Paperize/discussions).
 
 ## License
 

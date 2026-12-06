@@ -2,6 +2,16 @@
 
 An Android app that changes the home and lock screen wallpaper on a schedule: Kotlin, Jetpack Compose, Material 3, Hilt, Room. Users get it from GitHub releases, F-Droid and IzzyOnDroid.
 
+## Building
+
+You need Java 17 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`).
+
+```bash
+./gradlew assembleDebug
+```
+
+The APK lands in `app/build/outputs/apk/debug`. Or open the folder in Android Studio and press Run.
+
 ## Code
 
 - Simple and direct. No speculative abstractions, options or extension points.
@@ -46,9 +56,10 @@ An Android app that changes the home and lock screen wallpaper on a schedule: Ko
 
 ## Docs
 
-- README is for users: what it does, how to get it, how to use it. No internals, no agent instructions.
+- README is for users: what it does, how to get it, how to use it. No building, contributing, internals or agent instructions; those live here.
 - The website in `site/` says what the README says; keep them in step.
-- This file is for agents: only what can't be found quickly in the code.
+- This file is for developers and agents: how to build, and what can't be found quickly in the code.
+- Each project stands alone: never mention, link or depend on the owner's other projects except as an ordinary published package.
 - No meta docs in the repo (notes, audits, plans, reports).
 - Generated images are built from the orphan `media` branch; its README has the steps.
 
