@@ -1,6 +1,6 @@
 # Paperize media
 
-Generated images for [Paperize](https://github.com/Anthonyy232/Paperize), kept off `master` so it stays light: the README hero and feature panels, the website screenshots, the F-Droid and IzzyOnDroid listing art, the GitHub social preview, and the release banners. Every script takes the path of a Paperize checkout of `master`, reads the logo from its `app/src/main/ic_launcher.svg`, and needs no network.
+Generated images for [Paperize](https://github.com/Anthonyy232/Paperize), kept off `main` so it stays light: the README hero and feature panels, the website screenshots, the F-Droid and IzzyOnDroid listing art, the GitHub social preview, and the release banners. Every script takes the path of a Paperize checkout of `main`, reads the logo from its `assets/logo.svg`, and needs no network.
 
 | Path | What |
 | --- | --- |
@@ -15,7 +15,7 @@ Generated images for [Paperize](https://github.com/Anthonyy232/Paperize), kept o
 
 ## Setup
 
-From a Paperize checkout of `master`:
+From a Paperize checkout of `main`:
 
 ```bash
 git worktree add ../paperize-media media
@@ -26,10 +26,10 @@ npm ci && npx playwright install chromium
 ## README, site and store images
 
 ```bash
-node readme/build.cjs ../Paperize    # the path of the master checkout
+node readme/build.cjs ../Paperize    # the path of the main checkout
 ```
 
-Commit the changed images on `master`, and `social-preview.png` here. GitHub has no API for the social preview: upload `social-preview.png` in the repository settings under Social preview. Re-capture the inputs first when the screens they show have changed.
+Commit the changed images on `main`, and `social-preview.png` here. GitHub has no API for the social preview: upload `social-preview.png` in the repository settings under Social preview. Re-capture the inputs first when the screens they show have changed.
 
 ## Capturing the screenshots
 

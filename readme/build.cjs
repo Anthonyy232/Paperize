@@ -138,7 +138,7 @@ async function webp(browser, name, file) {
     for (const [name, html] of Object.entries(features(scheme))) {
       await render(browser, html, out(`.github/readme/${name}-${scheme}.png`), { width: 1280, height: 560, scale: 1.6, transparent: true });
     }
-    for (const name of ['home', 'library', 'album', 'schedule', 'scaling', 'effects']) await webp(browser, `${scheme}-${name}`, out(`site/img/${scheme}-${name}.webp`));
+    for (const name of ['home', 'library', 'album', 'schedule', 'scaling', 'effects']) await webp(browser, `${scheme}-${name}`, out(`site/img/${name}-${scheme}.webp`));
   }
   const listing = out('metadata/en-US/images');
   for (const [i, name] of ['light-home', 'light-albums', 'light-scaling', 'light-album', 'dark-home'].entries()) {

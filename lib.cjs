@@ -9,12 +9,12 @@ const fonts = `<style>${font('instrument-serif.woff2', 'normal')}\n${font('instr
 
 function paperizeCheckout(arg) {
   const dir = path.resolve(arg ?? '');
-  if (!arg || !fs.existsSync(path.join(dir, 'app/src/main/ic_launcher.svg'))) throw new Error('Pass the path of a Paperize checkout of master');
+  if (!arg || !fs.existsSync(path.join(dir, 'assets/logo.svg'))) throw new Error('Pass the path of a Paperize checkout of main');
   return dir;
 }
 
-// The master logo lives on master: the launcher icon, and its three sheets without the background.
-const icon = paperize => fs.readFileSync(path.join(paperize, 'app/src/main/ic_launcher.svg'), 'utf8');
+// The logo master lives in the checkout at assets/logo.svg: the launcher icon, and its three sheets without the background.
+const icon = paperize => fs.readFileSync(path.join(paperize, 'assets/logo.svg'), 'utf8');
 const sheets = (paperize, viewBox, attrs = '') => icon(paperize)
   .replace(/viewBox="[^"]*"/, `viewBox="${viewBox}" ${attrs}`).replace(/\s*<rect[^>]*\/>/, '');
 
