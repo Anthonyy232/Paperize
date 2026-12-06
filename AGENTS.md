@@ -68,7 +68,7 @@ The APK lands in `app/build/outputs/apk/debug`. Or open the folder in Android St
 - `type: summary` or `type(scope): summary`: lowercase, imperative, no full stop, about 70 characters at most. Types: `feat` `fix` `refactor` `perf` `test` `docs` `style` `build` `ci` `chore`.
 - Body only to say why. `Fixes #123` closes an issue.
 - One logical change per commit. Squash fix-ups before merging.
-- Branch off `master`. A single commit fast-forwards; several merge with `merge: <summary>`.
+- Branch off `main`. A single commit fast-forwards; several merge with `merge: <summary>`.
 - No AI attribution in commits, branches, PRs or releases.
 - One maintainer: amending and force-pushing to tidy history is fine. Keep contributors as authors. Delete stale branches.
 

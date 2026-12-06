@@ -2,7 +2,7 @@ name: Crowdin Sync
 
 on:
   push:
-    branches: [ "master" ]
+    branches: [ "main" ]
     paths:
       - app/src/main/res/values/strings.xml
       - crowdin.yml
@@ -101,7 +101,7 @@ jobs:
           git commit -m "chore: update translations"
           git push --force origin "$BRANCH"
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
-            gh pr create --base master --head "$BRANCH" --title "chore: update translations" \
+            gh pr create --base main --head "$BRANCH" --title "chore: update translations" \
               --body "Approved translations from [Crowdin](https://crowdin.com/project/paperize)."
           fi
           gh workflow run checks.yml --ref "$BRANCH"
