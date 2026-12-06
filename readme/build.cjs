@@ -23,49 +23,70 @@ const base = dark => `<!doctype html><meta charset="utf-8">${fonts}
   .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
   .serif i { color: var(--accent); }
   .stage { position: relative; overflow: hidden; background: var(--wash); }
-  .phone { position: absolute; border: 7px solid #0d0709; border-radius: 32px; background: #0d0709; box-shadow: 0 28.8px 64px -19.2px #0009; }
-  .phone img { display: block; width: 100%; border-radius: 25px; }
+  .phone { position: absolute; background: #0d0709; box-shadow: 0 24px 56px -16px #0008; }
+  .phone img { display: block; width: 100%; }
 </style>`;
-const phone = (name, style) => `<div class="phone" style="${style}"><img src="${shot(name)}"></div>`;
 
-// Library and effects tilted behind the wallpaper tab.
-const trio = (side, front, x = 0, y = 0, w = 320) => `
-    ${phone(`${side}-library`, `left: ${152 + x}px; top: ${79.2 + y}px; width: ${w}px; transform: rotate(-5deg)`)}
-    ${phone(`${side}-effects`, `left: ${888 - x - w}px; top: ${79.2 + y}px; width: ${w}px; transform: rotate(5deg)`)}
-    ${phone(`${front}-home`, 'left: 360px; top: 44px; width: 320px')}`;
+// A whole phone `h` px tall, its frame and corners in proportion; the screens are 1080x2400.
+const phoneWidth = h => (h - h * 0.032) * 0.45 + h * 0.032;
+const phone = (name, x, y, h) => {
+  const bezel = h * 0.016, w = phoneWidth(h);
+  return `<div class="phone" style="left: ${x}px; top: ${y}px; width: ${w}px; padding: ${bezel}px; border-radius: ${h * 0.07}px">`
+    + `<img src="${shot(name)}" style="border-radius: ${h * 0.07 - bezel}px"></div>`;
+};
+// Phones `h` tall, side by side with a `gap`, centred in a `width` x `height` box.
+const row = (names, width, height, h, gap = 40) => {
+  const w = phoneWidth(h), left = (width - names.length * w - (names.length - 1) * gap) / 2;
+  return names.map((name, i) => phone(name, left + i * (w + gap), (height - h) / 2, h)).join('');
+};
 
-// Social preview: the light hero squeezed into 1280x640 with square corners.
-const hero = (dark, social = false) => {
+// Hero and social preview: headline, then the wallpaper tab between the library and the effects.
+const heroCard = (dark, { height, radius, stage, phones }) => {
   const [front, side] = dark ? ['dark', 'light'] : ['light', 'dark'];
   return `${base(dark)}<style>
-  .card { height: ${social ? 640 : 760}px;${social ? ' border-radius: 0;' : ''} text-align: center; }
-  .brand { display: inline-flex; align-items: center; gap: 12px; margin-top: ${social ? 30 : 48}px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
-  .brand img { width: 36px; height: 36px; border-radius: 8px; }
-  h1 { margin: ${social ? 12 : 28}px 0 0; font-size: ${social ? 92 : 112}px; line-height: 0.98; }
-  p { margin: ${social ? 14 : 22}px auto 0; max-width: 400px; font-size: 20px; line-height: 1.45; color: var(--muted); }
-  .stage { position: absolute; left: 120px; right: 120px; top: ${social ? 356 : 448}px; height: 312px; border-radius: 24px 24px 0 0; }
+  .card { height: ${height}px; border-radius: ${radius}px; text-align: center; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; margin-top: 48px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand img { width: 30px; height: 30px; border-radius: 7px; }
+  h1 { margin: 30px 0 0; font-size: 116px; line-height: 0.98; }
+  p { margin: 22px auto 0; max-width: 560px; text-wrap: balance; font-size: 20px; line-height: 1.45; color: var(--muted); }
+  .stage { position: absolute; left: 28px; right: 28px; bottom: 28px; height: ${stage}px; border-radius: 20px; }
 </style>
 <div class="card">
   <div class="brand"><img src="${logo()}">Paperize</div>
   <h1 class="serif">a fresh wallpaper,<br><i>right on time</i></h1>
   <p>Pick your albums and an interval. Paperize changes your home and lock screen for you.</p>
-  <div class="stage">${trio(side, front)}</div>
+  <div class="stage">${row([`${side}-library`, `${front}-home`, `${side}-effects`], 1224, stage, phones, 72)}</div>
 </div>`;
 };
+const hero = dark => heroCard(dark, { height: 1064, radius: 28, stage: 568, phones: 488 });
 
-// Store feature graphic: the hero's headline and phones on the flat brand colour.
+// Social preview 1280x640: the headline beside two phones, square corners.
+const social = `${base(false)}<style>
+  .card { height: 640px; border-radius: 0; display: grid; grid-template-columns: 1fr 612px; }
+  .copy { padding: 0 40px 0 72px; display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand img { width: 30px; height: 30px; border-radius: 7px; }
+  h1 { margin: 26px 0 0; font-size: 88px; line-height: 0.98; }
+  .stage { margin: 28px 28px 28px 0; border-radius: 20px; }
+</style>
+<div class="card">
+  <div class="copy"><div class="brand"><img src="${logo()}">Paperize</div><h1 class="serif">a fresh wallpaper,<br><i>right on time</i></h1></div>
+  <div class="stage">${row(['light-home', 'light-library'], 584, 584, 504)}</div>
+</div>`;
+
+// Store feature graphic 1024x500: the headline beside two phones on the flat brand colour.
 const featureGraphic = `${base(false)}<style>
   body { position: relative; width: 1024px; height: 500px; background: #ffd9e2; }
-  .brand { position: absolute; left: 64px; top: 128px; display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
-  .brand img { width: 42px; height: 42px; border-radius: 9.33px; }
-  h1 { position: absolute; left: 64px; top: 196px; margin: 0; font-size: 82px; line-height: 0.98; }
-  .phones { position: absolute; left: 435.25px; top: 28.6px; transform: scale(0.66875); transform-origin: 0 0; }
+  .brand { position: absolute; left: 56px; top: 150px; display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand img { width: 36px; height: 36px; border-radius: 8px; }
+  h1 { position: absolute; left: 56px; top: 206px; margin: 0; font-size: 66px; line-height: 0.98; }
+  .phones { position: absolute; left: 520px; top: 0; width: 464px; height: 500px; }
 </style>
 <div class="brand"><img src="${logo('#fff8f9')}">Paperize</div>
 <h1 class="serif">a fresh wallpaper,<br><i>right on time</i></h1>
-<div class="phones">${trio('light', 'light', 46, 16, 298)}</div>`;
+<div class="phones">${row(['light-home', 'light-library'], 464, 500, 420)}</div>`;
 
-const feature = (dark, n, title, text, phones) => `${base(dark)}<style>
+const feature = (dark, n, title, text, names) => `${base(dark)}<style>
   .card { height: 560px; display: grid; grid-template-columns: 1fr 640px; }
   .copy { padding: 0 56px 0 72px; display: flex; flex-direction: column; justify-content: center; }
   .num { font: 500 15px ui-monospace, 'Cascadia Code', monospace; color: var(--muted); }
@@ -75,25 +96,25 @@ const feature = (dark, n, title, text, phones) => `${base(dark)}<style>
 </style>
 <div class="card">
   <div class="copy"><div class="num">${n}</div><h2 class="serif">${title}</h2><p>${text}</p></div>
-  <div class="stage">${phones}</div>
+  <div class="stage">${row(names, 612, 504, 424)}</div>
 </div>`;
 
 const features = scheme => {
   const dark = scheme === 'dark';
   return {
     'feature-albums': feature(dark, '01', 'Albums, <i>on rotation</i>', 'Build albums from single images or whole folders. Folders pick up new files on their own.',
-      phone(`${scheme}-library`, 'left: 40px; top: 48px; width: 270px') + phone(`${scheme}-album`, 'left: 330px; top: 96.4px; width: 270px')),
+      [`${scheme}-library`, `${scheme}-album`]),
     'feature-schedule': feature(dark, '02', 'Home and lock,<br><i>your call</i>', 'Give each screen its own album and interval, or keep them together. Change on a schedule, in order or shuffled.',
-      phone(`${scheme}-home`, 'left: 40px; top: 48px; width: 270px') + phone(`${scheme}-schedule`, 'left: 330px; top: -150px; width: 270px')),
+      [`${scheme}-home`, `${scheme}-schedule`]),
     'feature-effects': feature(dark, '03', 'Effects, <i>to taste</i>', 'Blur, dim, vignette or grayscale each screen separately, and choose how images scale to fit.',
-      phone(`${scheme}-effects`, 'left: 185px; top: 48px; width: 270px')),
+      [`${scheme}-scaling`, `${scheme}-effects`]),
   };
 };
 
-// Store screenshots: the capture in a phone frame on a flat brand background.
+// Store screenshots: the capture in a phone frame on a flat brand background, 108 px clear on every side.
 const store = (name, dark) => `<!doctype html><meta charset="utf-8"><style>
   body { margin: 0; width: 1252px; height: 2486px; background: ${dark ? '#4a1029' : '#ffd9e2'}; }
-  div { position: absolute; left: 122px; top: 111px; width: 982px; border: 13px solid #0d0709; border-radius: 77px; background: #0d0709; }
+  div { position: absolute; left: 108px; top: 108px; width: 1036px; border: 13px solid #0d0709; border-radius: 77px; background: #0d0709; }
   img { display: block; width: 100%; border-radius: 64px; }
 </style><div><img src="${shot(name)}"></div>`;
 
@@ -113,7 +134,7 @@ async function webp(browser, name, file) {
 (async () => {
   const browser = await launch();
   for (const scheme of ['light', 'dark']) {
-    await render(browser, hero(scheme === 'dark'), out(`.github/readme/hero-${scheme}.png`), { width: 1280, height: 760, scale: 1.6, transparent: true });
+    await render(browser, hero(scheme === 'dark'), out(`.github/readme/hero-${scheme}.png`), { width: 1280, height: 1064, scale: 1.6, transparent: true });
     for (const [name, html] of Object.entries(features(scheme))) {
       await render(browser, html, out(`.github/readme/${name}-${scheme}.png`), { width: 1280, height: 560, scale: 1.6, transparent: true });
     }
@@ -127,6 +148,6 @@ async function webp(browser, name, file) {
   await render(browser, `<body style="margin:0">${icon(paperize).replace('viewBox="0 0 108 108"', 'viewBox="18 18 72 72" width="512" height="512" style="display:block"')}`,
     path.join(listing, 'icon.png'), { width: 512, height: 512 });
   // GitHub has no API for the social preview; it is uploaded by hand from this file.
-  await render(browser, hero(false, true), path.join(__dirname, '../social-preview.png'), { width: 1280, height: 640 });
+  await render(browser, social, path.join(__dirname, '../social-preview.png'), { width: 1280, height: 640 });
   await browser.close();
 })();
