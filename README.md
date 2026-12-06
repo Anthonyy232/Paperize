@@ -28,7 +28,7 @@ Paperize is an Android app that changes your home and lock screen wallpaper on a
   <img src=".github/readme/feature-albums-light.png" alt="01. Albums, on rotation. The library with two albums, and an album open showing its wallpapers.">
 </picture>
 
-An album holds single images, whole folders, or both. Paperize rescans folders each time you open the app, and once a day while a schedule is running, so new files join the rotation and deleted ones leave it by themselves; **Refresh folder** rescans one straight away. Removing something from an album never touches the file on your device.
+An album holds single images, whole folders, or both. Folders are rescanned on their own, so new files join the rotation and deleted ones leave it; **Refresh folder** rescans one straight away. Removing something from an album never touches the file on your device.
 
 Supported formats: JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF and TIFF.
 
@@ -37,7 +37,7 @@ Supported formats: JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF and TIFF.
   <img src=".github/readme/feature-schedule-light.png" alt="02. Home and lock, your call. The wallpaper tab with the current lock and home wallpapers, an album for each, and the time interval.">
 </picture>
 
-Turn on **Lock**, **Home** or both and pick an album for each. One interval covers both screens, from 15 minutes to 30 days; **Individual Scheduling** gives each screen its own. Wallpapers go in order unless **Shuffle** is on. Tired of the one on screen? Tap the bin under it in **Current Wallpapers** to take it out of its album and move on to the next. An image removed from a folder stays out when the folder is rescanned, and tapping it under **Removed** in that folder puts it back.
+Turn on **Lock**, **Home** or both and pick an album for each. One interval covers both screens, from 15 minutes to 30 days; **Individual Scheduling** gives each screen its own. Wallpapers go in order unless **Shuffle** is on. Tired of the one on screen? Tap the bin under it in **Current Wallpapers** to take it out of its album and move on to the next. Images taken out of a folder stay out until you restore them under **Removed**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/feature-effects-dark.png">
@@ -51,9 +51,9 @@ Brightness, blur, vignette and a gray filter each have a strength slider and sep
 1. On first launch, choose **Static Mode** or **Live Wallpaper Mode**.
 2. In **Library**, tap **+** to create an album, then add images or a folder to it.
 3. In **Wallpaper**, choose the screens and their albums, and set the time interval.
-4. Leave the rest to Paperize. **Wallpaper changing** pauses and resumes the schedule without clearing your albums.
+4. Leave the rest to Paperize. **Wallpaper changing** pauses and resumes the schedule without clearing your albums. If changes arrive late, exempt Paperize from **Battery Optimization** in Settings.
 
-To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile, or the shortcut you get by long-pressing the app icon. In static mode you can also open any image in an album and set it as the wallpaper yourself. Tick **Continue rotation from here** to have the rotation carry on from that image; it is off by default and hidden while **Shuffle** is on.
+To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile, or the shortcut you get by long-pressing the app icon. In static mode you can also open any image in an album and set it as the wallpaper yourself.
 
 ## Static and live modes
 
@@ -69,13 +69,6 @@ To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile,
 
 Switching modes in Settings resets your albums, wallpapers and settings.
 
-## Settings
-
-- **Wallpaper Mode**: switch between static and live.
-- **Dark Mode**, **Dynamic Theming** (Material You colours from your system) and **Animation**.
-- **Battery Optimization**: Android may delay scheduled changes for apps it optimizes. Exempting Paperize keeps them on time.
-- **Reset all data**: clears every album and setting.
-
 ## Privacy
 
 Albums and settings stay on your device, and Paperize has no internet permission. Read the [privacy policy](https://anthonyy232.github.io/Paperize/#privacy).
@@ -86,7 +79,7 @@ Paperize ships in more than 35 languages. To add or improve a language, translat
 
 ## Building from source
 
-You need Java 17 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`). Paperize compiles against SDK 37 and runs on Android 12 (SDK 31) and newer.
+You need Java 17 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`).
 
 ```bash
 git clone https://github.com/Anthonyy232/Paperize.git
