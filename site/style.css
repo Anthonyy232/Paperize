@@ -42,14 +42,11 @@ nav a { text-decoration: none; padding-block: 0.5rem; }
 .note { margin-top: 1rem; font-size: 0.9rem; color: var(--muted); }
 
 .stage { overflow: hidden; background: var(--stage); border-radius: 1.5rem; }
-.phone { display: block; flex: none; border: 0.4rem solid var(--frame); border-radius: 2rem; background: var(--frame); box-shadow: 0 1.8rem 4rem -1.2rem #0009; }
-.phone img { width: 100%; border-radius: 1.6rem; }
+.phone { display: block; flex: none; border: 0.4rem solid var(--frame); border-radius: 13% / 5.9%; background: var(--frame); box-shadow: 0 1.8rem 4rem -1.2rem #0009; }
+.phone img { width: 100%; border-radius: 11% / 5%; }
 
-.hero .stage { display: flex; justify-content: center; align-items: flex-start; height: clamp(15rem, 44vw, 27rem); margin-top: clamp(2.5rem, 6vw, 4rem); padding-top: clamp(1.5rem, 4vw, 2.75rem); border-radius: 1.5rem 1.5rem 0 0; }
-.hero .phone { width: clamp(9rem, 27vw, 20rem); }
-.hero .phone:first-child { margin: 2.2rem -3rem 0 0; transform: rotate(-5deg); }
-.hero .phone:last-child { margin: 2.2rem 0 0 -3rem; transform: rotate(5deg); }
-.hero .phone:nth-child(2) { position: relative; z-index: 1; }
+.hero .stage { display: flex; justify-content: center; align-items: center; gap: clamp(0.75rem, 4vw, 3rem); margin-top: clamp(2.5rem, 6vw, 4rem); padding: clamp(1.25rem, 4vw, 2.5rem); }
+.hero .phone { width: min(29%, 15rem); }
 
 .features { display: grid; gap: 1.25rem; padding-block: 1.25rem; }
 .feature { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1.75rem; }
@@ -57,11 +54,8 @@ nav a { text-decoration: none; padding-block: 0.5rem; }
 .num { font: 500 0.9rem ui-monospace, 'Cascadia Code', monospace; color: var(--muted); }
 .feature h2 { margin-top: 0.75rem; font-size: clamp(2.5rem, 5.5vw, 4rem); }
 .feature p { margin-top: 1.1rem; color: var(--muted); }
-.feature .stage { display: flex; justify-content: center; align-items: flex-start; gap: 1.25rem; height: clamp(20rem, 38vw, 31rem); padding: 2.5rem 1.25rem 0; }
-.feature .phone { width: min(46%, 16.5rem); }
-.feature .phone:only-child { width: min(62%, 19rem); }
-.feature .phone + .phone { margin-top: 2.75rem; }
-.feature .phone.up { margin-top: -8rem; }
+.feature .stage { display: flex; justify-content: center; align-items: center; gap: clamp(0.75rem, 3vw, 1.5rem); padding: clamp(1.25rem, 4vw, 2.5rem); }
+.feature .phone { width: min(44%, 14rem); }
 
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 2rem 3rem; margin-block: 0; padding-block: clamp(2.5rem, 6vw, 4.5rem); }
 .facts dt { font-weight: 700; }
@@ -82,6 +76,5 @@ footer ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padd
 
 @media (max-width: 46rem) {
   .feature { grid-template-columns: 1fr; padding: 1rem; }
-  .feature .stage { height: 22rem; }
   nav a.wide { display: none; }
 }
