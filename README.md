@@ -4,16 +4,14 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/Anthonyy232/Paperize/releases/latest"><b>Download the APK</b></a>
-  &nbsp;·&nbsp;
   <a href="https://f-droid.org/en/packages/com.anthonyla.paperize/"><b>F-Droid</b></a>
   &nbsp;·&nbsp;
   <a href="https://apt.izzysoft.de/fdroid/index/apk/com.anthonyla.paperize"><b>IzzyOnDroid</b></a>
   &nbsp;·&nbsp;
+  <a href="https://github.com/Anthonyy232/Paperize/releases/latest"><b>Download the APK</b></a>
+  &nbsp;·&nbsp;
   <a href="https://anthonyy232.github.io/Paperize/"><b>Website</b></a>
 </p>
-
-Paperize is an Android app that changes your home and lock screen wallpaper on a schedule, from albums you build out of your own images and folders. It works offline: albums and settings stay on your device, and Paperize has no internet permission ([privacy policy](https://anthonyy232.github.io/Paperize/#privacy)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/feature-albums-dark.png">
@@ -31,6 +29,8 @@ Paperize is an Android app that changes your home and lock screen wallpaper on a
 </picture>
 
 ## Getting started
+
+Paperize is an Android app that changes your home and lock screen wallpaper on a schedule, from albums you build out of your own images and folders. It works offline: albums and settings stay on your device, and Paperize has no internet permission ([privacy policy](https://anthonyy232.github.io/Paperize/#privacy)).
 
 1. On first launch, choose **Static Mode** or **Live Wallpaper Mode**.
 2. In **Library**, tap **+** to create an album, then add images or a folder to it. Paperize reads JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF and TIFF.
