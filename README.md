@@ -4,13 +4,18 @@
 </picture>
 
 <p align="center">
-  <a href="https://f-droid.org/en/packages/com.anthonyla.paperize/"><b>F-Droid</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://apt.izzysoft.de/fdroid/index/apk/com.anthonyla.paperize"><b>IzzyOnDroid</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Anthonyy232/Paperize/releases/latest"><b>Download the APK</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://anthonyy232.github.io/Paperize/"><b>Website</b></a>
+  <a href="https://github.com/Anthonyy232/Paperize/releases/latest"><img src="https://img.shields.io/github/v/release/Anthonyy232/Paperize?style=flat-square" alt="Latest release"></a>
+  <a href="https://github.com/Anthonyy232/Paperize/releases"><img src="https://img.shields.io/github/downloads/Anthonyy232/Paperize/total?style=flat-square" alt="Total downloads"></a>
+  <a href="https://github.com/Anthonyy232/Paperize/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/Anthonyy232/Paperize/checks.yml?style=flat-square&label=CI" alt="CI"></a>
+  <a href="https://crowdin.com/project/paperize"><img src="https://badges.crowdin.net/paperize/localized.svg" alt="Translated on Crowdin"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Anthonyy232/Paperize?style=flat-square" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://f-droid.org/en/packages/com.anthonyla.paperize/"><img src="https://img.shields.io/badge/F--Droid-111111?style=for-the-badge&logo=fdroid&logoColor=white" alt="F-Droid"></a>
+  <a href="https://apt.izzysoft.de/fdroid/index/apk/com.anthonyla.paperize"><img src="https://img.shields.io/badge/IzzyOnDroid-111111?style=for-the-badge&logo=fdroid&logoColor=white" alt="IzzyOnDroid"></a>
+  <a href="https://github.com/Anthonyy232/Paperize/releases/latest"><img src="https://img.shields.io/badge/GitHub%20Releases-111111?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases"></a>
+  <a href="https://anthonyy232.github.io/Paperize/"><img src="https://img.shields.io/badge/Website-111111?style=for-the-badge" alt="Website"></a>
 </p>
 
 <picture>
