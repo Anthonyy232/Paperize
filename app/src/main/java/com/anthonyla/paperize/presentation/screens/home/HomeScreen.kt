@@ -81,6 +81,7 @@ fun HomeScreen(
     val currentHomeWallpaper by viewModel.currentHomeWallpaper.collectAsStateWithLifecycle()
     val currentLockWallpaper by viewModel.currentLockWallpaper.collectAsStateWithLifecycle()
     val removedWallpaper by viewModel.removedWallpaper.collectAsStateWithLifecycle()
+    val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     SnackbarMessageEffect(message, snackbarHostState, viewModel::dismissMessage)
@@ -164,8 +165,11 @@ fun HomeScreen(
                     }
                     else -> LibraryScreen(
                         albums = albums,
+                        importProgress = importProgress,
                         onNavigateToAlbum = onNavigateToAlbum,
-                        onCreateAlbum = viewModel::createAlbum
+                        onCreateAlbum = viewModel::createAlbum,
+                        onAddSubfolderAlbums = viewModel::addSubfolderAlbums,
+                        onCancelImport = viewModel::cancelImport
                     )
                 }
             }

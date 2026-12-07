@@ -34,6 +34,9 @@ interface AlbumRepository {
         onProgress: (saved: Int, total: Int) -> Unit
     ): Boolean
 
+    /** One new album per folder, named after it. */
+    suspend fun addFolderAlbums(folders: List<Folder>, onProgress: (saved: Int, total: Int) -> Unit)
+
     suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<Wallpaper>)
 
     suspend fun removeWallpapersFromAlbum(albumId: String, wallpaperIds: List<String>)
