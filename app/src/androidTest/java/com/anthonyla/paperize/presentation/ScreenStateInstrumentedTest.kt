@@ -1,26 +1,37 @@
 package com.anthonyla.paperize.presentation
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.data.AppData
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
+import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
@@ -33,12 +44,14 @@ import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewS
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import com.anthonyla.paperize.testAlbum
+import java.io.File
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -51,6 +64,9 @@ class ScreenStateInstrumentedTest {
         override suspend fun getWallpaperMode() = WallpaperMode.STATIC
         override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings) =
             transform(ScheduleSettings())
+    }
+    private val wallpapers = object : WallpaperRepository by unused() {
+        override fun getHorizontalBiasFlow(wallpaperId: String) = flowOf(0.5f)
     }
     private val coordinator = coordinator(unused())
 
@@ -77,7 +93,7 @@ class ScreenStateInstrumentedTest {
     @Test fun viewerOffersNothingUntilTheModeLoads() {
         val viewModel = WallpaperViewViewModel(
             SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-            settings, unused()
+            settings, wallpapers, unused()
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
@@ -90,6 +106,43 @@ class ScreenStateInstrumentedTest {
 
         mode.value = WallpaperMode.STATIC
         node(R.string.set_wallpaper).assertExists()
+    }
+
+    @Test fun cancellingSetWallpaperDropsADrag() {
+        mode.value = WallpaperMode.STATIC
+        val image = File(context.cacheDir, "wide.png")
+        image.outputStream().use { createBitmap(100, 100).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val applied = mutableListOf<Float>()
+        val actions = object : WallpaperActions by unused() {
+            override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean, horizontalBias: Float) {
+                applied += horizontalBias
+            }
+        }
+        val fill = object : SettingsRepository by settings {
+            override fun getScheduleSettingsFlow() = flowOf(ScheduleSettings())
+        }
+        val viewModel = WallpaperViewViewModel(
+            SavedStateHandle(
+                mapOf("wallpaperId" to "id", "wallpaperUri" to image.toUri().toString(), "wallpaperName" to "wide")
+            ),
+            fill, wallpapers, actions
+        )
+        setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
+        val frame = hasContentDescription("wide") and hasAnyAncestor(isDialog())
+        fun dragToTheRightEdge() {
+            node(R.string.set_wallpaper).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(frame).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(frame).performTouchInput { swipeLeft() }
+        }
+
+        dragToTheRightEdge()
+        node(R.string.cancel).performClick()
+        node(R.string.set_wallpaper).performClick()
+        node(R.string.lock_screen_btn).performScrollTo().performClick()
+        dragToTheRightEdge()
+        node(R.string.lock_screen_btn).performScrollTo().performClick()
+
+        assertEquals(listOf(0.5f, 1f), applied)
     }
 
     @Test fun settingsDialogsSurviveRecreation() {

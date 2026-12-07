@@ -8,5 +8,7 @@ data class Wallpaper(
     val fileName: String,
     val dateModified: Long,
     val displayOrder: Int = 0,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    /** Part of a wide image that Fill keeps: 0 is its left edge, 1 its right. */
+    val horizontalBias: Float = 0.5f
 )

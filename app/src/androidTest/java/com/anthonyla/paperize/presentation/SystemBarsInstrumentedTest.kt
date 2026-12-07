@@ -17,10 +17,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.data.AppData
+import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
@@ -29,6 +32,7 @@ import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewV
 import com.anthonyla.paperize.service.AndroidWallpaperActions
 import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,8 +42,11 @@ class SystemBarsInstrumentedTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val settings = SettingsRepositoryImpl(AppData.open(context).settings)
+    private val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
     private val systemDark =
         context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+    @After fun close() = db.close()
 
     private fun Activity.controller() = WindowCompat.getInsetsController(window, window.decorView)
 
@@ -73,7 +80,7 @@ class SystemBarsInstrumentedTest {
 
     private fun viewModel() = WallpaperViewViewModel(
         SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-        settings, AndroidWallpaperActions(context)
+        settings, WallpaperRepositoryImpl(db), AndroidWallpaperActions(context)
     )
 
     @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {

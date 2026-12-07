@@ -24,6 +24,12 @@ class WallpaperRepositoryImpl @Inject constructor(
     override suspend fun getWallpaperById(wallpaperId: String): Wallpaper? =
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
 
+    override fun getHorizontalBiasFlow(wallpaperId: String): Flow<Float?> =
+        wallpaperDao.getHorizontalBiasFlow(wallpaperId)
+
+    override suspend fun setHorizontalBias(wallpaperId: String, horizontalBias: Float) =
+        wallpaperDao.setHorizontalBias(wallpaperId, horizontalBias)
+
     override suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper? =
         withFilledQueue(albumId, screenType, shuffle) {
             val next = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: return@withFilledQueue null

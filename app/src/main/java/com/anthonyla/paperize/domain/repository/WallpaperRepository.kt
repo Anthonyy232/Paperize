@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.Flow
 interface WallpaperRepository {
     suspend fun getWallpaperById(wallpaperId: String): Wallpaper?
 
+    fun getHorizontalBiasFlow(wallpaperId: String): Flow<Float?>
+
+    suspend fun setHorizontalBias(wallpaperId: String, horizontalBias: Float)
+
     suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper?
 
     suspend fun removeWallpaperFromQueue(

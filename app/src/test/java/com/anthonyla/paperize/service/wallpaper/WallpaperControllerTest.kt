@@ -32,7 +32,7 @@ class WallpaperControllerTest {
     private val repository = mockk<WallpaperRepository>(relaxed = true)
     private val renderer = mockk<WallpaperRenderer>()
     private val controller = WallpaperController(
-        manager, WallpaperPreparer(repository, renderer), LiveWallpaperReload()
+        manager, WallpaperPreparer(repository, renderer), repository, LiveWallpaperReload()
     )
     private val settings =
         ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album", lockAlbumId = "album")
@@ -148,7 +148,7 @@ class WallpaperControllerTest {
     @Test fun `specific selection commits both screens without advancing a queue`() = runTest {
         coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
-        controller.applySpecific(image, ScreenType.BOTH, settings, startSequenceHere = false)
+        controller.applySpecific(image, ScreenType.BOTH, settings, startSequenceHere = false, horizontalBias = 0.5f)
         coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), any(), any()) }
         coVerify { repository.setCurrentWallpaper("album", ScreenType.HOME, "image") }
         coVerify { repository.setCurrentWallpaper("album", ScreenType.LOCK, "image") }
@@ -159,9 +159,45 @@ class WallpaperControllerTest {
     @Test fun `specific selection can continue the sequence on both screens`() = runTest {
         coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
-        controller.applySpecific(image, ScreenType.BOTH, settings, startSequenceHere = true)
+        controller.applySpecific(image, ScreenType.BOTH, settings, startSequenceHere = true, horizontalBias = 0.5f)
         coVerify { repository.startSequenceAfter("album", ScreenType.HOME, "image") }
         coVerify { repository.startSequenceAfter("album", ScreenType.LOCK, "image") }
+    }
+
+    @Test fun `a new framing is also drawn on the other screen showing the image`() = runTest {
+        val framed = image.copy(horizontalBias = 1f)
+        every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flowOf(image)
+        coEvery { renderer.render(framed, StaticScreen.LOCK, settings) } returns lockBitmap
+        coEvery { renderer.render(framed, StaticScreen.HOME, settings) } returns bitmap
+        every { manager.setBitmap(any(), null, true, any()) } returns 1
+        controller.applySpecific(image, ScreenType.LOCK, settings, startSequenceHere = false, horizontalBias = 1f)
+        coVerifyOrder {
+            repository.setHorizontalBias("image", 1f)
+            manager.setBitmap(lockBitmap, null, true, FLAG_LOCK)
+            manager.setBitmap(bitmap, null, true, FLAG_SYSTEM)
+        }
+        coVerify(exactly = 0) { repository.setCurrentWallpaper("album", ScreenType.HOME, any()) }
+    }
+
+    @Test fun `a new framing leaves a screen showing another image alone`() = runTest {
+        every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flowOf(next)
+        coEvery { renderer.render(image.copy(horizontalBias = 1f), StaticScreen.LOCK, settings) } returns lockBitmap
+        every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
+        val outcome =
+            controller.applySpecific(image, ScreenType.LOCK, settings, startSequenceHere = false, horizontalBias = 1f)
+        assertEquals(WallpaperChangeOutcome(changed = true), outcome)
+        verify(exactly = 0) { manager.setBitmap(any(), null, true, FLAG_SYSTEM) }
+    }
+
+    @Test fun `setting a scrolling home leaves the framing alone`() = runTest {
+        val scrolling = settings.copy(homeScrollingEnabled = true)
+        coEvery { renderer.render(image, StaticScreen.HOME, scrolling) } returns bitmap
+        every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
+        val outcome =
+            controller.applySpecific(image, ScreenType.HOME, scrolling, startSequenceHere = false, horizontalBias = 1f)
+        assertEquals(WallpaperChangeOutcome(changed = true), outcome)
+        coVerify(exactly = 0) { repository.setHorizontalBias(any(), any()) }
+        verify(exactly = 0) { manager.setBitmap(any(), null, true, FLAG_LOCK) }
     }
 
     @Test fun `reapplying a readable current image does not consume the next item`() = runTest {

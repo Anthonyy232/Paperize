@@ -132,6 +132,22 @@ class WallpaperBitmapInstrumentedTest {
     }
 
     @Test
+    fun fillKeepsTheChosenPartAndAnOddOverflowStaysWhereItWas() {
+        val source = Bitmap.createBitmap(45, 10, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 10) for (x in 0 until 45) source.setPixel(x, y, Color.rgb(x, 0, 0))
+        val uri = Uri.fromFile(createPng(source))
+        source.recycle()
+
+        for ((bias, left) in listOf(0f to 0, 0.5f to (45 - 10) / 2, 1f to 35)) {
+            val result = checkNotNull(
+                retrieveBitmap(context, uri, 10, 10, ScalingType.FILL, false, false, horizontalBias = bias)
+            )
+            assertEquals("bias $bias", left to left + 9, Color.red(result.getPixel(0, 5)) to Color.red(result.getPixel(9, 5)))
+            result.recycle()
+        }
+    }
+
+    @Test
     fun fitAndNoneAreCentredOnTheCanvasWithTheBackdropOnlyBehindFit() {
         val source = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.RED)

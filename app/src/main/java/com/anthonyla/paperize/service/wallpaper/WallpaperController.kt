@@ -10,11 +10,13 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 data class WallpaperChangeOutcome(
@@ -26,6 +28,7 @@ data class WallpaperChangeOutcome(
 class WallpaperController @Inject constructor(
     private val wallpaperManager: WallpaperManager,
     private val prepare: WallpaperPreparer,
+    private val wallpaperRepository: WallpaperRepository,
     private val liveWallpaperReload: LiveWallpaperReload
 ) {
     suspend fun change(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome {
@@ -101,19 +104,34 @@ class WallpaperController @Inject constructor(
         wallpaper: Wallpaper,
         screen: ScreenType,
         settings: ScheduleSettings,
-        startSequenceHere: Boolean
+        startSequenceHere: Boolean,
+        horizontalBias: Float
     ): WallpaperChangeOutcome {
         val screens = screen.staticScreens.ifEmpty { return WallpaperChangeOutcome() }
+        // A scrolling home shows the full width, so setting it leaves the framing alone
+        val reframed = horizontalBias != wallpaper.horizontalBias && screens.any { !settings.keepsOverflow(it) }
+        val framed = if (reframed) wallpaper.copy(horizontalBias = horizontalBias) else wallpaper
+        if (reframed) wallpaperRepository.setHorizontalBias(framed.id, horizontalBias)
         val targets = if (settings.sameStaticPresentation()) listOf(screens) else screens.map(::listOf)
-        return attemptEach(targets) { target ->
-            val bitmap = renderOrThrow(wallpaper, target.first(), settings)
+        val applied = attemptEach(targets) { target ->
+            val bitmap = renderOrThrow(framed, target.first(), settings)
             applyBitmap(bitmap, target) {
                 target.forEach {
-                    prepare.completeSpecific(wallpaper.albumId, it, wallpaper.id, settings.shuffleEnabled, startSequenceHere)
+                    prepare.completeSpecific(framed.albumId, it, framed.id, settings.shuffleEnabled, startSequenceHere)
                 }
             }
             WallpaperChangeOutcome(changed = true)
         }
+        if (!reframed) return applied
+        // Another screen showing this image would keep the old framing until its next re-render
+        val others = settings.activeScreens(WallpaperMode.STATIC).flatMap { it.staticScreens } - screens
+        return others.filterNot(settings::keepsOverflow).map { other ->
+            attempt(listOf(other)) {
+                val current = wallpaperRepository.getCurrentWallpaperFlow(settings.albumId(other.screenType)!!, other.screenType).first()
+                if (current?.id == framed.id) applyBitmap(renderOrThrow(framed, other, settings), listOf(other))
+                WallpaperChangeOutcome()
+            }
+        }.fold(applied, ::combine)
     }
 
     suspend fun reapply(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome =
