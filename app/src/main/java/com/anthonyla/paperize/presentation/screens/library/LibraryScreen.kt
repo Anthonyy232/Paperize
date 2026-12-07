@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LibraryScreen(
     albums: List<AlbumSummary>,
-    onNavigateToAlbum: (String) -> Unit,
+    onNavigateToAlbum: (AlbumSummary) -> Unit,
     onCreateAlbum: suspend (String) -> Int?
 ) {
     var showAddAlbumDialog by rememberSaveable { mutableStateOf(false) }
@@ -68,7 +68,7 @@ fun LibraryScreen(
                 items(albums, key = { album -> album.id }) { album ->
                     AlbumItem(
                         album = album,
-                        onClick = { onNavigateToAlbum(album.id) }
+                        onClick = { onNavigateToAlbum(album) }
                     )
                 }
             }

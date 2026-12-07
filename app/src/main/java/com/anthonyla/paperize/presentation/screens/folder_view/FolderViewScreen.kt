@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +51,7 @@ private const val REMOVED_ALPHA = 0.5f
 fun FolderViewScreen(
     onNavigateBack: () -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
+    onOpenAlbum: (() -> Unit)?,
     viewModel: FolderViewViewModel = hiltViewModel()
 ) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()
@@ -79,6 +81,11 @@ fun FolderViewScreen(
                 }
                 IconButton(onClick = { showSortSheet = true }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort))
+                }
+                if (onOpenAlbum != null) {
+                    IconButton(onClick = onOpenAlbum) {
+                        Icon(Icons.Default.PhotoAlbum, contentDescription = stringResource(R.string.open_album))
+                    }
                 }
             }
         }

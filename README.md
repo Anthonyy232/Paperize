@@ -46,6 +46,8 @@ To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile,
 
 ## Albums and effects
 
+An album that is just one folder opens straight to its images; tap **Open album** there to add to it, remove the folder or delete the album.
+
 Folders in an album are rescanned on their own, so new files join the rotation and deleted ones leave it; **Refresh folder** rescans one straight away. Images taken out of a folder stay out until you restore them under **Removed**. Removing something from an album never touches the file on your device.
 
 Brightness, blur, vignette and a gray filter each have a strength slider and separate switches for home and lock. **Adaptive Brightness** follows the system's light or dark mode. Scaling is Fill, Fit, Stretch or None; **Blurred background** fills the space around a Fit wallpaper with a blurred copy, and **Horizontal scrolling** lets a wide Fill wallpaper move between home-screen pages.

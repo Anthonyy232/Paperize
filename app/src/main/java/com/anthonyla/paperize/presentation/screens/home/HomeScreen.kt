@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.presentation.common.components.SnackbarMessageEffect
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
@@ -71,7 +72,7 @@ private val homeTabs = listOf(
 fun HomeScreen(
     animate: Boolean,
     onNavigateToSettings: () -> Unit,
-    onNavigateToAlbum: (String) -> Unit,
+    onNavigateToAlbum: (AlbumSummary) -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()

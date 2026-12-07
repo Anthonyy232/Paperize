@@ -67,6 +67,27 @@ class AlbumRepositoryInstrumentedTest {
         )
     }
 
+    @Test fun onlyAnAlbumOfExactlyOneFolderNamesItInItsSummary() = runBlocking {
+        suspend fun onlyFolderId() = albums.getAlbumSummariesFlow().first().single().onlyFolderId
+        suspend fun addFolder(id: String) = albums.addFolderToAlbum(
+            "album", testFolder(id, "album").copy(uri = "content://$id", wallpapers = listOf(
+                testWallpaper("image-$id", "album", uri = "content://$id/1", folderId = id)
+            ))
+        ) { _, _ -> }
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        assertNull(onlyFolderId())
+
+        addFolder("a")
+        assertEquals("a", onlyFolderId())
+
+        albums.addWallpapersToAlbum("album", listOf(testWallpaper("loose", "album", uri = "content://loose"))) { _, _ -> }
+        assertNull(onlyFolderId())
+
+        albums.removeWallpapersFromAlbum("album", listOf("loose"))
+        addFolder("b")
+        assertNull(onlyFolderId())
+    }
+
     @Test fun removingNothingLeavesTheModifiedTimeAlone() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("old", "Old", null, modifiedAt = 1))
 

@@ -202,6 +202,7 @@
   <string name="folder_empty_hint">Add images to this folder, then tap Refresh to find new wallpapers.</string>
   <string name="remove_selected_title">Remove selected items (%1$d)?</string>
   <string name="remove_selected_hint">These items will be removed from this album. Your original files will stay on your device.</string>
+  <string name="open_album">Open album</string>
   <string name="refresh_folder">Refresh folder</string>
   <string name="folder_refreshed">Folder checked for new wallpapers.</string>
   <string name="folder_refresh_failed">Could not refresh this folder. Check that it is accessible, then try again.</string>
