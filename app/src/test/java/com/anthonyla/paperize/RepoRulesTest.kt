@@ -1,0 +1,49 @@
+package com.anthonyla.paperize
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RepoRulesTest {
+    private val root = File("..")
+
+    @Test
+    fun `the foojay plugin sits on the one line F-Droid strips`() {
+        val foojay = File(root, "settings.gradle.kts").readLines().filter { "foojay" in it }
+        assertEquals(1, foojay.size)
+        assertTrue(foojay.single(), foojay.single().trim().matches(Regex("""id\("[\w.-]+"\) version "[\w.-]+"""")))
+    }
+
+    @Test
+    fun `the store listing's privacy link lands on the site's policy`() {
+        val listing = File(root, "metadata/en-US/full_description.txt").readText()
+        assertTrue("https://anthonyy232.github.io/Paperize/#privacy" in listing)
+        assertTrue("id=\"privacy\"" in File(root, "site/index.html").readText())
+    }
+
+    @Test
+    fun `no database build falls back to wiping user data`() {
+        val destructive = File("src/main").walk()
+            .filter { it.extension == "kt" && "fallbackToDestructiveMigration" in it.readText() }
+        assertEquals(emptyList<File>(), destructive.toList())
+    }
+
+    @Test
+    fun `the lint baseline holds only the battery exemption`() {
+        val ids = Regex("""<issue\s+id="(\w+)"""").findAll(File("lint-baseline.xml").readText()).map { it.groupValues[1] }
+        assertEquals(listOf("BatteryLife"), ids.toList())
+    }
+
+    @Test
+    fun `the only markdown is the readme, the agent notes and GitHub's own files`() {
+        val markdown = root.walkTopDown()
+            .onEnter { it == root || it.name == ".github" || (!it.name.startsWith(".") && it.name != "build") }
+            .filter { it.extension == "md" }
+            .map { it.relativeTo(root).invariantSeparatorsPath }
+        assertEquals(
+            setOf(".github/pull_request_template.md", "AGENTS.md", "README.md", "SECURITY.md"),
+            markdown.toSet()
+        )
+    }
+}

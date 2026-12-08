@@ -85,10 +85,19 @@ android {
         warningsAsErrors = true
     }
 
+    // F-Droid cannot reproduce or read the encrypted dependency block.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
     }
+}
+
+// RepoRulesTest reads these, so a change to one reruns it.
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.fileTree(rootDir) {
+        include("**/*.md", "settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/lint-baseline.xml")
+        exclude("**/build/**", "**/.*/**")
+    })
 }
 
 kotlin {
