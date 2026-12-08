@@ -10,7 +10,6 @@ import androidx.work.workDataOf
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
-import com.anthonyla.paperize.domain.model.usesVisibleLiveTimer
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Duration
@@ -73,11 +72,9 @@ class WallpaperScheduler @Inject constructor(
         if (!settings.isRotating(mode)) return cancelAll()
         val targets = settings.activeScreens(mode)
         for (screen in ScreenType.entries) {
-            val interval = settings.intervalMinutes(screen)
-            val handledByEngine = screen == ScreenType.LIVE && usesVisibleLiveTimer(interval)
-            if (screen in targets && !handledByEngine) {
+            if (screen in targets && settings.runsInBackground(mode)) {
                 scheduleWallpaperChange(
-                    screen, interval, resetInterval = screen in resetCountdowns,
+                    screen, settings.intervalMinutes(screen), resetInterval = screen in resetCountdowns,
                     onlyIfNotScheduled = onlyIfNotScheduled, runNewJobNow = runNewJobsNow
                 )
             } else {
@@ -129,7 +126,7 @@ internal fun scheduledScreensToReset(
     if (!settings.isRotating(wallpaperMode)) return emptySet()
     return settings.activeScreens(wallpaperMode).filterTo(mutableSetOf()) { screen ->
         when (screen) {
-            ScreenType.LIVE -> manualScreen == ScreenType.LIVE && !usesVisibleLiveTimer(settings.liveIntervalMinutes)
+            ScreenType.LIVE -> manualScreen == ScreenType.LIVE && settings.runsInBackground(wallpaperMode)
             ScreenType.BOTH -> manualScreen != ScreenType.LIVE
             else -> manualScreen == screen || manualScreen == ScreenType.BOTH
         }

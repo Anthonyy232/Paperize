@@ -7,8 +7,8 @@
         errorLine1="        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, &quot;package:${context.packageName}&quot;.toUri()),"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/anthonyla/paperize/presentation/screens/settings/SettingsScreen.kt"
-            line="256"
+            file="src/main/java/com/anthonyla/paperize/presentation/common/BatteryOptimization.kt"
+            line="31"
             column="25"/>
     </issue>
 

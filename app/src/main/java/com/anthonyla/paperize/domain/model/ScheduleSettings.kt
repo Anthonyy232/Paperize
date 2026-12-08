@@ -49,6 +49,9 @@ data class ScheduleSettings(
 
     fun isRotating(mode: WallpaperMode): Boolean = enableChanger && activeScreens(mode).isNotEmpty()
 
+    fun runsInBackground(mode: WallpaperMode): Boolean =
+        isRotating(mode) && !(mode == WallpaperMode.LIVE && usesVisibleLiveTimer(liveIntervalMinutes))
+
     fun albumId(screen: ScreenType): String? = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeAlbumId
         ScreenType.LOCK -> lockAlbumId
