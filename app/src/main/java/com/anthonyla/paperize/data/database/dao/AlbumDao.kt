@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AlbumDao {
     @Query("""
-        SELECT a.id, a.name, a.coverUri, (SELECT COUNT(*) FROM wallpapers w WHERE w.albumId = a.id) AS wallpaperCount
+        SELECT a.id, a.name, a.coverUri, (SELECT COUNT(*) FROM wallpapers w WHERE w.albumId = a.id) AS wallpaperCount,
+            (SELECT f.id FROM folders f WHERE f.albumId = a.id
+                AND NOT EXISTS (SELECT 1 FROM wallpapers w WHERE w.albumId = a.id AND w.folderId IS NULL)
+                GROUP BY f.albumId HAVING COUNT(*) = 1) AS onlyFolderId
         FROM albums a
         ORDER BY a.modifiedAt DESC
     """)

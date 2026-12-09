@@ -18,7 +18,11 @@ object HomeRoute
 data class AlbumRoute(val albumId: String)
 
 @Serializable
-data class FolderRoute(val folderId: String)
+data class FolderRoute(
+    val folderId: String,
+    /** Set when the folder opens in place of its album. */
+    val albumId: String? = null
+)
 
 @Serializable
 data class WallpaperViewRoute(

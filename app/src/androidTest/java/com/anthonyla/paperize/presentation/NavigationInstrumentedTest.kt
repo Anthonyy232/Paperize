@@ -10,13 +10,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
+import com.anthonyla.paperize.presentation.common.navigation.FolderRoute
 import com.anthonyla.paperize.presentation.common.navigation.HomeRoute
 import com.anthonyla.paperize.presentation.common.navigation.NotificationRoute
 import com.anthonyla.paperize.presentation.common.navigation.SettingsRoute
@@ -94,6 +98,20 @@ class NavigationInstrumentedTest {
             assertTrue(nav.currentDestination!!.hasRoute<StartupRoute>())
             assertNull(nav.previousBackStackEntry)
         }
+    }
+
+    @Test fun openAlbumReplacesTheFolderShownInItsPlace() = withGraph {
+        compose.runOnIdle { firstLaunch = false }
+        compose.runOnIdle { nav.navigate(FolderRoute("folder", albumId = "album")) }
+        compose.onNodeWithContentDescription(context.getString(R.string.open_album)).performClick()
+        compose.runOnIdle {
+            assertEquals("album", nav.currentBackStackEntry!!.toRoute<AlbumRoute>().albumId)
+            assertTrue(nav.previousBackStackEntry!!.destination.hasRoute<HomeRoute>())
+
+            nav.navigate(FolderRoute("folder"))
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.refresh_folder)).assertExists()
+        compose.onNodeWithContentDescription(context.getString(R.string.open_album)).assertDoesNotExist()
     }
 
     @Test fun onboardingRestoredAfterItFinishedStillOpensHome() = withGraph {
