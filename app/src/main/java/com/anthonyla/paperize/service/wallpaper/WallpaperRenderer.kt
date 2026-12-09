@@ -21,11 +21,9 @@ class WallpaperRenderer @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
     suspend fun render(wallpaper: Wallpaper, screen: ScreenType, settings: ScheduleSettings): Bitmap? = withContext(Dispatchers.IO) {
-        // HOME or LOCK: BOTH is split earlier, LIVE renders itself
         val home = screen != ScreenType.LOCK
         val effects = if (home) settings.homeEffects else settings.lockEffects
         val scaling = settings.scalingType
-        // Launcher scrolling needs FILL's overflow
         val keepOverflow = home && scaling == ScalingType.FILL && settings.homeScrollingEnabled
         val size = getDeviceScreenSize(context)
         var bitmap = retrieveBitmap(context, wallpaper.uri.toUri(), size.width, size.height, scaling,

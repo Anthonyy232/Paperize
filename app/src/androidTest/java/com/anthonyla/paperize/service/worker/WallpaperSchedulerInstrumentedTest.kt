@@ -173,7 +173,6 @@ class WallpaperSchedulerInstrumentedTest {
         val interval = TimeUnit.MINUTES.toMillis(minutes)
         val spec = requireNotNull(workManager.workDatabase.workSpecDao().getWorkSpec(info.id.toString()))
         assertEquals(interval, spec.intervalDuration)
-        // An immediate run also ends with a full countdown, but in the second period.
         assertEquals(0, spec.periodCount)
         assertEquals(WorkInfo.State.ENQUEUED, spec.state)
         assertTrue(spec.calculateNextRunTime() in enqueuedAfter + interval..System.currentTimeMillis() + interval)

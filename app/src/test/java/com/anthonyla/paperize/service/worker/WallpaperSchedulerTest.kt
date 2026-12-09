@@ -4,6 +4,8 @@ package com.anthonyla.paperize.service.worker
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
 import androidx.work.Operation
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
@@ -27,6 +29,7 @@ class WallpaperSchedulerTest {
     private val operation = mockk<Operation>()
     private val enqueued = mutableListOf<Triple<String, ExistingPeriodicWorkPolicy, PeriodicWorkRequest>>()
     private val cancelled = mutableListOf<String>()
+    private val oneTime = mutableListOf<Pair<String, ExistingWorkPolicy>>()
     private lateinit var scheduler: WallpaperScheduler
 
     @Before
@@ -35,6 +38,10 @@ class WallpaperSchedulerTest {
         every { WorkManager.getInstance(context) } returns workManager
         every { workManager.enqueueUniquePeriodicWork(any(), any(), any()) } answers {
             enqueued += Triple(firstArg(), secondArg(), thirdArg())
+            operation
+        }
+        every { workManager.enqueueUniqueWork(any(), any(), any<OneTimeWorkRequest>()) } answers {
+            oneTime += firstArg<String>() to secondArg<ExistingWorkPolicy>()
             operation
         }
         every { workManager.cancelUniqueWork(any()) } answers {
@@ -103,5 +110,35 @@ class WallpaperSchedulerTest {
             name
         }
         assertEquals(listOf(WORK_NAME_HOME, WORK_NAME_LOCK, WORK_NAME_BOTH, WORK_NAME_LIVE), names)
+    }
+
+    @Test
+    fun `names and input stored in already scheduled work keep their values`() {
+        ScreenType.entries.forEach { scheduler.scheduleWallpaperChange(it, 60) }
+        scheduler.refreshAlbumsNow()
+        assertEquals(
+            listOf("wallpaper_change_home", "wallpaper_change_lock", "wallpaper_change_both", "wallpaper_change_live"),
+            enqueued.map { it.first }
+        )
+        assertEquals("album_refresh", WORK_NAME_REFRESH)
+        assertEquals("album_refresh_on_foreground", oneTime.single().first)
+        assertEquals("screen_type", WallpaperChangeWorker.KEY_SCREEN_TYPE)
+        assertEquals(listOf("HOME", "LOCK", "BOTH", "LIVE"), enqueued.map { it.third.workSpec.input.getString("screen_type") })
+    }
+
+    @Test
+    fun `an edit updates scheduled work in place and opening the app keeps it`() {
+        val settings = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        scheduler.updateSchedules(settings, WallpaperMode.STATIC)
+        assertEquals(setOf(ExistingPeriodicWorkPolicy.UPDATE), enqueued.map { it.second }.toSet())
+        enqueued.clear()
+        scheduler.updateSchedules(settings, WallpaperMode.STATIC, onlyIfNotScheduled = true)
+        assertEquals(setOf(ExistingPeriodicWorkPolicy.KEEP), enqueued.map { it.second }.toSet())
+    }
+
+    @Test
+    fun `returning to the app again joins the album scan already queued`() {
+        scheduler.refreshAlbumsNow()
+        assertEquals(ExistingWorkPolicy.KEEP, oneTime.single().second)
     }
 }

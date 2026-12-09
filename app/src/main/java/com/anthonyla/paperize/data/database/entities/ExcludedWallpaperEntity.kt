@@ -3,7 +3,6 @@ package com.anthonyla.paperize.data.database.entities
 import androidx.room.Entity
 import androidx.room.ForeignKey
 
-/** Folder image the user removed: skipped by rescans, kept whole for a restore. */
 @Entity(
     tableName = "excluded_wallpapers",
     primaryKeys = ["folderId", "uri"],

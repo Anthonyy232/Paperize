@@ -27,7 +27,6 @@ class ImportWallpapersUseCase @Inject constructor(
         onSaving: (Int, Int) -> Unit
     ): Boolean {
         documents.retainReadPermission(uri)
-        // Saves a scan; the insert checks again atomically
         if (albumRepository.getFolderSummaries(albumId).any { it.uri == uri }) return false
         val source = documents.readFolder(uri, onScanning)
         val folderId = UUID.randomUUID().toString()

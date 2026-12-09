@@ -13,6 +13,7 @@ import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.data.PREFERENCES_NAME
 import com.anthonyla.paperize.domain.model.AppSettings
+import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -28,6 +29,12 @@ internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
 )
 
 private val DARK_MODE = booleanPreferencesKey("dark_mode")
+
+internal fun darkModeFromStored(stored: Boolean?): DarkMode = when (stored) {
+    null -> DarkMode.FOLLOW_SYSTEM
+    true -> DarkMode.DARK
+    false -> DarkMode.LIGHT
+}
 private val DYNAMIC_THEMING = booleanPreferencesKey("dynamic_theming")
 private val ANIMATE = booleanPreferencesKey("animate")
 private val FIRST_LAUNCH = booleanPreferencesKey("first_launch")
@@ -77,7 +84,7 @@ class SettingsRepositoryImpl @Inject constructor(
     override fun getAppSettingsFlow(): Flow<AppSettings> = dataStore.data.map { prefs ->
         val defaults = AppSettings()
         AppSettings(
-            darkMode = prefs[DARK_MODE],
+            darkMode = darkModeFromStored(prefs[DARK_MODE]),
             dynamicTheming = prefs[DYNAMIC_THEMING] ?: defaults.dynamicTheming,
             animate = prefs[ANIMATE] ?: defaults.animate,
             firstLaunch = prefs[FIRST_LAUNCH] ?: defaults.firstLaunch
@@ -89,8 +96,11 @@ class SettingsRepositoryImpl @Inject constructor(
     override fun getWallpaperModeFlow(): Flow<WallpaperMode> =
         dataStore.data.map { WallpaperMode.fromString(it[WALLPAPER_MODE]) }
 
-    override suspend fun updateWallpaperMode(mode: WallpaperMode) {
-        dataStore.edit { it[WALLPAPER_MODE] = mode.name }
+    override suspend fun resetScheduleForMode(mode: WallpaperMode) {
+        dataStore.edit { prefs ->
+            prefs.writeScheduleSettings(ScheduleSettings())
+            prefs[WALLPAPER_MODE] = mode.name
+        }
     }
 
     override suspend fun getScheduleSettings(): ScheduleSettings = getScheduleSettingsFlow().first()
@@ -99,30 +109,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {
         val updated = dataStore.edit { prefs ->
-            val settings = transform(scheduleSettings(prefs))
-            prefs[ENABLE_CHANGER] = settings.enableChanger
-            prefs[SEPARATE_SCHEDULES] = settings.separateSchedules
-            prefs[SHUFFLE_ENABLED] = settings.shuffleEnabled
-            prefs[HOME_ENABLED] = settings.homeEnabled
-            prefs[LOCK_ENABLED] = settings.lockEnabled
-            prefs.setOrRemove(HOME_ALBUM_ID, settings.homeAlbumId)
-            prefs.setOrRemove(LOCK_ALBUM_ID, settings.lockAlbumId)
-            prefs.setOrRemove(LIVE_ALBUM_ID, settings.liveAlbumId)
-            prefs[HOME_INTERVAL_MINUTES] = settings.homeIntervalMinutes
-            prefs[LOCK_INTERVAL_MINUTES] = settings.lockIntervalMinutes
-            prefs[LIVE_INTERVAL_MINUTES] = settings.liveIntervalMinutes
-            prefs[HOME_SCALING_TYPE] = settings.scalingType.name
-            prefs[LIVE_SCALING_TYPE] = settings.liveScalingType.name
-            prefs[HOME_SCROLLING_ENABLED] = settings.homeScrollingEnabled
-            prefs[BLUR_FIT_BACKGROUND] = settings.blurFitBackground
-            prefs.writeEffects(HOME_EFFECTS, settings.homeEffects)
-            prefs.writeEffects(LOCK_EFFECTS, settings.lockEffects)
-            prefs.writeEffects(LIVE_EFFECTS, settings.liveEffects)
-            prefs[LIVE_DOUBLE_TAP] = settings.liveDoubleTap
-            prefs[LIVE_CHANGE_ON_SCREEN_OFF] = settings.liveChangeOnScreenOff
-            prefs[LIVE_PARALLAX] = settings.liveParallax
-            prefs[LIVE_PARALLAX_INTENSITY] = settings.liveParallaxIntensity
-            prefs[ADAPTIVE_BRIGHTNESS] = settings.adaptiveBrightness
+            prefs.writeScheduleSettings(transform(scheduleSettings(prefs)))
         }
         return scheduleSettings(updated)
     }
@@ -145,6 +132,32 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun completeFirstLaunch() {
         dataStore.edit { it[FIRST_LAUNCH] = false }
+    }
+
+    private fun MutablePreferences.writeScheduleSettings(settings: ScheduleSettings) {
+        this[ENABLE_CHANGER] = settings.enableChanger
+        this[SEPARATE_SCHEDULES] = settings.separateSchedules
+        this[SHUFFLE_ENABLED] = settings.shuffleEnabled
+        this[HOME_ENABLED] = settings.homeEnabled
+        this[LOCK_ENABLED] = settings.lockEnabled
+        setOrRemove(HOME_ALBUM_ID, settings.homeAlbumId)
+        setOrRemove(LOCK_ALBUM_ID, settings.lockAlbumId)
+        setOrRemove(LIVE_ALBUM_ID, settings.liveAlbumId)
+        this[HOME_INTERVAL_MINUTES] = settings.homeIntervalMinutes
+        this[LOCK_INTERVAL_MINUTES] = settings.lockIntervalMinutes
+        this[LIVE_INTERVAL_MINUTES] = settings.liveIntervalMinutes
+        this[HOME_SCALING_TYPE] = settings.scalingType.name
+        this[LIVE_SCALING_TYPE] = settings.liveScalingType.name
+        this[HOME_SCROLLING_ENABLED] = settings.homeScrollingEnabled
+        this[BLUR_FIT_BACKGROUND] = settings.blurFitBackground
+        writeEffects(HOME_EFFECTS, settings.homeEffects)
+        writeEffects(LOCK_EFFECTS, settings.lockEffects)
+        writeEffects(LIVE_EFFECTS, settings.liveEffects)
+        this[LIVE_DOUBLE_TAP] = settings.liveDoubleTap
+        this[LIVE_CHANGE_ON_SCREEN_OFF] = settings.liveChangeOnScreenOff
+        this[LIVE_PARALLAX] = settings.liveParallax
+        this[LIVE_PARALLAX_INTENSITY] = settings.liveParallaxIntensity
+        this[ADAPTIVE_BRIGHTNESS] = settings.adaptiveBrightness
     }
 
     private fun scheduleSettings(prefs: Preferences): ScheduleSettings {

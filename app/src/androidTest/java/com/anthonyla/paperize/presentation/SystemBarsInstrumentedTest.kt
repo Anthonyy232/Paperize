@@ -20,6 +20,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
@@ -75,7 +76,7 @@ class SystemBarsInstrumentedTest {
     )
 
     @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {
-        val darkMode = mutableStateOf<Boolean?>(false)
+        val darkMode = mutableStateOf(DarkMode.LIGHT)
         val viewerShown = mutableStateOf(false)
         val viewModel = viewModel()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -87,24 +88,23 @@ class SystemBarsInstrumentedTest {
                 }
             }
             fun show(shown: Boolean) = compose.runOnIdle { viewerShown.value = shown }
-            fun setDark(dark: Boolean?) = compose.runOnIdle { darkMode.value = dark }
+            fun setDark(dark: DarkMode) = compose.runOnIdle { darkMode.value = dark }
 
             assertEquals(true to true, scenario.darkIcons())
             show(true)
             assertEquals(false to false, scenario.darkIcons())
-            setDark(true)
+            setDark(DarkMode.DARK)
             assertEquals(false to false, scenario.darkIcons())
             show(false)
             assertEquals(false to false, scenario.darkIcons())
 
             show(true)
-            setDark(false)
+            setDark(DarkMode.LIGHT)
             assertEquals(false to false, scenario.darkIcons())
             show(false)
             assertEquals(true to true, scenario.darkIcons())
 
-            // Following the system recomposes the theme on every configuration change
-            setDark(null)
+            setDark(DarkMode.FOLLOW_SYSTEM)
             show(true)
             scenario.changeConfiguration()
             assertEquals(false to false, scenario.darkIcons())
@@ -119,7 +119,7 @@ class SystemBarsInstrumentedTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 it.setContent {
-                    PaperizeTheme(false, false) {
+                    PaperizeTheme(DarkMode.LIGHT, false) {
                         nav = rememberNavController()
                         NavHost(nav, startDestination = "album") {
                             composable("album") {}
@@ -159,7 +159,7 @@ class SystemBarsInstrumentedTest {
             scenario.onActivity {
                 WindowCompat.enableEdgeToEdge(it.window)
                 it.setContent {
-                    PaperizeTheme(false, false) {
+                    PaperizeTheme(DarkMode.LIGHT, false) {
                         OnboardingLayout(title = "Title", iconContent = {}, content = {}, actions = { Text("Action") })
                     }
                 }

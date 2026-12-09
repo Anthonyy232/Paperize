@@ -27,7 +27,6 @@ class SettingsViewModel @Inject constructor(
     private val coordinator: SettingsCoordinator
 ) : ViewModel() {
 
-    // Eager: the first frame depends on it
     val appSettings: StateFlow<AppSettings?> =
         settingsRepository.getAppSettingsFlow().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -57,7 +56,7 @@ class SettingsViewModel @Inject constructor(
         launchBusy(_isResetting) {
             runCatchingCancellable {
                 coordinator.resetData(mode)
-                currentCoroutineContext().ensureActive() // a started reset finishes even after the screen is left
+                currentCoroutineContext().ensureActive()
                 onSuccess()
             }.onFailure { e ->
                 Log.e(TAG, "Could not reset app data", e)

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.MIN_INTERVAL_MINUTES
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
@@ -58,7 +59,7 @@ class AlbumUiInstrumentedTest {
         onEdit: ((ScheduleSettings) -> ScheduleSettings) -> Unit,
         mode: () -> WallpaperMode = { WallpaperMode.STATIC }
     ) = compose.setContent {
-        PaperizeTheme(false, false) {
+        PaperizeTheme(DarkMode.LIGHT, false) {
             WallpaperScreen(
                 albums = emptyList(), scheduleSettings = settings(),
                 animate = true, wallpaperMode = mode(),
@@ -152,7 +153,7 @@ class AlbumUiInstrumentedTest {
         val pending = CompletableDeferred<Int?>()
         var attempts = 0
         compose.setContent {
-            PaperizeTheme(false, false) {
+            PaperizeTheme(DarkMode.LIGHT, false) {
                 LibraryScreen(emptyList(), {}, { name ->
                     assertEquals("Mountains", name)
                     attempts++
@@ -180,7 +181,7 @@ class AlbumUiInstrumentedTest {
         val uri = mutableStateOf<String?>(file.toURI().toString())
         try {
             compose.setContent {
-                PaperizeTheme(false, false) {
+                PaperizeTheme(DarkMode.LIGHT, false) {
                     Box(Modifier.size(180.dp)) {
                         AlbumItem(testAlbumSummary("album", "Cover").copy(coverUri = uri.value)) {}
                     }
@@ -203,7 +204,7 @@ class AlbumUiInstrumentedTest {
         val minutes = mutableIntStateOf(60)
         val changes = mutableListOf<Int>()
         compose.setContent {
-            PaperizeTheme(false, false) {
+            PaperizeTheme(DarkMode.LIGHT, false) {
                 TimeIntervalPicker("Interval", minutes.intValue, { changes.add(it) })
             }
         }

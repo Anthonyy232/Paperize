@@ -1,11 +1,7 @@
 #!/bin/sh
-# Replays commit-msg over the commits since COMMIT_BASE (default origin/main) and over PR_TITLE.
-# Run by the repo's check through git, whose sh Windows has: git -c alias.x='!sh .githooks/check-commits' x
 hooks=$(dirname "$0")
-# So the next bad message fails as it is written. pre-commit, where a repo uses it, installs the hook itself.
 [ -f .pre-commit-config.yaml ] || git config core.hooksPath .githooks
 base=${COMMIT_BASE:-origin/main}
-# A new branch or a force push leaves no base to compare with.
 git rev-parse --verify --quiet "$base^{commit}" > /dev/null || base=HEAD~1
 commits=$(git rev-list --no-merges "$base..HEAD" 2> /dev/null) || {
     echo "check-commits: $base is not in this clone; commits not checked" >&2
@@ -14,7 +10,6 @@ commits=$(git rev-list --no-merges "$base..HEAD" 2> /dev/null) || {
 status=0
 message=$(mktemp)
 for commit in $commits; do
-    # Bots word their own.
     case $(git log -1 --format=%an "$commit") in *'[bot]') continue ;; esac
     git log -1 --format=%B "$commit" > "$message"
     "$hooks/commit-msg" "$message" || status=1

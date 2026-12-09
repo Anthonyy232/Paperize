@@ -17,7 +17,6 @@ import kotlinx.coroutines.withContext
 
 internal const val MAX_WALLPAPER_LOAD_RETRIES = 10
 
-/** Dequeues and decodes without making it current: [complete] once applied, else [restore]. */
 class WallpaperPreparer @Inject constructor(
     private val wallpaperRepository: WallpaperRepository,
     private val renderer: WallpaperRenderer
@@ -38,7 +37,6 @@ class WallpaperPreparer @Inject constructor(
         wallpaperRepository.getCurrentWallpaperFlow(albumId, screenType).first()
             ?.let { render(it, screenType, settings) }
 
-    /** Queue left as it was if none opens: likely unavailable storage. */
     suspend fun <T : Any> dequeueReadable(
         albumId: String,
         screenType: ScreenType,
@@ -65,7 +63,6 @@ class WallpaperPreparer @Inject constructor(
         return null
     }
 
-    /** [screenType] differs from the prepared queue when one image goes on both screens. */
     suspend fun complete(
         prepared: PreparedWallpaper,
         screenType: ScreenType

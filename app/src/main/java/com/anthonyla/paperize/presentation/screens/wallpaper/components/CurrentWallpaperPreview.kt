@@ -119,7 +119,6 @@ private fun WallpaperPreviewBox(
             modifier = Modifier
                 .height(PreviewHeight)
                 .aspectRatio(aspectRatio)
-                // Phone bezel: black in every theme
                 .border(width = 3.dp, color = Color.Black, shape = MaterialTheme.shapes.medium)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)

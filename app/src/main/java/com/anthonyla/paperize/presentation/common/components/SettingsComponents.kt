@@ -76,7 +76,6 @@ fun SettingSwitchItem(
     }
 }
 
-/** Null [onCheckedChange]: the parent row toggles. */
 @Composable
 fun SettingSwitchRow(
     title: String,

@@ -25,9 +25,8 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
 
     override suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper? =
-        database.withTransaction {
-            ensureWallpaperQueue(albumId, screenType, shuffle)
-            val next = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: return@withTransaction null
+        withFilledQueue(albumId, screenType, shuffle) {
+            val next = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: return@withFilledQueue null
             wallpaperQueueDao.deleteQueueItem(albumId, screenType, next.id)
             next.toDomainModel()
         }
@@ -38,9 +37,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperId: String,
         shuffle: Boolean
     ) {
-        database.withTransaction {
-            // Filled first, or a fresh queue brings the wallpaper back
-            ensureWallpaperQueue(albumId, screenType, shuffle)
+        withFilledQueue(albumId, screenType, shuffle) {
             wallpaperQueueDao.deleteQueueItem(albumId, screenType, wallpaperId)
         }
     }
@@ -53,7 +50,17 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperQueueDao.restoreQueueItem(albumId, screenType, wallpaperId)
     }
 
-    private suspend fun ensureWallpaperQueue(albumId: String, screenType: ScreenType, shuffle: Boolean) {
+    private suspend fun <T> withFilledQueue(
+        albumId: String,
+        screenType: ScreenType,
+        shuffle: Boolean,
+        edit: suspend () -> T
+    ): T = database.withTransaction {
+        fillQueueIfEmpty(albumId, screenType, shuffle)
+        edit()
+    }
+
+    private suspend fun fillQueueIfEmpty(albumId: String, screenType: ScreenType, shuffle: Boolean) {
         if (wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) != null) return
         val otherScreen = if (shuffle) when (screenType) {
             ScreenType.HOME -> ScreenType.LOCK

@@ -10,7 +10,6 @@ const val LUMINANCE_BLUE = 0.0722
 object BrightnessCalculator {
     private const val BRIGHTNESS_SAMPLE_SIZE = 10
 
-    // Same thresholds as WallYou
     private const val LIGHT_BRIGHTNESS_MIN = 0.8f
     private const val DARK_BRIGHTNESS_MAX = 0.3f
     private const val TARGET_BRIGHTNESS_DARK = 0.7f
@@ -24,7 +23,6 @@ object BrightnessCalculator {
         return LUMINANCE_RED * r + LUMINANCE_GREEN * g + LUMINANCE_BLUE * b
     }
 
-    /** Whole rows: each read is a JNI call. */
     fun calculateBitmapBrightness(bitmap: Bitmap): Float {
         val w = bitmap.width
         val h = bitmap.height

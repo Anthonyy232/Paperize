@@ -7,12 +7,10 @@ import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -245,13 +243,13 @@ class SettingsCoordinatorTest {
         val initial = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
         history += initial
         coEvery { albums.deleteAllAlbums() } answers { assertEquals(initial.copy(enableChanger = false), stored) }
-        coEvery { settings.updateWallpaperMode(any()) } just Runs
+        coEvery { settings.resetScheduleForMode(any()) } answers { history += ScheduleSettings() }
         coordinator.resetData(WallpaperMode.LIVE)
         assertEquals(ScheduleSettings(), stored)
         coVerifyOrder {
             scheduler.cancelAll()
             albums.deleteAllAlbums()
-            settings.updateWallpaperMode(WallpaperMode.LIVE)
+            settings.resetScheduleForMode(WallpaperMode.LIVE)
         }
     }
 
@@ -261,18 +259,18 @@ class SettingsCoordinatorTest {
         coEvery { albums.deleteAllAlbums() } throws IllegalStateException("Database unavailable")
         assertTrue(runCatching { coordinator.resetData(WallpaperMode.LIVE) }.exceptionOrNull() is IllegalStateException)
         assertEquals(initial.copy(enableChanger = false), stored)
-        coVerify(exactly = 0) { settings.updateWallpaperMode(any()) }
+        coVerify(exactly = 0) { settings.resetScheduleForMode(any()) }
     }
 
     @Test fun `leaving mid-reset still finishes it`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
         coEvery { albums.deleteAllAlbums() } coAnswers { currentCoroutineContext().ensureActive() }
-        coEvery { settings.updateWallpaperMode(WallpaperMode.LIVE) } just Runs
+        coEvery { settings.resetScheduleForMode(WallpaperMode.LIVE) } answers { history += ScheduleSettings() }
         lateinit var job: Job
         every { scheduler.cancelAll() } answers { job.cancel() }
         job = launch { coordinator.resetData(WallpaperMode.LIVE) }
         job.join()
         assertEquals(ScheduleSettings(), stored)
-        coVerify { settings.updateWallpaperMode(WallpaperMode.LIVE) }
+        coVerify { settings.resetScheduleForMode(WallpaperMode.LIVE) }
     }
 }

@@ -10,12 +10,13 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.anthonyla.paperize.domain.model.DarkMode
 
-// From the launcher icon: rose sheet = light primary, pink ground = primary container, black sheet = ink
 private val LightColors = lightColorScheme(
     primary = Color(0xFFC2255C),
     onPrimary = Color(0xFFFFFFFF),
@@ -93,12 +94,12 @@ private val DarkColors = darkColorScheme(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PaperizeTheme(
-    darkMode: Boolean?,
+    darkMode: DarkMode,
     dynamicTheming: Boolean,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val isDarkMode = darkMode ?: isSystemInDarkTheme()
+    val isDarkMode = darkMode.isDark()
 
     val colors = when {
         dynamicTheming && isDarkMode -> dynamicDarkColorScheme(context)
@@ -107,8 +108,19 @@ fun PaperizeTheme(
         else -> LightColors
     }
 
+    ThemeBarIcons(isDarkMode)
+
+    MaterialExpressiveTheme(
+        colorScheme = colors,
+        typography = ExpressiveTypography,
+        shapes = ExpressiveShapes,
+        content = content
+    )
+}
+
+@Composable
+private fun ThemeBarIcons(isDarkMode: Boolean) {
     val view = LocalView.current
-    // on change only, and before the effects of screens that override the icons
     DisposableEffect(view, isDarkMode) {
         val window = (view.context as Activity).window
         WindowCompat.getInsetsController(window, view).apply {
@@ -117,11 +129,12 @@ fun PaperizeTheme(
         }
         onDispose {}
     }
+}
 
-    MaterialExpressiveTheme(
-        colorScheme = colors,
-        typography = ExpressiveTypography,
-        shapes = ExpressiveShapes,
-        content = content
-    )
+@Composable
+@ReadOnlyComposable
+fun DarkMode.isDark(): Boolean = when (this) {
+    DarkMode.FOLLOW_SYSTEM -> isSystemInDarkTheme()
+    DarkMode.LIGHT -> false
+    DarkMode.DARK -> true
 }

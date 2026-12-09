@@ -32,7 +32,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 
 internal const val DEBOUNCE_DELAY_MS = 500L
-private const val MAX_INTERVAL_MINUTES = 43200  // 30 days
+private val MAX_INTERVAL_MINUTES = 30.days.inWholeMinutes.toInt()
 private const val MAX_DAYS_INPUT_LENGTH = 3
 private const val MAX_HOURS_MINUTES_INPUT_LENGTH = 2
 

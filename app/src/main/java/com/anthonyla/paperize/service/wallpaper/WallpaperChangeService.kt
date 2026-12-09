@@ -25,12 +25,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 
 @AndroidEntryPoint
 class WallpaperChangeService : Service() {
 
-    @Inject lateinit var wallpaperController: WallpaperController
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var coordinator: SettingsCoordinator
     @Inject lateinit var wallpaperChangeLock: WallpaperChangeLock
@@ -46,14 +44,14 @@ class WallpaperChangeService : Service() {
         val action = intent.action
         val screen = intent.getStringExtra(EXTRA_SCREEN_TYPE)?.let(ScreenType::fromString)
         serviceScope.launch {
-            wallpaperChangeLock.mutex.withLock {
+            wallpaperChangeLock.withController { controller ->
                 runCatchingCancellable {
                     when (action) {
-                        ACTION_CHANGE_WALLPAPER -> changeWallpaper(screen)
-                        ACTION_APPLY_SPECIFIC_WALLPAPER -> applySpecificWallpaper(
+                        ACTION_CHANGE_WALLPAPER -> controller.changeWallpaper(screen)
+                        ACTION_APPLY_SPECIFIC_WALLPAPER -> controller.applySpecificWallpaper(
                             intent.getStringExtra(EXTRA_WALLPAPER_ID)!!, screen!!, intent.getBooleanExtra(EXTRA_START_SEQUENCE, false)
                         )
-                        ACTION_REAPPLY_EFFECTS -> reapplyEffects()
+                        ACTION_REAPPLY_EFFECTS -> controller.reapplyEffects()
                     }
                 }.onFailure { e ->
                     Log.e(TAG, "Wallpaper action $action failed", e)
@@ -65,30 +63,30 @@ class WallpaperChangeService : Service() {
         return START_NOT_STICKY
     }
 
-    private suspend fun changeWallpaper(screen: ScreenType?) {
+    private suspend fun WallpaperController.changeWallpaper(screen: ScreenType?) {
         val targets = screen?.let(::setOf)
             ?: settingsRepository.getScheduleSettings().activeScreens(settingsRepository.getWallpaperMode())
         for (target in targets) {
-            val outcome = wallpaperController.change(target, settingsRepository.getScheduleSettings())
+            val outcome = change(target, settingsRepository.getScheduleSettings())
             if (outcome.changed) coordinator.resetAfterManualChange(target)
             report(outcome)
         }
     }
 
-    private suspend fun applySpecificWallpaper(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) {
+    private suspend fun WallpaperController.applySpecificWallpaper(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) {
         val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
-        val outcome = wallpaperController.applySpecific(
+        val outcome = applySpecific(
             wallpaper, screen, settingsRepository.getScheduleSettings(), startSequenceHere
         )
         if (outcome.changed) coordinator.resetAfterManualChange(screen)
         report(outcome)
     }
 
-    private suspend fun reapplyEffects() {
+    private suspend fun WallpaperController.reapplyEffects() {
         val mode = settingsRepository.getWallpaperMode()
         for (target in settingsRepository.getScheduleSettings().activeScreens(mode)) {
             val settings = settingsRepository.getScheduleSettings()
-            report(wallpaperController.reapply(target, settings))
+            report(reapply(target, settings))
         }
     }
 
@@ -98,7 +96,6 @@ class WallpaperChangeService : Service() {
         if (outcome.failed) showError(R.string.error_no_valid_wallpaper_after_retries)
         if (outcome.emptyAlbums.isEmpty()) return
         coordinator.clearEmptyAlbums(outcome.emptyAlbums)
-        // Replaces the error: the selection is gone for good.
         showErrorNotification(
             getString(R.string.no_wallpapers_in_album),
             getString(R.string.wallpaper_changer_disabled_empty_album)

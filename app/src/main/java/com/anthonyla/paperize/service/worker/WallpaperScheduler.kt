@@ -92,7 +92,6 @@ class WallpaperScheduler @Inject constructor(
         workManager.cancelUniqueWork(WORK_NAME_REFRESH)
     }
 
-    /** KEEP: rapid returns to the app share one scan. */
     fun refreshAlbumsNow() {
         workManager.enqueueUniqueWork(
             WORK_NAME_FOREGROUND_REFRESH,
