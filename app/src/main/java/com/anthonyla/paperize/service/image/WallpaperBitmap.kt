@@ -51,7 +51,6 @@ fun retrieveBitmap(
     blurFitBackground: Boolean
 ): Bitmap? {
     val bitmap = decodeBitmap(context.contentResolver, wallpaperUri, width, height, scaling) { decodedWidth, decodedHeight ->
-        // Cropped while decoding, so the overflow is never allocated
         if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
             (decodedWidth > width || decodedHeight > height)
         ) {
@@ -112,7 +111,6 @@ private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBa
     return result
 }
 
-/** Halved stepwise: one large downscale leaves noise. */
 fun createBlurredBackdrop(source: Bitmap): Bitmap {
     var small = source
     while (maxOf(small.width, small.height) > BACKDROP_MAX_SIZE) {

@@ -27,7 +27,7 @@ class SettingsCoordinator @Inject constructor(
 ) {
     private val mutex = Mutex()
 
-    suspend fun selectAlbum(screen: ScreenType, albumId: String?) = runEdit {
+    suspend fun selectAlbum(screen: ScreenType, albumId: String?) = runEditUncancellable {
         val mode = settingsRepository.getWallpaperMode()
         val settings = editAlbums(mode) { it.withAlbumId(screen, albumId) }
         if (albumId != null && settings.isRotating(mode) && mode == WallpaperMode.STATIC) {
@@ -36,25 +36,23 @@ class SettingsCoordinator @Inject constructor(
         }
     }
 
-    suspend fun deleteAlbum(albumId: String) = runEdit {
+    suspend fun deleteAlbum(albumId: String) = runEditUncancellable {
         editAlbums(settingsRepository.getWallpaperMode()) { it.withoutAlbum(albumId) }
-        // Unselected first: no reader may see a selected album that is gone
         albumRepository.deleteAlbum(albumId)
     }
 
-    /** Can cancel the calling job, if its screen stops rotating. */
-    suspend fun clearEmptyAlbums(albumIds: Set<String>) = runEdit {
+    suspend fun clearEmptyAlbums(albumIds: Set<String>) = runEditUncancellable {
         editAlbums(settingsRepository.getWallpaperMode()) { albumIds.fold(it, ScheduleSettings::withoutAlbum) }
     }
 
-    suspend fun setChangerEnabled(enabled: Boolean): Boolean = runEdit {
+    suspend fun setChangerEnabled(enabled: Boolean): Boolean = runEditUncancellable {
         val mode = settingsRepository.getWallpaperMode()
         val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled).stoppedIfIdle(mode) }
         scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true, runNewJobsNow = true)
         settings.isRotating(mode) && mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive()
     }
 
-    suspend fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) = runEdit {
+    suspend fun updateScheduleSettings(edit: (ScheduleSettings) -> ScheduleSettings) = runEditUncancellable {
         val mode = settingsRepository.getWallpaperMode()
         lateinit var previous: ScheduleSettings
         val updated = settingsRepository.updateScheduleSettings { current ->
@@ -66,7 +64,6 @@ class SettingsCoordinator @Inject constructor(
             ).stoppedIfIdle(mode)
         }
         if (previous.shuffleEnabled != updated.shuffleEnabled) {
-            // Stale queues only delay the new order
             runCatchingCancellable { wallpaperRepository.clearAllQueues() }
                 .onFailure { Log.w(TAG, "Could not clear queues after shuffle change", it) }
         }
@@ -79,13 +76,11 @@ class SettingsCoordinator @Inject constructor(
         }
     }
 
-    /** With the latest settings: they may have changed during the render. */
     suspend fun resetAfterManualChange(screen: ScreenType) = mutex.withLock {
         scheduler.resetAfterManualChange(screen, settingsRepository.getScheduleSettings(), settingsRepository.getWallpaperMode())
     }
 
-    /** The live wallpaper may have been replaced outside the app, and jobs may be missing. */
-    suspend fun reconcileOnOpen() = runEdit {
+    suspend fun reconcileOnOpen() = runEditUncancellable {
         val mode = settingsRepository.getWallpaperMode()
         val replaced = mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive()
         val settings = settingsRepository.updateScheduleSettings {
@@ -95,21 +90,18 @@ class SettingsCoordinator @Inject constructor(
         scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true)
     }
 
-    suspend fun resetData(mode: WallpaperMode?) = runEdit {
-        // Also stops the visible live timer
+    suspend fun resetData(mode: WallpaperMode?) = runEditUncancellable {
         settingsRepository.updateScheduleSettings { it.copy(enableChanger = false) }
         scheduler.cancelAll()
         albumRepository.deleteAllAlbums()
         if (mode == null) {
             settingsRepository.clearAllSettings()
         } else {
-            settingsRepository.updateScheduleSettings { ScheduleSettings() }
-            settingsRepository.updateWallpaperMode(mode)
+            settingsRepository.resetScheduleForMode(mode)
         }
     }
 
-    /** Not cancellable: leaving the screen must not leave an edit saved but not scheduled. */
-    private suspend fun <T> runEdit(block: suspend () -> T): T =
+    private suspend fun <T> runEditUncancellable(block: suspend () -> T): T =
         mutex.withLock { withContext(NonCancellable) { block() } }
 
     private suspend fun editAlbums(mode: WallpaperMode, edit: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {

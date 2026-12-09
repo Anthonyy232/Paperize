@@ -76,20 +76,19 @@ class AlbumRepositoryImpl @Inject constructor(
         true
     }
 
-    override suspend fun syncFolderWallpapers(folderId: String, wallpapers: List<Wallpaper>) {
+    override suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<Wallpaper>) {
         // Empty can also mean an unavailable provider: check each image
-        if (wallpapers.isEmpty()) return pruneMissingFolderImages(folderId)
+        if (completeScan.isEmpty()) return pruneMissingFolderImages(folderId)
         database.withTransaction {
-            // Removed while the scan ran
             val albumId = folderDao.getFolderById(folderId)?.albumId ?: return@withTransaction
-            val scanned = wallpapers.mapTo(HashSet()) { it.uri }
+            val scanned = completeScan.mapTo(HashSet()) { it.uri }
             val stale = wallpaperDao.getUrisInCollection(albumId, folderId).filterNot { it in scanned }
             val excluded = excludedDao.getExcludedUris(folderId).toHashSet()
             excluded.filterNot { it in scanned }.chunked(WALLPAPER_BATCH_SIZE).forEach {
                 excludedDao.deleteExcludedUris(folderId, it)
             }
             val removed = deleteImages(albumId, folderId, stale)
-            val added = insertNewWallpapers(albumId, folderId, wallpapers.filterNot { it.uri in excluded }) { _, _ -> }
+            val added = insertNewWallpapers(albumId, folderId, completeScan.filterNot { it.uri in excluded }) { _, _ -> }
             if (removed > 0 || added > 0) refreshAlbum(albumId)
         }
     }
@@ -153,7 +152,6 @@ class AlbumRepositoryImpl @Inject constructor(
         val albumId = wallpaper.albumId
         val folderId = wallpaper.folderId
         if (folderId != null) excludedDao.deleteExcludedUris(folderId, listOf(wallpaper.uri))
-        // Imported again before the undo
         if (wallpaper.uri in wallpaperDao.getUrisInCollection(albumId, folderId)) return@withTransaction
         wallpaperDao.insertWallpapers(listOf(wallpaper.toEntity()))
         queueDao.clearAlbumQueues(albumId)

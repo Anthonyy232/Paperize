@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.presentation.common.navigation.HomeRoute
 import com.anthonyla.paperize.presentation.common.navigation.NotificationRoute
 import com.anthonyla.paperize.presentation.common.navigation.SettingsRoute
@@ -43,7 +44,7 @@ class NavigationInstrumentedTest {
                 key(savedState) {
                     val controller = rememberNavController()
                     nav = remember(controller) { controller.apply { savedState?.let(::restoreState) } }
-                    PaperizeTheme(darkMode = null, dynamicTheming = false) {
+                    PaperizeTheme(darkMode = DarkMode.FOLLOW_SYSTEM, dynamicTheming = false) {
                         NavigationGraph(
                             firstLaunch = firstLaunch,
                             animate = animate,

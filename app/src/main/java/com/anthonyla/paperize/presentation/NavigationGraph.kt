@@ -61,14 +61,12 @@ fun NavigationGraph(
         if (firstLaunch) {
             onFirstLaunchComplete()
         } else {
-            // restored by process death after the flag was saved
             navController.navigate(HomeRoute) {
                 popUpTo(navController.graph.id) { inclusive = true }
             }
         }
     }
 
-    // a changed start destination replaces the whole back stack: onboarding to home, reset to onboarding
     NavHost(
         navController = navController,
         startDestination = if (firstLaunch) StartupRoute else HomeRoute,

@@ -64,7 +64,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Adaptive brightness reads dark mode while drawing
         engines.forEach { it.requestRender() }
     }
 
@@ -135,7 +134,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         }
 
         private suspend fun openNextWallpaper(): ImageLoader? {
-            // Static mode has its own worker
             if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return EmptyImageLoader
             val settings = settingsRepository.getScheduleSettings()
             val albumId = settings.liveAlbumId ?: return EmptyImageLoader

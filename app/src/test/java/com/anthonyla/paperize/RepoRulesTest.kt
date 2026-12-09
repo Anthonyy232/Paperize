@@ -7,19 +7,27 @@ import org.junit.Test
 
 class RepoRulesTest {
     private val root = File("..")
+    private val testInputs = Regex("""include\(([^)]*)\)""")
+        .find(File("build.gradle.kts").readText())!!.groupValues[1]
+        .split(",").map { it.trim().removeSurrounding("\"") }
+
+    private fun input(path: String): File {
+        assertTrue("$path is read by these rules but is not an input of the test task", path in testInputs)
+        return File(root, path)
+    }
 
     @Test
     fun `the foojay plugin sits on the one line F-Droid strips`() {
-        val foojay = File(root, "settings.gradle.kts").readLines().filter { "foojay" in it }
+        val foojay = input("settings.gradle.kts").readLines().filter { "foojay" in it }
         assertEquals(1, foojay.size)
         assertTrue(foojay.single(), foojay.single().trim().matches(Regex("""id\("[\w.-]+"\) version "[\w.-]+"""")))
     }
 
     @Test
     fun `the store listing's privacy link lands on the site's policy`() {
-        val listing = File(root, "metadata/en-US/full_description.txt").readText()
+        val listing = input("metadata/en-US/full_description.txt").readText()
         assertTrue("https://anthonyy232.github.io/Paperize/#privacy" in listing)
-        assertTrue("id=\"privacy\"" in File(root, "site/index.html").readText())
+        assertTrue("id=\"privacy\"" in input("site/index.html").readText())
     }
 
     @Test
@@ -31,12 +39,13 @@ class RepoRulesTest {
 
     @Test
     fun `the lint baseline holds only the battery exemption`() {
-        val ids = Regex("""<issue\s+id="(\w+)"""").findAll(File("lint-baseline.xml").readText()).map { it.groupValues[1] }
+        val ids = Regex("""<issue\s+id="(\w+)"""").findAll(input("app/lint-baseline.xml").readText()).map { it.groupValues[1] }
         assertEquals(listOf("BatteryLife"), ids.toList())
     }
 
     @Test
     fun `the only markdown is the readme, the agent notes and GitHub's own files`() {
+        assertTrue("**/*.md" in testInputs)
         val markdown = root.walkTopDown()
             .onEnter { it == root || it.name == ".github" || (!it.name.startsWith(".") && it.name != "build") }
             .filter { it.extension == "md" }
@@ -45,5 +54,13 @@ class RepoRulesTest {
             setOf(".github/pull_request_template.md", "AGENTS.md", "README.md", "SECURITY.md"),
             markdown.toSet()
         )
+    }
+
+    @Test
+    fun `only the change lock holds the wallpaper controller`() {
+        val holders = File("src/main").walk()
+            .filter { it.extension == "kt" && Regex("""\w+\s*:\s*WallpaperController\b""").containsMatchIn(it.readText()) }
+            .map { it.name }
+        assertEquals(listOf("WallpaperChangeLock.kt"), holders.toList())
     }
 }

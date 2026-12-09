@@ -48,7 +48,6 @@ fun OnboardingLayout(
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        // After the navigation transition, so the two don't overlap
         delay(AppMotion.NAVIGATION_MILLIS.toLong())
         visible = true
     }

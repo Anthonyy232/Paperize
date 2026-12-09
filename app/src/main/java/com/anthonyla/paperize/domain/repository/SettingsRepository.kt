@@ -12,8 +12,7 @@ interface SettingsRepository {
 
     fun getWallpaperModeFlow(): Flow<WallpaperMode>
 
-    /** Library and schedule data must be reset with it. */
-    suspend fun updateWallpaperMode(mode: WallpaperMode)
+    suspend fun resetScheduleForMode(mode: WallpaperMode)
 
     suspend fun getScheduleSettings(): ScheduleSettings
 

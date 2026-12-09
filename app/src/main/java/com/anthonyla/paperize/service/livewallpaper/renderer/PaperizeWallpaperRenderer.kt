@@ -95,8 +95,7 @@ class PaperizeWallpaperRenderer(
 
     @Volatile private var blurFitBackground = false
 
-    // Latest request even before its upload, so a fold can't bring back the previous wallpaper
-    private var requestedImageLoader: ImageLoader? = null
+    private var latestRequest: ImageLoader? = null
 
     private val mvpMatrix = FloatArray(16)
     private val identityMatrix = FloatArray(16)
@@ -141,7 +140,7 @@ class PaperizeWallpaperRenderer(
 
         if (sizeChanged || currentLayer == null) {
             synchronized(this) {
-                requestedImageLoader?.let { loader ->
+                latestRequest?.let { loader ->
                     queueWallpaper(loader, skipCrossfade = true)
                 }
             }
@@ -153,7 +152,6 @@ class PaperizeWallpaperRenderer(
 
         val blurRadius = liveBlurRadius(currentEffects.activeBlur)
 
-        // Current stays opaque under the next: fading both dips the brightness midway
         currentLayer?.let { layer ->
             drawPictureWithEffects(layer, 1f, blurRadius)
         }
@@ -195,7 +193,6 @@ class PaperizeWallpaperRenderer(
         draw(layer.picture)
     }
 
-    /** Effects on the whole screen, as in static mode, or they outline a Fit picture on its backdrop. */
     private fun drawComposited(layer: Layer, alpha: Float, blurRadius: Float) {
         if (blurFbo1 == 0) createBlurFramebuffers(surfaceWidth, surfaceHeight)
 
@@ -207,7 +204,6 @@ class PaperizeWallpaperRenderer(
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, blurFbo1)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glUniform1f(blurRadiusHandle, 0f)
-        // Upside down, as each of the three quads that follow flips it
         drawLayer(layer, flipY = true) {
             it.draw(blurPositionHandle, blurTexCoordHandle, mvpMatrix, blurMvpMatrixHandle)
         }
@@ -264,7 +260,6 @@ class PaperizeWallpaperRenderer(
         val halfHeight = if (flipY) -viewHeight / 2f else viewHeight / 2f
         Matrix.orthoM(matrix, 0, -viewWidth / 2f, viewWidth / 2f, -halfHeight, halfHeight, -1f, 1f)
         Matrix.translateM(matrix, 0, transform.horizontalOffset, 0f, 0f)
-        // Quad spans -1..1
         Matrix.scaleM(
             matrix,
             0,
@@ -366,7 +361,7 @@ class PaperizeWallpaperRenderer(
 
     @Synchronized
     fun queueWallpaper(imageLoader: ImageLoader, skipCrossfade: Boolean = false) {
-        requestedImageLoader = imageLoader
+        latestRequest = imageLoader
         val generation = loadGeneration.incrementAndGet()
         currentLoadJob?.cancel()
 
@@ -383,7 +378,6 @@ class PaperizeWallpaperRenderer(
                 val backdrop: Bitmap
                 try {
                     sourceBrightness = BrightnessCalculator.calculateBitmapBrightness(bitmap)
-                    // Throws without a colour space or on a failed copy
                     backdrop = createBlurredBackdrop(bitmap)
                 } catch (e: Throwable) {
                     bitmap.recycle()
@@ -498,7 +492,7 @@ class PaperizeWallpaperRenderer(
     fun cancelLoading() {
         loadGeneration.incrementAndGet()
         loadingScope.cancel()
-        requestedImageLoader = null
+        latestRequest = null
     }
 
     private class Layer(val picture: GLPicture, val backdrop: GLPicture) {
@@ -516,7 +510,6 @@ class PaperizeWallpaperRenderer(
         const val SKIA_SIGMA_OFFSET = 0.5f
         const val SHADER_SIGMA_PER_RADIUS = 1.815f
 
-        /** Blurs as much as the static path at [percent]. */
         fun liveBlurRadius(percent: Int): Float {
             if (percent == 0) return 0f
             val staticRadius = percent / 100f * MAX_BLUR_RADIUS

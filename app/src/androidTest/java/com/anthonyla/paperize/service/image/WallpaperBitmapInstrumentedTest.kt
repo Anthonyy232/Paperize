@@ -94,7 +94,6 @@ class WallpaperBitmapInstrumentedTest {
             blurFitBackground = false
         )
 
-        // Unrotated, the 40x20 source would come back 80x40
         assertNotNull(result)
         assertEquals(20, result?.width)
         assertEquals(40, result?.height)

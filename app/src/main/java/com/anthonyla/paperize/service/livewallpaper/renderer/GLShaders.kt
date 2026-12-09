@@ -16,12 +16,10 @@ object GLShaders {
         void main() {
             gl_Position = u_mvpMatrix * a_position;
             v_texCoord = a_texCoord;
-            // Of the whole picture, so effects don't restart at each tile
             v_imageCoord = vec2(a_position.x * 0.5 + 0.5, 0.5 - a_position.y * 0.5);
         }
     """
 
-    /** Half-unit steps against banding; weights: sigma 1.815 at 0, 0.5, … 4 units. */
     const val BLUR_FRAGMENT_SHADER = """
         precision mediump float;
         uniform sampler2D u_texture;
@@ -72,7 +70,6 @@ object GLShaders {
 
             color.rgb *= (1.0 - u_darkenFactor);
 
-            // Fixed radius; the static drawVignette shrinks its radius instead.
             vec2 vignetteCenter = v_imageCoord - 0.5;
             float dist = length(vignetteCenter);
             float t = clamp(dist / 0.5, 0.0, 1.0);

@@ -11,19 +11,16 @@ object DataResetManager {
     private const val VERSION_PREFS_NAME = "version_prefs"
     private const val KEY_LAST_RESET_VERSION = "last_reset_version"
 
-    /** 4 = the v4.0.0 rewrite. */
-    private const val TARGET_RESET_VERSION = 4
+    private const val V4_REWRITE_RESET_VERSION = 4
 
-    /** Before anything opens the database or preferences. */
-    fun performResetIfNeeded(context: Context) {
+    fun resetBeforeDataIsOpened(context: Context) {
         val versionPrefs = context.getSharedPreferences(VERSION_PREFS_NAME, Context.MODE_PRIVATE)
         val lastResetVersion = versionPrefs.getInt(KEY_LAST_RESET_VERSION, 0)
-        if (lastResetVersion >= TARGET_RESET_VERSION) return
+        if (lastResetVersion >= V4_REWRITE_RESET_VERSION) return
 
-        Log.w(TAG, "Performing data reset: upgrading from version $lastResetVersion to $TARGET_RESET_VERSION")
+        Log.w(TAG, "Performing data reset: upgrading from version $lastResetVersion to $V4_REWRITE_RESET_VERSION")
         context.deleteDatabase(DATABASE_NAME)
         context.preferencesDataStoreFile(PREFERENCES_NAME).delete()
-        // Flag set even if a delete fails: never wipe again
-        versionPrefs.edit { putInt(KEY_LAST_RESET_VERSION, TARGET_RESET_VERSION) }
+        versionPrefs.edit { putInt(KEY_LAST_RESET_VERSION, V4_REWRITE_RESET_VERSION) }
     }
 }

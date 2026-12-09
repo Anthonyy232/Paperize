@@ -78,9 +78,7 @@ android {
         baseline = file("lint-baseline.xml")
         // Crowdin exports no "many" form for Romance languages; Android falls back to "other".
         disable += "MissingQuantity"
-        // App screens, not a library: a modifier no caller passes is dead weight.
         disable += "ComposeModifierMissing"
-        // Dependabot handles updates; these fail the build whenever anything upstream releases.
         disable += listOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
         warningsAsErrors = true
     }
@@ -92,13 +90,11 @@ android {
     }
 }
 
-// The commit rules, replayed over the branch. Through git, for its sh.
 val checkCommits = tasks.register<Exec>("checkCommits") {
     workingDir = rootDir
     commandLine("git", "-c", "alias.x=!sh .githooks/check-commits", "x")
 }
 
-// RepoRulesTest reads these, so a change to one reruns it.
 tasks.withType<Test>().configureEach {
     dependsOn(checkCommits)
     inputs.files(rootProject.fileTree(rootDir) {

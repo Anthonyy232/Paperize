@@ -58,7 +58,6 @@ private fun Uri.isDocumentMissing(contentResolver: ContentResolver): Boolean {
         contentResolver.query(this, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { it.isComplete && !it.moveToFirst() } ?: false
     } catch (_: RuntimeException) {
-        // Any runtime exception can come from the provider
         false
     }
 }

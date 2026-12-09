@@ -11,7 +11,6 @@ import javax.microedition.khronos.egl.EGLContext
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
 
-/** GLSurfaceView's render thread, adapted to a wallpaper engine. */
 abstract class GLWallpaperService : WallpaperService() {
 
     abstract inner class GLEngine : Engine() {
@@ -65,7 +64,6 @@ abstract class GLWallpaperService : WallpaperService() {
     ) : Thread("GLThread") {
 
         private val eventQueue = ArrayDeque<Runnable>()
-        // java.lang.Object for wait() and notifyAll()
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         private val lock = Object()
 
@@ -145,7 +143,6 @@ abstract class GLWallpaperService : WallpaperService() {
                                 break
                             }
 
-                            // After the accepted events, so their bitmaps are recycled
                             if (shouldExit) return
 
                             if (!paused && width > 0 && height > 0 && requestRender) {
@@ -173,7 +170,6 @@ abstract class GLWallpaperService : WallpaperService() {
             } catch (e: Exception) {
                 Log.e(TAG, "GL thread error", e)
             } finally {
-                // Nothing drains the queue after a crash
                 synchronized(lock) {
                     shouldExit = true
                     eventQueue.clear()

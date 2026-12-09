@@ -26,7 +26,7 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
     override fun onCreate() {
         super<Application>.onCreate()
 
-        DataResetManager.performResetIfNeeded(this)
+        DataResetManager.resetBeforeDataIsOpened(this)
 
         createNotificationChannel()
 

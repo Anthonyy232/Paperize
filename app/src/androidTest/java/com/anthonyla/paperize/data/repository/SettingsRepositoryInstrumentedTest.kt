@@ -40,11 +40,10 @@ class SettingsRepositoryInstrumentedTest {
         }
     }
 
-    @Test fun resettingSchedulesPreservesAppearanceAndWallpaperMode() = runBlocking {
+    @Test fun resettingTheScheduleForAModeRestoresDefaultsAndPreservesAppearance() = runBlocking {
         withRawStore(context) {
             preferences.updateDarkMode(true)
             val appearance = preferences.getAppSettingsFlow().first()
-            preferences.updateWallpaperMode(WallpaperMode.LIVE)
             val effects = WallpaperEffects(
                 enableBlur = true, blurPercentage = 30, enableDarken = true, darkenPercentage = 20,
                 enableVignette = true, vignettePercentage = 40, enableGrayscale = true, grayscalePercentage = 50
@@ -70,7 +69,7 @@ class SettingsRepositoryInstrumentedTest {
             val otherSwitches = full.copy(liveDoubleTap = false, liveChangeOnScreenOff = true)
             preferences.updateScheduleSettings { otherSwitches }
             assertEquals(otherSwitches, preferences.getScheduleSettings())
-            preferences.updateScheduleSettings { ScheduleSettings() }
+            preferences.resetScheduleForMode(WallpaperMode.LIVE)
             assertEquals(ScheduleSettings(), preferences.getScheduleSettings())
             assertEquals(appearance, preferences.getAppSettingsFlow().first())
             assertEquals(WallpaperMode.LIVE, preferences.getWallpaperMode())
@@ -105,7 +104,6 @@ class SettingsRepositoryInstrumentedTest {
                 this[intPreferencesKey("${screen}_vignette")] = base + 3
                 this[booleanPreferencesKey("${screen}_enable_grayscale")] = screen != "home"
                 this[intPreferencesKey("${screen}_grayscale")] = base + 4
-                // Also written by releases for home and lock; only live counts
                 val live = screen == "live"
                 this[booleanPreferencesKey("${screen}_enable_double_tap")] = live
                 this[booleanPreferencesKey("${screen}_enable_change_on_screen_off")] = !live

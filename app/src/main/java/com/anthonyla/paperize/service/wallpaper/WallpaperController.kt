@@ -21,7 +21,6 @@ data class WallpaperChangeOutcome(
     val failed: Boolean = false
 )
 
-/** Only while holding WallpaperChangeLock, so applies and schedule resets stay ordered. */
 class WallpaperController @Inject constructor(
     private val wallpaperManager: WallpaperManager,
     private val prepare: WallpaperPreparer,
@@ -83,7 +82,6 @@ class WallpaperController @Inject constructor(
             currentCoroutineContext().ensureActive()
             setBitmap(prepared.bitmap, screen)
             accepted = true
-            // Applied: cancellation must not leave the record stale
             withContext(NonCancellable) {
                 screen.staticScreens().forEach { prepare.complete(prepared, it) }
             }

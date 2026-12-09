@@ -15,6 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,19 +66,7 @@ fun WallpaperViewScreen(
     var showApplyDialog by rememberSaveable { mutableStateOf(false) }
     var continueFromHere by rememberSaveable { mutableStateOf(false) }
 
-    // scrim is black in both themes; keyed on the colours because a theme change resets the icons
-    // resumed only: two viewers can be composed during a transition
-    val view = LocalView.current
-    LifecycleResumeEffect(view, MaterialTheme.colorScheme) {
-        val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
-        val themeLightBars = controller.isAppearanceLightStatusBars
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = false
-        onPauseOrDispose {
-            controller.isAppearanceLightStatusBars = themeLightBars
-            controller.isAppearanceLightNavigationBars = themeLightBars
-        }
-    }
+    LightBarIconsWhileResumed(themeColors = MaterialTheme.colorScheme)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -216,5 +205,20 @@ fun WallpaperViewScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun LightBarIconsWhileResumed(themeColors: ColorScheme) {
+    val view = LocalView.current
+    LifecycleResumeEffect(view, themeColors) {
+        val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        val themeLightBars = controller.isAppearanceLightStatusBars
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+        onPauseOrDispose {
+            controller.isAppearanceLightStatusBars = themeLightBars
+            controller.isAppearanceLightNavigationBars = themeLightBars
+        }
     }
 }

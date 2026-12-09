@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -56,7 +57,7 @@ class ScreenStateInstrumentedTest {
         SettingsCoordinator(settings, unused(), albums, WallpaperScheduler(context), unused())
 
     private fun setContent(content: @Composable () -> Unit) =
-        compose.setContent { PaperizeTheme(darkMode = null, dynamicTheming = false, content = content) }
+        compose.setContent { PaperizeTheme(darkMode = DarkMode.FOLLOW_SYSTEM, dynamicTheming = false, content = content) }
 
     private fun node(text: Int) = compose.onNodeWithText(context.getString(text))
 

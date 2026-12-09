@@ -65,7 +65,6 @@ class HomeViewModel @Inject constructor(
     val showLiveWallpaperPrompt: StateFlow<Boolean> = _showLiveWallpaperPrompt.asStateFlow()
 
     init {
-        // First, so later edits queue behind it in the coordinator
         launchWrite { coordinator.reconcileOnOpen() }
     }
 
@@ -130,6 +129,5 @@ class HomeViewModel @Inject constructor(
 
     private fun currentWallpaperFlow(albumId: String, screen: ScreenType): Flow<Wallpaper?> =
         wallpaperRepository.getCurrentWallpaperFlow(albumId, screen)
-            // No record between a removal and its replacement
             .scan(null as Wallpaper?) { last, current -> current ?: last }
 }

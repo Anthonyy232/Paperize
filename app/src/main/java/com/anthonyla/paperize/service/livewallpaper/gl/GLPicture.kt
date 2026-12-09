@@ -10,7 +10,6 @@ import kotlin.math.min
 
 class GLPicture(
     bitmap: Bitmap,
-    /** Of the unmodified bitmap; the adaptive multiplier is derived while drawing. */
     val sourceBrightness: Float
 ) {
 

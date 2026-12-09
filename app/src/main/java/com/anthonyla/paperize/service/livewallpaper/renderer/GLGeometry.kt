@@ -65,7 +65,6 @@ object GLGeometry {
          1.0f,  1.0f
     )
 
-    /** Y-flipped. */
     val TEX_COORDS = floatArrayOf(
         0.0f, 1.0f,
         1.0f, 1.0f,

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.annotation.StringRes
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,6 +52,7 @@ import com.anthonyla.paperize.presentation.common.components.SettingText
 import com.anthonyla.paperize.presentation.common.components.SettingsGroup
 import com.anthonyla.paperize.presentation.common.components.SettingsRow
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.presentation.common.theme.isDark
 
 @Composable
 fun SettingsScreen(
@@ -130,7 +130,7 @@ fun SettingsScreen(
                 SettingSwitchItem(
                     title = stringResource(R.string.dark_mode),
                     description = stringResource(R.string.easier_on_the_eyes),
-                    checked = appSettings.darkMode ?: isSystemInDarkTheme(),
+                    checked = appSettings.darkMode.isDark(),
                     onCheckedChange = { viewModel.updateDarkMode(it) }
                 )
                 SettingSwitchItem(
