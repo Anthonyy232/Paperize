@@ -31,7 +31,6 @@ jobs:
       - name: Checkout repository source code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # The logo has one source, assets/.
       - run: cp assets/logo.svg site/
 
       - name: Upload site

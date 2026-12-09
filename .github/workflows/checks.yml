@@ -22,7 +22,6 @@ jobs:
       - name: Checkout repository source code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # check-commits reads the commits since the base.
           fetch-depth: 0
 
       - name: Set up JDK 17
@@ -38,6 +37,5 @@ jobs:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
 
-      # A schema or other generated file the commit should have carried.
       - name: Check the build left the tree clean
         run: test -z "$(git status --porcelain)" || { git status --short; exit 1; }

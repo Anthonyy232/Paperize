@@ -1,5 +1,4 @@
 #!/bin/sh
-# The commit rules, in one place: git runs this on each commit, check-commits on every new one.
 subject=$(head -n 1 "$1")
 types='feat|fix|refactor|perf|test|docs|style|build|ci|chore'
 ai='claude|anthropic|copilot|openai|codex|chatgpt|gemini|cursor'

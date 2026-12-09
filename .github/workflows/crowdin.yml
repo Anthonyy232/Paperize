@@ -50,8 +50,6 @@ jobs:
           CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
           CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
 
-      # Keeps every string the repository already ships, drops strings English no longer has,
-      # and only adds a new locale once it covers 90% of the English strings.
       - name: Merge into the shipped translations
         shell: python
         run: |
