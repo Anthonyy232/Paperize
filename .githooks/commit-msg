@@ -1,0 +1,11 @@
+#!/bin/sh
+# The commit rules, in one place: git runs this on each commit, check-commits on every new one.
+subject=$(head -n 1 "$1")
+types='feat|fix|refactor|perf|test|docs|style|build|ci|chore'
+ai='claude|anthropic|copilot|openai|codex|chatgpt|gemini|cursor'
+fail() { echo "commit \"$subject\": $1" >&2; exit 1; }
+
+printf '%s\n' "$subject" | grep -Eq "^(($types)(\([a-z0-9-]+\))?|merge): [^A-Z[:space:]].*[^.[:space:]]$" ||
+    fail "write 'type: summary' or 'type(scope): summary', lowercase, no full stop; types are $types"
+[ ${#subject} -le 72 ] || fail "keep the subject to 72 characters"
+if grep -Eiq "co-authored-by:.*($ai)|generated with \[?($ai)" "$1"; then fail "no AI attribution"; fi

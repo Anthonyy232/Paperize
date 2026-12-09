@@ -26,6 +26,9 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Check the tag names the version being built
+        run: grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
+
       - name: Decode Base64 Keystore
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -63,8 +66,34 @@ jobs:
           name: paperize-${{ github.ref_name }}
           path: ./apk-artifact
 
+      - name: Draft the title and notes
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          echo "title=Paperize ${TAG#v}" >> "$GITHUB_OUTPUT"
+          previous=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          cat > notes.md <<EOF
+          ![Paperize ${TAG#v}](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/media/releases/$TAG.png)
+
+          <!-- One line per change, written for users: no internals, dependency lists or test counts. Delete empty sections. -->
+
+          ### New
+
+          ### Improved
+
+          ### Fixed
+
+          **Install:** [paperize-$TAG.apk](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/paperize-$TAG.apk) · [F-Droid](https://f-droid.org/en/packages/com.anthonyla.paperize/) · [IzzyOnDroid](https://apt.izzysoft.de/fdroid/index/apk/com.anthonyla.paperize)
+
+          **Full changelog:** [$previous...$TAG](https://github.com/$GITHUB_REPOSITORY/compare/$previous...$TAG)
+          EOF
+
       - name: Create Draft Release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
         with:
+          name: ${{ steps.draft.outputs.title }}
+          body_path: notes.md
           files: ./apk-artifact/paperize-v*.apk
           draft: true
