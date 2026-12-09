@@ -21,6 +21,9 @@ jobs:
     steps:
       - name: Checkout repository source code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # check-commits reads the commits since the base.
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -31,38 +34,10 @@ jobs:
 
       - name: Run unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug
+        env:
+          COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
 
       # A schema or other generated file the commit should have carried.
       - name: Check the build left the tree clean
         run: test -z "$(git status --porcelain)" || { git status --short; exit 1; }
-
-  commits:
-    name: Check Commit Messages
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository source code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-
-      - name: Check subjects and attribution
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          subject='^(feat|fix|refactor|perf|test|docs|style|build|ci|chore|merge)(\([a-z0-9-]+\))?: [^A-Z ].{0,70}[^.]$'
-          failed=0
-          for commit in $(git rev-list "$BASE..$HEAD"); do
-            # Bots write their own subjects.
-            git log -1 --format=%an "$commit" | grep -q '\[bot\]$' && continue
-            if ! git log -1 --format=%s "$commit" | grep -Eq "$subject"; then
-              echo "::error::$(git log -1 --format='%h %s' "$commit"): not 'type(scope): summary', lowercase, no full stop, 80 characters at most"
-              failed=1
-            fi
-            if git log -1 --format=%B "$commit" | grep -Eiq 'co-authored-by:.*(claude|codex|copilot|cursor|gemini|anthropic|openai)|generated with'; then
-              echo "::error::$(git log -1 --format='%h %s' "$commit"): AI attribution"
-              failed=1
-            fi
-          done
-          exit $failed
