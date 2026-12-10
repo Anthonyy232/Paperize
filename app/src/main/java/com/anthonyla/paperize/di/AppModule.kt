@@ -2,9 +2,9 @@ package com.anthonyla.paperize.di
 
 import android.app.WallpaperManager
 import android.content.Context
-import androidx.room.Room
-import com.anthonyla.paperize.data.DATABASE_NAME
-import com.anthonyla.paperize.data.database.LIBRARY_MIGRATIONS
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import com.anthonyla.paperize.data.AppData
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.repository.AlbumRepositoryImpl
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
@@ -23,18 +23,16 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
 
     @Provides
-    @Singleton
-    fun providePaperizeDatabase(@ApplicationContext context: Context): PaperizeDatabase =
-        Room.databaseBuilder(context, PaperizeDatabase::class.java, DATABASE_NAME)
-            .addMigrations(*LIBRARY_MIGRATIONS)
-            .build()
+    fun providePaperizeDatabase(@ApplicationContext context: Context): PaperizeDatabase = AppData.open(context).database
+
+    @Provides
+    fun provideSettingsStore(@ApplicationContext context: Context): DataStore<Preferences> = AppData.open(context).settings
 
     @Provides
     fun provideWallpaperManager(@ApplicationContext context: Context): WallpaperManager =

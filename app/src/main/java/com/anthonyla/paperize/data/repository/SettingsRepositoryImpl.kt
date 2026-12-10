@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.data.repository
 
-import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -8,25 +7,18 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.data.PREFERENCES_NAME
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-
-internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
-    name = PREFERENCES_NAME
-)
 
 private val DARK_MODE = booleanPreferencesKey("dark_mode")
 
@@ -77,10 +69,8 @@ private val LIVE_EFFECTS = EffectKeys("live")
 
 @Singleton
 class SettingsRepositoryImpl @Inject constructor(
-    @ApplicationContext context: Context
+    private val dataStore: DataStore<Preferences>
 ) : SettingsRepository {
-    private val dataStore = context.dataStore
-
     override fun getAppSettingsFlow(): Flow<AppSettings> = dataStore.data.map { prefs ->
         val defaults = AppSettings()
         AppSettings(

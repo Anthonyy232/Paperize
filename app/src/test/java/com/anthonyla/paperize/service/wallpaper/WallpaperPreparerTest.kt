@@ -2,6 +2,7 @@ package com.anthonyla.paperize.service.wallpaper
 
 import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.testWallpaper
@@ -31,7 +32,7 @@ class WallpaperPreparerTest {
 
     @Test
     fun `start sequence here is ignored while shuffling`() = runTest {
-        useCase.completeSpecific("album", ScreenType.HOME, "picked", shuffle = true, startSequenceHere = true)
+        useCase.completeSpecific("album", StaticScreen.HOME, "picked", shuffle = true, startSequenceHere = true)
 
         coVerify(exactly = 0) { repository.startSequenceAfter(any(), any(), any()) }
         coVerify { repository.removeWallpaperFromQueue("album", ScreenType.HOME, "picked", true) }
@@ -43,8 +44,8 @@ class WallpaperPreparerTest {
         val images = List(4) { testWallpaper("$it", "album") }
         val queue = ArrayDeque(images)
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } answers { queue.removeFirst() }
-        coEvery { renderer.render(any(), ScreenType.HOME, any()) } returns null
-        coEvery { renderer.render(images[2], ScreenType.HOME, any()) } coAnswers {
+        coEvery { renderer.render(any(), StaticScreen.HOME, any()) } returns null
+        coEvery { renderer.render(images[2], StaticScreen.HOME, any()) } coAnswers {
             rendering.complete(Unit)
             awaitCancellation()
         }
@@ -53,7 +54,7 @@ class WallpaperPreparerTest {
             queue.addFirst(images[thirdArg<String>().toInt()])
         }
 
-        val change = launch { useCase("album", ScreenType.HOME, ScheduleSettings()) }
+        val change = launch { useCase("album", StaticScreen.HOME, ScheduleSettings()) }
         rendering.await()
         change.cancelAndJoin()
 
@@ -79,10 +80,10 @@ class WallpaperPreparerTest {
         val broken = testWallpaper("broken", "album")
         val readable = testWallpaper("readable", "album")
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany listOf(broken, readable)
-        coEvery { renderer.render(broken, ScreenType.HOME, any()) } throws error
-        coEvery { renderer.render(readable, ScreenType.HOME, any()) } returns mockk()
+        coEvery { renderer.render(broken, StaticScreen.HOME, any()) } throws error
+        coEvery { renderer.render(readable, StaticScreen.HOME, any()) } returns mockk()
         mockkStatic(Log::class) {
-            assertEquals("readable", useCase("album", ScreenType.HOME, ScheduleSettings()).wallpaper.id)
+            assertEquals("readable", useCase("album", StaticScreen.HOME, ScheduleSettings()).wallpaper.id)
             verify { Log.e(any(), any(), error) }
         }
     }
@@ -91,12 +92,12 @@ class WallpaperPreparerTest {
     fun `unreadable single image album is not reported as empty`() = runTest {
         val wallpaper = testWallpaper("image", "album")
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns wallpaper
-        coEvery { renderer.render(wallpaper, ScreenType.HOME, any()) } returns null
+        coEvery { renderer.render(wallpaper, StaticScreen.HOME, any()) } returns null
 
-        val failure = runCatching { useCase("album", ScreenType.HOME, ScheduleSettings()) }.exceptionOrNull()
+        val failure = runCatching { useCase("album", StaticScreen.HOME, ScheduleSettings()) }.exceptionOrNull()
         // CancellationException is an IllegalStateException too
         assertEquals(IllegalStateException::class.java, failure?.javaClass)
-        coVerify(exactly = MAX_WALLPAPER_LOAD_RETRIES) { renderer.render(wallpaper, ScreenType.HOME, any()) }
+        coVerify(exactly = MAX_WALLPAPER_LOAD_RETRIES) { renderer.render(wallpaper, StaticScreen.HOME, any()) }
     }
 
     @Test

@@ -307,6 +307,46 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals("content://1", db.albumDao().getAlbumById("album")?.coverUri)
     }
 
+    @Test fun deletingAnAlbumTakesItsFoldersImagesQueuesCurrentAndRemovedImagesWithIt() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        addFolder((1..2).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") })
+        albums.removeWallpaper("image-2")
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)
+        wallpapers.setCurrentWallpaper("album", ScreenType.HOME, "image-1")
+
+        albums.deleteAlbum("album")
+        assertNull(db.folderDao().getFolderById("folder"))
+        assertNull(db.wallpaperDao().getWallpaperById("image-1"))
+        assertTrue(db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME).isEmpty())
+        assertNull(wallpapers.getCurrentWallpaperFlow("album", ScreenType.HOME).first())
+        assertTrue(db.excludedWallpaperDao().getExcludedUris("folder").isEmpty())
+    }
+
+    @Test fun removingAFolderForgetsItsRemovedImagesSoAReaddedFolderShowsThemAgain() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        val images = (1..2).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") }
+        addFolder(images)
+        albums.removeWallpaper("image-2")
+
+        albums.removeFolderFromAlbum("album", "folder")
+        assertTrue(db.excludedWallpaperDao().getExcludedUris("folder").isEmpty())
+        addFolder(images)
+        assertEquals(listOf("image-1", "image-2"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
+    }
+
+    @Test fun aRemovedImageLeavesEveryQueueAndStopsBeingCurrent() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        addImages((1..3).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", displayOrder = it) })
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, false)
+        wallpapers.setCurrentWallpaper("album", ScreenType.LOCK, "image-2")
+
+        albums.removeWallpapersFromAlbum("album", listOf("image-2"))
+        assertEquals(listOf("image-3"), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
+        assertEquals(listOf("image-3"), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
+        assertNull(wallpapers.getCurrentWallpaperFlow("album", ScreenType.LOCK).first())
+    }
+
     private fun cancelSecondMissingCheck() {
         var checked = 0
         missing = {
