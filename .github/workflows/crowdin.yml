@@ -2,7 +2,7 @@ name: Crowdin Sync
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
     paths:
       - app/src/main/res/values/strings.xml
       - crowdin.yml
@@ -18,11 +18,10 @@ on:
 
 concurrency:
   group: crowdin-sync
+  cancel-in-progress: false
 
 permissions:
-  actions: write
-  contents: write
-  pull-requests: write
+  contents: read
 
 env:
   BRANCH: crowdin-translations
@@ -31,12 +30,17 @@ jobs:
   synchronize-with-crowdin:
     name: Synchronize with Crowdin
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout repository source code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Upload sources and download approved translations
-        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3
+        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
         with:
           crowdin_branch_name: main
           upload_sources: true

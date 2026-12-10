@@ -101,6 +101,7 @@ tasks.withType<Test>().configureEach {
         include("**/*.md", "settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/lint-baseline.xml")
         exclude("**/build/**", "**/.*/**")
     })
+    inputs.dir(rootProject.file(".github/workflows"))
 }
 
 kotlin {
