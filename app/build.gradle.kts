@@ -102,6 +102,7 @@ tasks.withType<Test>().configureEach {
         exclude("**/build/**", "**/.*/**")
     })
     inputs.dir(rootProject.file(".github/workflows"))
+    inputs.dir(rootProject.file(".github/actions"))
 }
 
 kotlin {

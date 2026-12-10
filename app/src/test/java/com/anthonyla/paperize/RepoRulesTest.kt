@@ -11,7 +11,11 @@ class RepoRulesTest {
         .find(File("build.gradle.kts").readText())!!.groupValues[1]
         .split(",").map { it.trim().removeSurrounding("\"") }
 
-    private val workflows = File(root, ".github/workflows").listFiles { it: File -> it.extension == "yml" }!!.sortedBy { it.name }
+    private fun yaml(dir: String) = File(root, dir).walk().filter { it.extension == "yml" }.sortedBy { it.path }.toList()
+
+    private val workflows = yaml(".github/workflows")
+
+    private val actions = yaml(".github/actions")
 
     private fun input(path: String): File {
         assertTrue("$path is read by these rules but is not an input of the test task", path in testInputs)
@@ -76,8 +80,13 @@ class RepoRulesTest {
 
     @Test
     fun `every action is pinned to a commit with its full version beside it`() {
-        val uses = workflows.flatMap { file -> Regex("""uses:.*""").findAll(file.readText()).map { "${file.name}: ${it.value.trim()}" }.toList() }
-        val loose = uses.filterNot { Regex("""uses:\s*[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$""").containsMatchIn(it) }
+        assertTrue(actions.isNotEmpty())
+        val uses = (workflows + actions).flatMap { file ->
+            Regex("""uses:.*""").findAll(file.readText()).map { "${file.relativeTo(root).invariantSeparatorsPath}: ${it.value.trim()}" }.toList()
+        }
+        val loose = uses.filterNot {
+            Regex("""uses:\s*([\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+|\./\.github/actions/[\w-]+)$""").containsMatchIn(it)
+        }
         assertEquals(emptyList<String>(), loose)
     }
 
