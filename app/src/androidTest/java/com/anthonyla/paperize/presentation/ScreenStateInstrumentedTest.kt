@@ -15,6 +15,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.data.AppData
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -45,7 +46,7 @@ class ScreenStateInstrumentedTest {
     @get:Rule val compose = createComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val mode = MutableStateFlow<WallpaperMode?>(null)
-    private val settings = object : SettingsRepository by SettingsRepositoryImpl(context) {
+    private val settings = object : SettingsRepository by SettingsRepositoryImpl(AppData.open(context).settings) {
         override fun getWallpaperModeFlow(): Flow<WallpaperMode> = mode.filterNotNull()
         override suspend fun getWallpaperMode() = WallpaperMode.STATIC
         override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings) =

@@ -8,7 +8,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
-import com.anthonyla.paperize.data.DataResetManager
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import dagger.hilt.android.HiltAndroidApp
@@ -25,8 +24,6 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
 
     override fun onCreate() {
         super<Application>.onCreate()
-
-        DataResetManager.resetBeforeDataIsOpened(this)
 
         createNotificationChannel()
 

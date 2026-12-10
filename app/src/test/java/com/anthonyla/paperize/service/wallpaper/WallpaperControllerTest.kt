@@ -5,6 +5,7 @@ import android.app.WallpaperManager.FLAG_LOCK
 import android.app.WallpaperManager.FLAG_SYSTEM
 import android.graphics.Bitmap
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
@@ -42,7 +43,7 @@ class WallpaperControllerTest {
 
     @Test fun `matching screens use one write and commit both only after acceptance`() = runTest {
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns image
-        coEvery { renderer.render(image, ScreenType.HOME, settings) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
         assertEquals(WallpaperChangeOutcome(changed = true), controller.change(ScreenType.BOTH, settings))
         coVerifyOrder {
@@ -56,7 +57,7 @@ class WallpaperControllerTest {
 
     @Test fun `platform rejection restores prepared item and releases bitmap`() = runTest {
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns image
-        coEvery { renderer.render(image, ScreenType.HOME, settings) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 0
         assertEquals(WallpaperChangeOutcome(failed = true), controller.change(ScreenType.HOME, settings))
         coVerify(exactly = 1) { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, "image") }
@@ -67,8 +68,8 @@ class WallpaperControllerTest {
     @Test fun `failed lock write preserves successful home commit`() = runTest {
         val scrolling = settings.copy(homeScrollingEnabled = true)
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns image
-        coEvery { renderer.render(image, ScreenType.HOME, scrolling) } returns bitmap
-        coEvery { renderer.render(image, ScreenType.LOCK, scrolling) } returns lockBitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, scrolling) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.LOCK, scrolling) } returns lockBitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
         every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } throws IOException("Rejected")
         assertEquals(WallpaperChangeOutcome(changed = true, failed = true), controller.change(ScreenType.BOTH, scrolling))
@@ -80,7 +81,7 @@ class WallpaperControllerTest {
 
     @Test fun `cancellation after platform acceptance still records the applied wallpaper`() = runTest {
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns image
-        coEvery { renderer.render(image, ScreenType.HOME, settings) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         lateinit var change: Job
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } answers { change.cancel(); 1 }
         change = launch { controller.change(ScreenType.HOME, settings) }
@@ -96,7 +97,7 @@ class WallpaperControllerTest {
         val lock = testWallpaper("lock-image", "lock")
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns null
         coEvery { repository.getAndDequeueWallpaper("lock", ScreenType.LOCK, any()) } returns lock
-        coEvery { renderer.render(lock, ScreenType.LOCK, active) } returns bitmap
+        coEvery { renderer.render(lock, StaticScreen.LOCK, active) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_LOCK) } returns 1
         assertEquals(WallpaperChangeOutcome(changed = true, emptyAlbums = setOf("album")), controller.change(ScreenType.BOTH, active))
     }
@@ -106,8 +107,8 @@ class WallpaperControllerTest {
         val lock = testWallpaper("lock-image", "lock")
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns image
         coEvery { repository.getAndDequeueWallpaper("lock", ScreenType.LOCK, any()) } returns lock
-        coEvery { renderer.render(image, ScreenType.HOME, separate) } returns bitmap
-        coEvery { renderer.render(lock, ScreenType.LOCK, separate) } returns lockBitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, separate) } returns bitmap
+        coEvery { renderer.render(lock, StaticScreen.LOCK, separate) } returns lockBitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } throws IOException("Rejected")
         every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
         assertEquals(WallpaperChangeOutcome(changed = true, failed = true), controller.change(ScreenType.BOTH, separate))
@@ -134,8 +135,8 @@ class WallpaperControllerTest {
     @Test fun `one change uses only the settings it was given`() = runTest {
         val given = settings.copy(shuffleEnabled = true, lockEffects = WallpaperEffects(enableDarken = true))
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, true) } returns image
-        coEvery { renderer.render(image, ScreenType.HOME, given) } returns bitmap
-        coEvery { renderer.render(image, ScreenType.LOCK, given) } returns lockBitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.LOCK, given) } returns lockBitmap
         every { manager.setBitmap(any(), null, true, any()) } returns 1
 
         assertTrue(controller.change(ScreenType.BOTH, given).changed)
@@ -145,7 +146,7 @@ class WallpaperControllerTest {
     }
 
     @Test fun `specific selection commits both screens without advancing a queue`() = runTest {
-        coEvery { renderer.render(image, ScreenType.HOME, settings) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
         controller.applySpecific(image, ScreenType.BOTH, settings, startSequenceHere = false)
         coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), any(), any()) }
@@ -156,7 +157,7 @@ class WallpaperControllerTest {
     }
 
     @Test fun `specific selection can continue the sequence on both screens`() = runTest {
-        coEvery { renderer.render(image, ScreenType.HOME, settings) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
         controller.applySpecific(image, ScreenType.BOTH, settings, startSequenceHere = true)
         coVerify { repository.startSequenceAfter("album", ScreenType.HOME, "image") }
@@ -166,7 +167,7 @@ class WallpaperControllerTest {
     @Test fun `reapplying a readable current image does not consume the next item`() = runTest {
         val given = settings.copy(adaptiveBrightness = true)
         every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flowOf(image)
-        coEvery { renderer.render(image, ScreenType.HOME, given) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
         assertTrue(controller.reapply(ScreenType.HOME, given).changed)
         coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), any(), any()) }
@@ -177,8 +178,8 @@ class WallpaperControllerTest {
     @Test fun `reapplying an unreadable current image applies the next one`() = runTest {
         every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flowOf(image)
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns next
-        coEvery { renderer.render(image, ScreenType.HOME, settings) } returns null
-        coEvery { renderer.render(next, ScreenType.HOME, settings) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns null
+        coEvery { renderer.render(next, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
         assertTrue(controller.reapply(ScreenType.HOME, settings).changed)
         coVerify { repository.setCurrentWallpaper("album", ScreenType.HOME, "next") }
@@ -187,7 +188,7 @@ class WallpaperControllerTest {
     @Test fun `failing to look up one current image neither advances its queue nor stops the other screen`() = runTest {
         every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flow { throw IOException("Lookup failed") }
         every { repository.getCurrentWallpaperFlow("album", ScreenType.LOCK) } returns flowOf(image)
-        coEvery { renderer.render(image, ScreenType.LOCK, settings) } returns lockBitmap
+        coEvery { renderer.render(image, StaticScreen.LOCK, settings) } returns lockBitmap
         every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
         assertEquals(WallpaperChangeOutcome(changed = true, failed = true), controller.reapply(ScreenType.BOTH, settings))
         coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), any(), any()) }

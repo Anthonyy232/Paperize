@@ -3,6 +3,7 @@ package com.anthonyla.paperize.service.wallpaper
 import android.graphics.Bitmap
 import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
@@ -21,21 +22,21 @@ class WallpaperPreparer @Inject constructor(
     private val wallpaperRepository: WallpaperRepository,
     private val renderer: WallpaperRenderer
 ) {
-    suspend operator fun invoke(albumId: String, screenType: ScreenType, settings: ScheduleSettings): PreparedWallpaper =
-        dequeueReadable(albumId, screenType, settings.shuffleEnabled) { candidate ->
-            render(candidate, screenType, settings)?.let { bitmap ->
-                PreparedWallpaper(bitmap, candidate, screenType, settings.shuffleEnabled)
+    suspend operator fun invoke(albumId: String, screen: StaticScreen, settings: ScheduleSettings): PreparedWallpaper =
+        dequeueReadable(albumId, screen.screenType, settings.shuffleEnabled) { candidate ->
+            render(candidate, screen, settings)?.let { bitmap ->
+                PreparedWallpaper(bitmap, candidate, screen, settings.shuffleEnabled)
             }
         } ?: error("No readable wallpaper in album $albumId")
 
-    suspend fun render(wallpaper: Wallpaper, screenType: ScreenType, settings: ScheduleSettings): Bitmap? =
-        runCatchingCancellable { renderer.render(wallpaper, screenType, settings) }
+    suspend fun render(wallpaper: Wallpaper, screen: StaticScreen, settings: ScheduleSettings): Bitmap? =
+        runCatchingCancellable { renderer.render(wallpaper, screen, settings) }
             .onFailure { Log.e(TAG, "Failed to render ${wallpaper.uri}", it) }
             .getOrNull()
 
-    suspend fun renderCurrent(albumId: String, screenType: ScreenType, settings: ScheduleSettings): Bitmap? =
-        wallpaperRepository.getCurrentWallpaperFlow(albumId, screenType).first()
-            ?.let { render(it, screenType, settings) }
+    suspend fun renderCurrent(albumId: String, screen: StaticScreen, settings: ScheduleSettings): Bitmap? =
+        wallpaperRepository.getCurrentWallpaperFlow(albumId, screen.screenType).first()
+            ?.let { render(it, screen, settings) }
 
     suspend fun <T : Any> dequeueReadable(
         albumId: String,
@@ -65,21 +66,22 @@ class WallpaperPreparer @Inject constructor(
 
     suspend fun complete(
         prepared: PreparedWallpaper,
-        screenType: ScreenType
+        screen: StaticScreen
     ) = completeSpecific(
         albumId = prepared.wallpaper.albumId,
-        screenType = screenType,
+        screen = screen,
         wallpaperId = prepared.wallpaper.id,
         shuffle = prepared.shuffle
     )
 
     suspend fun completeSpecific(
         albumId: String,
-        screenType: ScreenType,
+        screen: StaticScreen,
         wallpaperId: String,
         shuffle: Boolean,
         startSequenceHere: Boolean = false
     ) {
+        val screenType = screen.screenType
         runCatchingCancellable { wallpaperRepository.setCurrentWallpaper(albumId, screenType, wallpaperId) }
             .onFailure {
                 Log.e(TAG, "Applied wallpaper could not be recorded as current", it)
@@ -98,7 +100,7 @@ class WallpaperPreparer @Inject constructor(
     }
 
     suspend fun restore(prepared: PreparedWallpaper) =
-        restoreToQueueFront(prepared.wallpaper.albumId, prepared.screenType, prepared.wallpaper.id)
+        restoreToQueueFront(prepared.wallpaper.albumId, prepared.screen.screenType, prepared.wallpaper.id)
 
     private suspend fun restoreToQueueFront(albumId: String, screenType: ScreenType, wallpaperId: String) {
         runCatchingCancellable { wallpaperRepository.restoreWallpaperToQueueFront(albumId, screenType, wallpaperId) }

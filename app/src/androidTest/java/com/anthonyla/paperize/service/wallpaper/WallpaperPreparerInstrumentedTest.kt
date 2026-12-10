@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
@@ -34,11 +35,11 @@ class WallpaperPreparerInstrumentedTest {
         insertOrderedWallpapers(5)
         suspend fun next() = dequeue(shuffle = false).id
 
-        preparer.completeSpecific("album", ScreenType.HOME, "3", shuffle = false, startSequenceHere = true)
+        preparer.completeSpecific("album", StaticScreen.HOME, "3", shuffle = false, startSequenceHere = true)
         assertEquals("3", wallpapers.getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
         assertEquals(listOf("4", "5", "1"), List(3) { next() })
 
-        preparer.completeSpecific("album", ScreenType.HOME, "5", shuffle = false, startSequenceHere = true)
+        preparer.completeSpecific("album", StaticScreen.HOME, "5", shuffle = false, startSequenceHere = true)
         assertEquals("1", next())
     }
 
@@ -58,18 +59,18 @@ class WallpaperPreparerInstrumentedTest {
     @Test fun completingKeepsTheAppliedWallpaperOutOfQueuesItRebuilds() = runBlocking {
         insertOrderedWallpapers(3)
         suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
-        suspend fun applyHome(vararg screens: ScreenType): String {
+        suspend fun applyHome(vararg screens: StaticScreen): String {
             val applied = prepared(dequeue(shuffle = false), shuffle = false)
             screens.forEach { preparer.complete(applied, it) }
             return applied.wallpaper.id
         }
 
-        assertEquals("1", applyHome(ScreenType.HOME, ScreenType.LOCK))
+        assertEquals("1", applyHome(StaticScreen.HOME, StaticScreen.LOCK))
         assertEquals("1", wallpapers.getCurrentWallpaperFlow("album", ScreenType.LOCK).first()?.id)
         assertEquals(listOf("2", "3"), queue(ScreenType.LOCK))
 
-        applyHome(ScreenType.HOME)
-        assertEquals("3", applyHome(ScreenType.HOME))
+        applyHome(StaticScreen.HOME)
+        assertEquals("3", applyHome(StaticScreen.HOME))
         assertEquals(listOf("1", "2"), queue(ScreenType.HOME))
     }
 
@@ -80,8 +81,8 @@ class WallpaperPreparerInstrumentedTest {
 
         repeat(12) {
             val applied = prepared(dequeue(shuffle = true), shuffle = true)
-            preparer.complete(applied, ScreenType.HOME)
-            preparer.complete(applied, ScreenType.LOCK)
+            preparer.complete(applied, StaticScreen.HOME)
+            preparer.complete(applied, StaticScreen.LOCK)
             val home = queue(ScreenType.HOME)
             assertFalse(applied.wallpaper.id in home)
             assertFalse(applied.wallpaper.id in queue(ScreenType.LOCK))
@@ -100,5 +101,5 @@ class WallpaperPreparerInstrumentedTest {
         checkNotNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle) { it })
 
     private fun prepared(wallpaper: Wallpaper, shuffle: Boolean) =
-        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, ScreenType.HOME, shuffle)
+        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, StaticScreen.HOME, shuffle)
 }

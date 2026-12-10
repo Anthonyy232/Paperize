@@ -7,6 +7,7 @@ import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
+import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -34,10 +35,11 @@ class SettingsCoordinatorTest {
     private val scheduler = mockk<RotationScheduler>(relaxed = true)
     private val albums = mockk<AlbumRepository>(relaxed = true)
     private val actions = mockk<WallpaperActions>(relaxed = true)
+    private val wallpapers = mockk<WallpaperRepository>(relaxed = true)
     private var mode = WallpaperMode.STATIC
     private val history = mutableListOf<ScheduleSettings>()
     private val stored get() = history.last()
-    private val coordinator = SettingsCoordinator(settings, mockk(), albums, scheduler, actions)
+    private val coordinator = SettingsCoordinator(settings, wallpapers, albums, scheduler, actions)
 
     @Before fun setUp() {
         coEvery { settings.getWallpaperMode() } answers { mode }
@@ -272,5 +274,14 @@ class SettingsCoordinatorTest {
         job.join()
         assertEquals(ScheduleSettings(), stored)
         coVerify { settings.resetScheduleForMode(WallpaperMode.LIVE) }
+    }
+
+    @Test fun `switching shuffle drops the queues built in the old order`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        coordinator.updateScheduleSettings { it.copy(homeIntervalMinutes = 30) }
+        coVerify(exactly = 0) { wallpapers.clearAllQueues() }
+
+        coordinator.updateScheduleSettings { it.copy(shuffleEnabled = !it.shuffleEnabled) }
+        coVerify(exactly = 1) { wallpapers.clearAllQueues() }
     }
 }
