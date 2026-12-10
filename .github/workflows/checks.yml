@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   test:
-    name: Unit tests and lint
+    name: Run Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
