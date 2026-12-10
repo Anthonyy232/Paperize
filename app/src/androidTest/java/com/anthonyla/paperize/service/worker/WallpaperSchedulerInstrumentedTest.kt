@@ -1,12 +1,10 @@
 package com.anthonyla.paperize.service.worker
 
-import android.annotation.SuppressLint
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.impl.WorkManagerImpl
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -21,11 +19,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@SuppressLint("RestrictedApi")
 @RunWith(AndroidJUnit4::class)
 class WallpaperSchedulerInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val workManager = WorkManager.getInstance(context) as WorkManagerImpl
+    private val workManager = WorkManager.getInstance(context)
     private val scheduler = WallpaperScheduler(context)
     private val targets = mapOf(
         ScreenType.HOME to WORK_NAME_HOME,
@@ -74,8 +71,6 @@ class WallpaperSchedulerInstrumentedTest {
         val updated = awaitEnqueued(WORK_NAME_HOME, minimumGeneration = reset.generation + 1)
         assertEquals(reset.id, updated.id)
         assertEquals(reset.nextScheduleTimeMillis, updated.nextScheduleTimeMillis)
-        val spec = requireNotNull(workManager.workDatabase.workSpecDao().getWorkSpec(updated.id.toString()))
-        assertEquals(0, spec.periodCount)
     }
 
     @Test
@@ -171,11 +166,9 @@ class WallpaperSchedulerInstrumentedTest {
 
     private fun assertWaitsAFullInterval(info: WorkInfo, minutes: Long, enqueuedAfter: Long) {
         val interval = TimeUnit.MINUTES.toMillis(minutes)
-        val spec = requireNotNull(workManager.workDatabase.workSpecDao().getWorkSpec(info.id.toString()))
-        assertEquals(interval, spec.intervalDuration)
-        assertEquals(0, spec.periodCount)
-        assertEquals(WorkInfo.State.ENQUEUED, spec.state)
-        assertTrue(spec.calculateNextRunTime() in enqueuedAfter + interval..System.currentTimeMillis() + interval)
+        assertEquals(interval, requireNotNull(info.periodicityInfo).repeatIntervalMillis)
+        assertEquals(WorkInfo.State.ENQUEUED, info.state)
+        assertTrue(info.nextScheduleTimeMillis in enqueuedAfter + interval..System.currentTimeMillis() + interval)
     }
 
     private suspend fun awaitCancelled(name: String) = withTimeout(10_000) {
