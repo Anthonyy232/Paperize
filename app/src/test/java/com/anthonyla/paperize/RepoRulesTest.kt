@@ -11,6 +11,8 @@ class RepoRulesTest {
         .find(File("build.gradle.kts").readText())!!.groupValues[1]
         .split(",").map { it.trim().removeSurrounding("\"") }
 
+    private val workflows = File(root, ".github/workflows").listFiles { it: File -> it.extension == "yml" }!!.sortedBy { it.name }
+
     private fun input(path: String): File {
         assertTrue("$path is read by these rules but is not an input of the test task", path in testInputs)
         return File(root, path)
@@ -70,5 +72,21 @@ class RepoRulesTest {
             .filter { it.extension == "kt" && Regex("""databaseBuilder|dataStoreFactory|preferencesDataStore\b""", RegexOption.IGNORE_CASE).containsMatchIn(it.readText()) }
             .map { it.name }
         assertEquals(listOf("AppData.kt"), openers.toList())
+    }
+
+    @Test
+    fun `every action is pinned to a commit with its full version beside it`() {
+        val uses = workflows.flatMap { file -> Regex("""uses:.*""").findAll(file.readText()).map { "${file.name}: ${it.value.trim()}" }.toList() }
+        val loose = uses.filterNot { Regex("""uses:\s*[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$""").containsMatchIn(it) }
+        assertEquals(emptyList<String>(), loose)
+    }
+
+    @Test
+    fun `every workflow job has a timeout`() {
+        val missing = workflows.flatMap { file ->
+            val jobs = file.readText().substringAfter("\njobs:\n").split(Regex("""\n(?=  [\w-]+:\n)"""))
+            jobs.filterNot { "timeout-minutes:" in it }.map { "${file.name}: ${it.lineSequence().first().trim()}" }
+        }
+        assertEquals(emptyList<String>(), missing)
     }
 }
