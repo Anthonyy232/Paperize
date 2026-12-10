@@ -165,14 +165,18 @@ class SystemBarsInstrumentedTest {
                     }
                 }
             }
-            val scroll = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInWindow
-            scenario.onActivity {
-                val bars = ViewCompat.getRootWindowInsets(it.window.decorView)!!
-                    .getInsets(WindowInsetsCompat.Type.systemBars())
-                assertTrue(bars.top > 0 && bars.bottom > 0)
-                assertEquals(bars.top.toFloat(), scroll.top, 1f)
-                assertEquals((it.window.decorView.height - bars.bottom).toFloat(), scroll.bottom, 1f)
+            fun assertScrollSitsBetweenTheBars() {
+                val scroll = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInWindow
+                scenario.onActivity {
+                    val bars = ViewCompat.getRootWindowInsets(it.window.decorView)!!
+                        .getInsets(WindowInsetsCompat.Type.systemBars())
+                    assertTrue(bars.top > 0 && bars.bottom > 0)
+                    assertEquals(bars.top.toFloat(), scroll.top, 1f)
+                    assertEquals((it.window.decorView.height - bars.bottom).toFloat(), scroll.bottom, 1f)
+                }
             }
+            compose.waitUntil(5_000) { runCatching { assertScrollSitsBetweenTheBars() }.isSuccess }
+            assertScrollSitsBetweenTheBars()
         }
     }
 }
