@@ -2,6 +2,7 @@ package com.anthonyla.paperize.domain.model
 
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.core.WallpaperMode
 
 const val MIN_LIVE_INTERVAL_MINUTES = 1
@@ -48,6 +49,10 @@ data class ScheduleSettings(
         if (activeScreens(mode).isEmpty()) copy(enableChanger = false) else this
 
     fun isRotating(mode: WallpaperMode): Boolean = enableChanger && activeScreens(mode).isNotEmpty()
+
+    /** Launcher scrolling needs Fill's overflow, so home then shows the full width. */
+    fun keepsOverflow(screen: StaticScreen): Boolean =
+        screen == StaticScreen.HOME && scalingType == ScalingType.FILL && homeScrollingEnabled
 
     fun albumId(screen: ScreenType): String? = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeAlbumId

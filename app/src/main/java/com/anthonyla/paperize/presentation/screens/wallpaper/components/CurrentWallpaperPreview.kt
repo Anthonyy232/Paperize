@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -74,7 +75,7 @@ fun CurrentWallpaperPreview(
             ) {
                 if (lockWallpaper != null) {
                     WallpaperPreviewBox(
-                        wallpaperUri = lockWallpaper.uri,
+                        wallpaper = lockWallpaper,
                         aspectRatio = screenAspectRatio,
                         label = stringResource(R.string.lock),
                         contentDescription = stringResource(R.string.content_desc_current_lock_wallpaper),
@@ -85,7 +86,7 @@ fun CurrentWallpaperPreview(
                 }
                 if (homeWallpaper != null) {
                     WallpaperPreviewBox(
-                        wallpaperUri = homeWallpaper.uri,
+                        wallpaper = homeWallpaper,
                         aspectRatio = screenAspectRatio,
                         label = stringResource(R.string.home),
                         contentDescription = stringResource(R.string.content_desc_current_home_wallpaper),
@@ -101,7 +102,7 @@ fun CurrentWallpaperPreview(
 
 @Composable
 private fun WallpaperPreviewBox(
-    wallpaperUri: String,
+    wallpaper: Wallpaper,
     aspectRatio: Float,
     label: String,
     contentDescription: String,
@@ -125,12 +126,13 @@ private fun WallpaperPreviewBox(
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(context)
-                    .data(wallpaperUri)
+                    .data(wallpaper.uri)
                     .size(Size(PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT))
                     .crossfade(animate)
                     .build(),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
+                alignment = BiasAbsoluteAlignment(wallpaper.horizontalBias * 2 - 1, 0f),
                 modifier = Modifier.matchParentSize()
             )
         }
