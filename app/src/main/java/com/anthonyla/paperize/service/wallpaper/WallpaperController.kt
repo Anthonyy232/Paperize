@@ -116,6 +116,28 @@ class WallpaperController @Inject constructor(
         }
     }
 
+    suspend fun previous(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome {
+        val synchronized = screen == ScreenType.BOTH && screen in settings.activeScreens(WallpaperMode.STATIC)
+        val targets = if (synchronized) listOf(StaticScreen.entries) else screen.staticScreens.map(::listOf)
+        return attemptEach(targets) { target -> stepBack(target, settings) }
+    }
+
+    private suspend fun stepBack(screens: List<StaticScreen>, settings: ScheduleSettings): WallpaperChangeOutcome {
+        val first = screens.first()
+        val albumId = settings.albumId(first.screenType) ?: return WallpaperChangeOutcome()
+        val (wallpaper, bitmap) = prepare.previousReadable(albumId, first.screenType) { candidate ->
+            prepare.render(candidate, first, settings)?.let { candidate to it }
+        } ?: return WallpaperChangeOutcome()
+        val complete = suspend { prepare.completePrevious(albumId, screens, wallpaper.id) }
+        if (screens.size == 1 || settings.sameStaticPresentation()) {
+            applyBitmap(bitmap, screens, complete)
+        } else {
+            applyBitmap(bitmap, listOf(first))
+            applyBitmap(renderOrThrow(wallpaper, StaticScreen.LOCK, settings), listOf(StaticScreen.LOCK), complete)
+        }
+        return WallpaperChangeOutcome(changed = true)
+    }
+
     suspend fun reapply(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome =
         attemptEach(screen.staticScreens.map(::listOf)) { (target) ->
             val albumId = settings.albumId(target.screenType) ?: return@attemptEach WallpaperChangeOutcome()

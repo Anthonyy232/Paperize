@@ -48,6 +48,7 @@ class WallpaperChangeService : Service() {
                 runCatchingCancellable {
                     when (action) {
                         ACTION_CHANGE_WALLPAPER -> controller.changeWallpaper(screen)
+                        ACTION_PREVIOUS_WALLPAPER -> controller.previousWallpaper()
                         ACTION_APPLY_SPECIFIC_WALLPAPER -> controller.applySpecificWallpaper(
                             intent.getStringExtra(EXTRA_WALLPAPER_ID)!!, screen!!, intent.getBooleanExtra(EXTRA_START_SEQUENCE, false)
                         )
@@ -68,6 +69,15 @@ class WallpaperChangeService : Service() {
             ?: settingsRepository.getScheduleSettings().activeScreens(settingsRepository.getWallpaperMode())
         for (target in targets) {
             val outcome = change(target, settingsRepository.getScheduleSettings())
+            if (outcome.changed) coordinator.resetAfterManualChange(target)
+            report(outcome)
+        }
+    }
+
+    private suspend fun WallpaperController.previousWallpaper() {
+        val targets = settingsRepository.getScheduleSettings().activeScreens(settingsRepository.getWallpaperMode())
+        for (target in targets) {
+            val outcome = previous(target, settingsRepository.getScheduleSettings())
             if (outcome.changed) coordinator.resetAfterManualChange(target)
             report(outcome)
         }
@@ -133,6 +143,7 @@ class WallpaperChangeService : Service() {
         const val NOTIFICATION_CHANNEL_ID = "paperize_channel"
         private const val TAG = "WallpaperChangeService"
         private const val ACTION_CHANGE_WALLPAPER = "com.anthonyla.paperize.ACTION_CHANGE_WALLPAPER"
+        private const val ACTION_PREVIOUS_WALLPAPER = "com.anthonyla.paperize.ACTION_PREVIOUS_WALLPAPER"
         private const val ACTION_APPLY_SPECIFIC_WALLPAPER = "com.anthonyla.paperize.ACTION_APPLY_SPECIFIC_WALLPAPER"
         private const val ACTION_REAPPLY_EFFECTS = "com.anthonyla.paperize.ACTION_REAPPLY_EFFECTS"
         private const val EXTRA_SCREEN_TYPE = "screen_type"
@@ -147,6 +158,8 @@ class WallpaperChangeService : Service() {
 
         fun changeWallpaper(context: Context, screen: ScreenType? = null) =
             start(context, ACTION_CHANGE_WALLPAPER) { screen?.let { putExtra(EXTRA_SCREEN_TYPE, it.name) } }
+
+        fun previousWallpaper(context: Context) = start(context, ACTION_PREVIOUS_WALLPAPER)
 
         fun applyWallpaper(
             context: Context,

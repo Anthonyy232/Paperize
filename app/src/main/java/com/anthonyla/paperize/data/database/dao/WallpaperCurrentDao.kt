@@ -20,6 +20,9 @@ interface WallpaperCurrentDao {
     """)
     fun getCurrentWallpaperFlow(albumId: String, screenType: ScreenType): Flow<WallpaperEntity?>
 
+    @Query("SELECT wallpaperId FROM wallpaper_current WHERE albumId = :albumId AND screenType = :screenType")
+    suspend fun getCurrentWallpaperId(albumId: String, screenType: ScreenType): String?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCurrentWallpaper(entity: WallpaperCurrentEntity)
 }
