@@ -101,6 +101,18 @@ class WallpaperPreparerTest {
     }
 
     @Test
+    fun `an unreadable history image is forgotten and the one before it is used`() = runTest {
+        val readable = testWallpaper("readable", "album")
+        coEvery { repository.getPreviousWallpaper("album", ScreenType.HOME) } returnsMany
+            listOf(testWallpaper("gone", "album"), readable)
+
+        val opened = useCase.previousReadable("album", ScreenType.HOME) { candidate -> candidate.takeIf { it == readable } }
+
+        assertEquals(readable, opened)
+        coVerify(exactly = 1) { repository.forgetPreviousWallpaper("album", ScreenType.HOME) }
+    }
+
+    @Test
     fun `unreadable items before a readable one stay skipped`() = runTest {
         val readable = testWallpaper("readable", "album")
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany

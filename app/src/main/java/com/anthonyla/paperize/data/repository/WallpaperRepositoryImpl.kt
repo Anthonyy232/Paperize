@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.WallpaperCurrentEntity
+import com.anthonyla.paperize.data.database.entities.WallpaperHistoryEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
@@ -20,6 +21,7 @@ class WallpaperRepositoryImpl @Inject constructor(
     private val wallpaperDao = database.wallpaperDao()
     private val wallpaperQueueDao = database.wallpaperQueueDao()
     private val wallpaperCurrentDao = database.wallpaperCurrentDao()
+    private val wallpaperHistoryDao = database.wallpaperHistoryDao()
 
     override suspend fun getWallpaperById(wallpaperId: String): Wallpaper? =
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
@@ -95,8 +97,47 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperCurrentDao.getCurrentWallpaperFlow(albumId, screenType).map { it?.toDomainModel() }
 
     override suspend fun setCurrentWallpaper(albumId: String, screenType: ScreenType, wallpaperId: String) {
+        database.withTransaction {
+            val replaced = wallpaperCurrentDao.getCurrentWallpaperId(albumId, screenType)
+            if (replaced != null && replaced != wallpaperId) {
+                wallpaperHistoryDao.insert(WallpaperHistoryEntity(albumId = albumId, screenType = screenType, wallpaperId = replaced))
+                wallpaperHistoryDao.trim(albumId, screenType, HISTORY_SIZE)
+            }
+            upsertCurrent(albumId, screenType, wallpaperId)
+        }
+    }
+
+    override suspend fun getPreviousWallpaper(albumId: String, screenType: ScreenType): Wallpaper? =
+        wallpaperHistoryDao.getLatest(albumId, screenType)?.toDomainModel()
+
+    override suspend fun forgetPreviousWallpaper(albumId: String, screenType: ScreenType) {
+        wallpaperHistoryDao.deleteLatest(albumId, screenType)
+    }
+
+    override suspend fun stepBack(albumId: String, screenTypes: List<ScreenType>, wallpaperId: String) {
+        val history = screenTypes.first()
+        database.withTransaction {
+            wallpaperHistoryDao.deleteLatest(albumId, history)
+            for (screenType in screenTypes) {
+                wallpaperQueueDao.deleteQueueItem(albumId, screenType, wallpaperId)
+                wallpaperCurrentDao.getCurrentWallpaperId(albumId, screenType)
+                    ?.let { wallpaperQueueDao.restoreQueueItem(albumId, screenType, it) }
+                upsertCurrent(albumId, screenType, wallpaperId)
+                if (screenType != history) {
+                    wallpaperHistoryDao.clear(albumId, screenType)
+                    wallpaperHistoryDao.copy(albumId, history, screenType)
+                }
+            }
+        }
+    }
+
+    private suspend fun upsertCurrent(albumId: String, screenType: ScreenType, wallpaperId: String) {
         wallpaperCurrentDao.upsertCurrentWallpaper(
             WallpaperCurrentEntity(albumId = albumId, screenType = screenType, wallpaperId = wallpaperId)
         )
+    }
+
+    private companion object {
+        const val HISTORY_SIZE = 50
     }
 }

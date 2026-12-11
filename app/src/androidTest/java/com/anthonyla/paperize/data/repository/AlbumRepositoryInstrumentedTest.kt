@@ -355,6 +355,37 @@ class AlbumRepositoryInstrumentedTest {
         }
     }
 
+    @Test fun steppingBackRestoresTheReplacedWallpaperAndKeepsTheRestoredOneOutOfTheQueue() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        addImages(listOf("a", "b", "c").map { testWallpaper(it, "album", uri = "content://$it") })
+        repeat(4) {
+            val shown = checkNotNull(wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false))
+            wallpapers.setCurrentWallpaper("album", ScreenType.HOME, shown.id)
+        }
+        assertEquals("c", wallpapers.getPreviousWallpaper("album", ScreenType.HOME)?.id)
+
+        wallpapers.stepBack("album", listOf(ScreenType.HOME), "c")
+        assertEquals("c", wallpapers.getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
+        assertEquals("b", wallpapers.getPreviousWallpaper("album", ScreenType.HOME)?.id)
+        assertEquals(listOf("a", "b"), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
+    }
+
+    @Test fun synchronizedSteppingBackLeavesLockWithHomesHistory() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        addImages(listOf("a", "b", "c").map { testWallpaper(it, "album", uri = "content://$it") })
+        listOf("a", "b", "c").forEach { wallpapers.setCurrentWallpaper("album", ScreenType.HOME, it) }
+        listOf("c", "a").forEach { wallpapers.setCurrentWallpaper("album", ScreenType.LOCK, it) }
+
+        wallpapers.stepBack("album", listOf(ScreenType.HOME, ScreenType.LOCK), "b")
+        for (screen in listOf(ScreenType.HOME, ScreenType.LOCK)) {
+            assertEquals("b", wallpapers.getCurrentWallpaperFlow("album", screen).first()?.id)
+            assertEquals("a", wallpapers.getPreviousWallpaper("album", screen)?.id)
+        }
+
+        repeat(60) { wallpapers.setCurrentWallpaper("album", ScreenType.HOME, if (it % 2 == 0) "c" else "b") }
+        assertEquals("a", wallpapers.getPreviousWallpaper("album", ScreenType.LOCK)?.id)
+    }
+
     private suspend fun addImages(images: List<Wallpaper>) = albums.addWallpapersToAlbum("album", images) { _, _ -> }
 
     private suspend fun addFolder(images: List<Wallpaper>) =

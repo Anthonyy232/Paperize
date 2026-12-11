@@ -42,7 +42,7 @@ Paperize is an Android app that changes your home and lock screen wallpaper on a
 3. In **Wallpaper**, turn on **Lock**, **Home** or both, pick an album for each, and set the time interval: from 15 minutes to 30 days, one for both screens or one each with **Individual Scheduling**. Wallpapers go in order unless **Shuffle** is on.
 4. Leave the rest to Paperize. **Wallpaper changing** pauses and resumes the schedule without clearing your albums. If changes arrive late, exempt Paperize from **Battery Optimization** in Settings.
 
-To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile, or the shortcut you get by long-pressing the app icon. Tap the bin under a wallpaper in **Current Wallpapers** to take it out of its album and move on.
+To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile, or the shortcut you get by long-pressing the app icon. In static mode, the **Previous wallpaper** tile goes back through the last 50 wallpapers, and changing again returns to the one you left. Tap the bin under a wallpaper in **Current Wallpapers** to take it out of its album and move on.
 
 ## Albums and effects
 
