@@ -46,6 +46,7 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.MIN_LIVE_INTERVAL_MINUTES
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.presentation.common.components.AlbumCover
@@ -53,6 +54,8 @@ import com.anthonyla.paperize.presentation.common.components.SettingSwitchItem
 import com.anthonyla.paperize.presentation.common.components.SettingText
 import com.anthonyla.paperize.presentation.common.components.SettingsGroup
 import com.anthonyla.paperize.presentation.common.components.SettingsRow
+import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
+import com.anthonyla.paperize.presentation.common.components.labelRes
 import com.anthonyla.paperize.presentation.common.theme.AppIconSizes
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
@@ -77,6 +80,9 @@ fun WallpaperScreen(
 ) {
     var albumPickerScreen by rememberSaveable { mutableStateOf<ScreenType?>(null) }
     var showEmptyAlbumWarning by rememberSaveable { mutableStateOf(false) }
+    var showRotationOrderPicker by rememberSaveable { mutableStateOf(false) }
+    // null rotates in album order, which is the order added
+    val rotationOrder = scheduleSettings.rotationOrder ?: SortOption.DATE_ADDED_ASC
 
     val homeEnabled = scheduleSettings.homeEnabled
     val lockEnabled = scheduleSettings.lockEnabled
@@ -218,6 +224,22 @@ fun WallpaperScreen(
                     onUpdateScheduleSettings { it.copy(shuffleEnabled = enabled) }
                 }
             )
+            if (!scheduleSettings.shuffleEnabled) {
+                SettingsRow(onClick = { showRotationOrderPicker = true }) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        SettingText(
+                            title = stringResource(R.string.rotation_order),
+                            description = stringResource(rotationOrder.labelRes),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
 
         if (hasAlbumSelected) {
@@ -362,6 +384,14 @@ fun WallpaperScreen(
                 }
             },
             onDismiss = { albumPickerScreen = null }
+        )
+    }
+
+    if (showRotationOrderPicker) {
+        SortBottomSheet(
+            selectedOption = rotationOrder,
+            onSortSelected = { order -> onUpdateScheduleSettings { it.copy(rotationOrder = order) } },
+            onDismiss = { showRotationOrderPicker = false }
         )
     }
 

@@ -10,6 +10,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.data.AppData
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.coroutineScope
@@ -58,7 +59,7 @@ class SettingsRepositoryInstrumentedTest {
                 enableGrayscale = false
             )
             val full = ScheduleSettings(
-                enableChanger = true, separateSchedules = true, shuffleEnabled = true,
+                enableChanger = true, separateSchedules = true, shuffleEnabled = true, rotationOrder = SortOption.NAME_DESC,
                 homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock", liveAlbumId = "live",
                 homeIntervalMinutes = 25, lockIntervalMinutes = 35, liveIntervalMinutes = 45,
                 scalingType = ScalingType.FIT, liveScalingType = ScalingType.NONE,

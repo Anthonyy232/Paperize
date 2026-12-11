@@ -6,6 +6,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import javax.inject.Inject
@@ -23,9 +24,9 @@ class WallpaperPreparer @Inject constructor(
     private val renderer: WallpaperRenderer
 ) {
     suspend operator fun invoke(albumId: String, screen: StaticScreen, settings: ScheduleSettings): PreparedWallpaper =
-        dequeueReadable(albumId, screen.screenType, settings.shuffleEnabled) { candidate ->
+        dequeueReadable(albumId, screen.screenType, settings.shuffleEnabled, settings.rotationOrder) { candidate ->
             render(candidate, screen, settings)?.let { bitmap ->
-                PreparedWallpaper(bitmap, candidate, screen, settings.shuffleEnabled)
+                PreparedWallpaper(bitmap, candidate, screen, settings.shuffleEnabled, settings.rotationOrder)
             }
         } ?: error("No readable wallpaper in album $albumId")
 
@@ -42,6 +43,7 @@ class WallpaperPreparer @Inject constructor(
         albumId: String,
         screenType: ScreenType,
         shuffle: Boolean,
+        order: SortOption?,
         open: suspend (Wallpaper) -> T?
     ): T? {
         val dequeued = mutableListOf<Wallpaper>()
@@ -51,7 +53,7 @@ class WallpaperPreparer @Inject constructor(
         try {
             repeat(MAX_WALLPAPER_LOAD_RETRIES) {
                 currentCoroutineContext().ensureActive()
-                val candidate = wallpaperRepository.getAndDequeueWallpaper(albumId, screenType, shuffle)
+                val candidate = wallpaperRepository.getAndDequeueWallpaper(albumId, screenType, shuffle, order)
                     ?: throw EmptyAlbumException()
                 dequeued += candidate
                 open(candidate)?.let { return it }
@@ -71,7 +73,8 @@ class WallpaperPreparer @Inject constructor(
         albumId = prepared.wallpaper.albumId,
         screen = screen,
         wallpaperId = prepared.wallpaper.id,
-        shuffle = prepared.shuffle
+        shuffle = prepared.shuffle,
+        order = prepared.order
     )
 
     suspend fun completeSpecific(
@@ -79,6 +82,7 @@ class WallpaperPreparer @Inject constructor(
         screen: StaticScreen,
         wallpaperId: String,
         shuffle: Boolean,
+        order: SortOption?,
         startSequenceHere: Boolean = false
     ) {
         val screenType = screen.screenType
@@ -89,13 +93,13 @@ class WallpaperPreparer @Inject constructor(
             }
 
         if (startSequenceHere && !shuffle) {
-            runCatchingCancellable { wallpaperRepository.startSequenceAfter(albumId, screenType, wallpaperId) }
+            runCatchingCancellable { wallpaperRepository.startSequenceAfter(albumId, screenType, wallpaperId, order) }
                 .onFailure { Log.w(TAG, "Could not continue the sequence from the picked wallpaper", it) }
             return
         }
 
         runCatchingCancellable {
-            wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId, shuffle)
+            wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId, shuffle, order)
         }.onFailure { Log.w(TAG, "Queue sync failed; it will rebuild on the next change", it) }
     }
 

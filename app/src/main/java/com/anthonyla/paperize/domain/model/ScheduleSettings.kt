@@ -12,6 +12,7 @@ data class ScheduleSettings(
     val enableChanger: Boolean = false,
     val separateSchedules: Boolean = false,
     val shuffleEnabled: Boolean = false,
+    val rotationOrder: SortOption? = null,
     val homeEnabled: Boolean = false,
     val lockEnabled: Boolean = false,
     val homeAlbumId: String? = null,

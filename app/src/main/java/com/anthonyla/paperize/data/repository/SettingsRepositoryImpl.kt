@@ -12,6 +12,7 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import javax.inject.Inject
@@ -34,6 +35,7 @@ private val WALLPAPER_MODE = stringPreferencesKey("wallpaper_mode")
 private val ENABLE_CHANGER = booleanPreferencesKey("enable_changer")
 private val SEPARATE_SCHEDULES = booleanPreferencesKey("separate_schedules")
 private val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
+private val ROTATION_ORDER = stringPreferencesKey("rotation_order")
 private val HOME_ENABLED = booleanPreferencesKey("home_enabled")
 private val LOCK_ENABLED = booleanPreferencesKey("lock_enabled")
 private val HOME_ALBUM_ID = stringPreferencesKey("home_album_id")
@@ -128,6 +130,7 @@ class SettingsRepositoryImpl @Inject constructor(
         this[ENABLE_CHANGER] = settings.enableChanger
         this[SEPARATE_SCHEDULES] = settings.separateSchedules
         this[SHUFFLE_ENABLED] = settings.shuffleEnabled
+        setOrRemove(ROTATION_ORDER, settings.rotationOrder?.name)
         this[HOME_ENABLED] = settings.homeEnabled
         this[LOCK_ENABLED] = settings.lockEnabled
         setOrRemove(HOME_ALBUM_ID, settings.homeAlbumId)
@@ -156,6 +159,7 @@ class SettingsRepositoryImpl @Inject constructor(
             enableChanger = prefs[ENABLE_CHANGER] ?: defaults.enableChanger,
             separateSchedules = prefs[SEPARATE_SCHEDULES] ?: defaults.separateSchedules,
             shuffleEnabled = prefs[SHUFFLE_ENABLED] ?: defaults.shuffleEnabled,
+            rotationOrder = SortOption.entries.find { it.name == prefs[ROTATION_ORDER] },
             homeEnabled = prefs[HOME_ENABLED] ?: defaults.homeEnabled,
             lockEnabled = prefs[LOCK_ENABLED] ?: defaults.lockEnabled,
             homeAlbumId = prefs[HOME_ALBUM_ID],
