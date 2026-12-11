@@ -66,6 +66,9 @@ class SettingsCoordinator @Inject constructor(
         if (previous.shuffleEnabled != updated.shuffleEnabled) {
             runCatchingCancellable { wallpaperRepository.clearAllQueues() }
                 .onFailure { Log.w(TAG, "Could not clear queues after shuffle change", it) }
+        } else if (previous.rotationOrder != updated.rotationOrder && !updated.shuffleEnabled) {
+            runCatchingCancellable { wallpaperRepository.reorderQueues(updated.rotationOrder) }
+                .onFailure { Log.w(TAG, "Could not reorder queues", it) }
         }
         if (updated.hasSchedulingChanges(previous)) {
             val changedIntervals = ScreenType.entries.filter { updated.intervalMinutes(it) != previous.intervalMinutes(it) }

@@ -109,7 +109,9 @@ class WallpaperController @Inject constructor(
             val bitmap = renderOrThrow(wallpaper, target.first(), settings)
             applyBitmap(bitmap, target) {
                 target.forEach {
-                    prepare.completeSpecific(wallpaper.albumId, it, wallpaper.id, settings.shuffleEnabled, startSequenceHere)
+                    prepare.completeSpecific(
+                        wallpaper.albumId, it, wallpaper.id, settings.shuffleEnabled, settings.rotationOrder, startSequenceHere
+                    )
                 }
             }
             WallpaperChangeOutcome(changed = true)

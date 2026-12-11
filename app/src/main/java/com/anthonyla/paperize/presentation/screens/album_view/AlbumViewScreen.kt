@@ -24,13 +24,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.presentation.common.components.AddAlbumAnimatedFab
 import com.anthonyla.paperize.presentation.common.components.ConfirmDialog
 import com.anthonyla.paperize.presentation.common.components.EmptyCollection
 import com.anthonyla.paperize.presentation.common.components.SnackbarMessageEffect
 import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
-import com.anthonyla.paperize.presentation.common.components.SortOption
 import com.anthonyla.paperize.presentation.common.components.WallpaperGrid
 import com.anthonyla.paperize.presentation.common.components.WallpaperItem
 import com.anthonyla.paperize.presentation.common.components.wallpaperGridItem

@@ -140,7 +140,9 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
             return try {
                 val loader = withContext(Dispatchers.IO) {
-                    wallpaperPreparer.dequeueReadable(albumId, ScreenType.LIVE, settings.shuffleEnabled) { candidate ->
+                    wallpaperPreparer.dequeueReadable(
+                        albumId, ScreenType.LIVE, settings.shuffleEnabled, settings.rotationOrder
+                    ) { candidate ->
                         val uri = candidate.uri.toUri()
                         if (isReadable(uri)) {
                             currentWallpaper = candidate

@@ -35,11 +35,11 @@ class WallpaperPreparerInstrumentedTest {
         insertOrderedWallpapers(5)
         suspend fun next() = dequeue(shuffle = false).id
 
-        preparer.completeSpecific("album", StaticScreen.HOME, "3", shuffle = false, startSequenceHere = true)
+        preparer.completeSpecific("album", StaticScreen.HOME, "3", shuffle = false, order = null, startSequenceHere = true)
         assertEquals("3", wallpapers.getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
         assertEquals(listOf("4", "5", "1"), List(3) { next() })
 
-        preparer.completeSpecific("album", StaticScreen.HOME, "5", shuffle = false, startSequenceHere = true)
+        preparer.completeSpecific("album", StaticScreen.HOME, "5", shuffle = false, order = null, startSequenceHere = true)
         assertEquals("1", next())
     }
 
@@ -52,7 +52,7 @@ class WallpaperPreparerInstrumentedTest {
         preparer.restore(prepared(testWallpaper("1", "album"), shuffle = false))
         assertEquals("1", next())
 
-        assertNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
+        assertNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle = false, order = null) { null })
         assertEquals((2..count).map { "$it" }, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
     }
 
@@ -98,8 +98,8 @@ class WallpaperPreparerInstrumentedTest {
     }
 
     private suspend fun dequeue(shuffle: Boolean) =
-        checkNotNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle) { it })
+        checkNotNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle, null) { it })
 
     private fun prepared(wallpaper: Wallpaper, shuffle: Boolean) =
-        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, StaticScreen.HOME, shuffle)
+        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, StaticScreen.HOME, shuffle, null)
 }

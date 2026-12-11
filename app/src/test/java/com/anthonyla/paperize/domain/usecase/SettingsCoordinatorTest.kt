@@ -3,6 +3,7 @@ package com.anthonyla.paperize.domain.usecase
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
@@ -282,6 +283,17 @@ class SettingsCoordinatorTest {
         coVerify(exactly = 0) { wallpapers.clearAllQueues() }
 
         coordinator.updateScheduleSettings { it.copy(shuffleEnabled = !it.shuffleEnabled) }
+        coVerify(exactly = 1) { wallpapers.clearAllQueues() }
+    }
+
+    @Test fun `a new order reorders the queues, but not while shuffle is on`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        coordinator.updateScheduleSettings { it.copy(rotationOrder = SortOption.NAME_ASC) }
+        coVerify(exactly = 1) { wallpapers.reorderQueues(SortOption.NAME_ASC) }
+
+        coordinator.updateScheduleSettings { it.copy(shuffleEnabled = true) }
+        coordinator.updateScheduleSettings { it.copy(rotationOrder = null) }
+        coVerify(exactly = 1) { wallpapers.reorderQueues(any()) }
         coVerify(exactly = 1) { wallpapers.clearAllQueues() }
     }
 }

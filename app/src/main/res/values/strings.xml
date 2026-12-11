@@ -96,6 +96,7 @@
   <string name="adaptive_brightness">Adaptive Brightness</string>
   <string name="adjust_brightness_based_on_mode">Adjust brightness based on dark/light mode</string>
   <string name="randomly_shuffle_the_wallpapers">Randomly shuffle the wallpapers</string>
+  <string name="rotation_order">Rotation Order</string>
   <string name="changing_wallpaper">Changing wallpaper…</string>
   <string name="add_wallpapers">Add wallpapers</string>
   <string name="select_album">Select album</string>

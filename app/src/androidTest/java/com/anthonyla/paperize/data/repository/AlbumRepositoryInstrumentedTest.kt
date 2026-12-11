@@ -148,23 +148,23 @@ class AlbumRepositoryInstrumentedTest {
         addImages((1..8).map {
             testWallpaper("image-$it", "album", uri = "content://image-$it")
         })
-        val home = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, true) }
-        val lock = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, true) }
+        val home = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, true, null) }
+        val lock = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, true, null) }
         assertEquals(home.await(), lock.await())
         val expected = db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME)
         assertEquals(7, expected.toSet().size)
         assertEquals(expected, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
-        wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected.first(), true)
+        wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected.first(), true, null)
         assertEquals(expected.drop(1), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
     }
 
     @Test fun dequeuingRefillsAClearedQueueAndFindsNothingOnlyInAnEmptyAlbum() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-        assertNull(wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false))
+        assertNull(wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false, null))
         addImages(listOf(testWallpaper("image", "album")))
 
         wallpapers.clearAllQueues()
-        assertEquals("image", wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)?.id)
+        assertEquals("image", wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false, null)?.id)
     }
 
     @Test fun syncFolderWallpapersRemovesOnlyThatFoldersMissingFilesAndAddsNewOnes() = runBlocking {
@@ -311,7 +311,7 @@ class AlbumRepositoryInstrumentedTest {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         addFolder((1..2).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") })
         albums.removeWallpaper("image-2")
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false, null)
         wallpapers.setCurrentWallpaper("album", ScreenType.HOME, "image-1")
 
         albums.deleteAlbum("album")
@@ -337,8 +337,8 @@ class AlbumRepositoryInstrumentedTest {
     @Test fun aRemovedImageLeavesEveryQueueAndStopsBeingCurrent() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         addImages((1..3).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", displayOrder = it) })
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, false)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false, null)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, false, null)
         wallpapers.setCurrentWallpaper("album", ScreenType.LOCK, "image-2")
 
         albums.removeWallpapersFromAlbum("album", listOf("image-2"))

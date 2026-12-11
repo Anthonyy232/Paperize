@@ -30,4 +30,7 @@ interface WallpaperDao {
 
     @Query("SELECT id FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id")
     suspend fun getOrderedWallpaperIdsByAlbum(albumId: String): List<String>
+
+    @Query("SELECT * FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id")
+    suspend fun getOrderedWallpapersByAlbum(albumId: String): List<WallpaperEntity>
 }
