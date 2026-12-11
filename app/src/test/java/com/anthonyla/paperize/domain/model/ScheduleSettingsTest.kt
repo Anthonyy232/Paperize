@@ -4,6 +4,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduleSettingsTest {
@@ -53,6 +54,16 @@ class ScheduleSettingsTest {
             assertEquals("$settings", screens.isNotEmpty(), settings.isRotating(WallpaperMode.STATIC))
             assertFalse(settings.copy(enableChanger = false).isRotating(WallpaperMode.STATIC))
         }
+    }
+
+    @Test
+    fun `only rotation the live engine can't time while visible runs in the background`() {
+        val static = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        val live = ScheduleSettings(enableChanger = true, liveAlbumId = "a")
+        assertTrue(static.runsInBackground(WallpaperMode.STATIC))
+        assertFalse(static.copy(enableChanger = false).runsInBackground(WallpaperMode.STATIC))
+        assertFalse(live.copy(liveIntervalMinutes = MIN_INTERVAL_MINUTES - 1).runsInBackground(WallpaperMode.LIVE))
+        assertTrue(live.copy(liveIntervalMinutes = MIN_INTERVAL_MINUTES).runsInBackground(WallpaperMode.LIVE))
     }
 
     @Test

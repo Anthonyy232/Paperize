@@ -182,6 +182,7 @@
   <string name="album_name_exists_error">Album with this name already exists</string>
   <string name="battery_optimization">Battery Optimization</string>
   <string name="battery_optimization_description">Disable battery optimization to ensure reliable wallpaper changes in the background.</string>
+  <string name="changes_may_arrive_late">Changes may arrive late</string>
   <string name="check_status">Check Status</string>
   <string name="ignoring">Ignoring (Recommended)</string>
   <string name="optimizing">Optimizing (May delay changes)</string>
