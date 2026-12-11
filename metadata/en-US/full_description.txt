@@ -8,7 +8,7 @@ Effects: brightness, blur, vignette and a gray filter, each with a strength slid
 
 Live wallpaper mode: instead of ordinary static wallpapers, Paperize can run as a live wallpaper that crossfades between images, changes on a double tap or when the screen turns off, moves with your home-screen pages (parallax), and allows intervals down to 1 minute.
 
-Change now: skip to the next wallpaper from the app, a Quick Settings tile or the app icon shortcut.
+Change now: skip to the next wallpaper from the app, the Next wallpaper Quick Settings tile or the app icon shortcut. The Pause changes tile turns wallpaper changing off and on.
 
 Formats: JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF and TIFF.
 
