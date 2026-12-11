@@ -23,6 +23,7 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 fun AddAlbumDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
+    onAddSubfolders: () -> Unit,
     errorMessage: String?,
     isSaving: Boolean
 ) {
@@ -47,6 +48,9 @@ fun AddAlbumDialog(
                     } else null,
                     modifier = Modifier.fillMaxWidth()
                 )
+                TextButton(onClick = onAddSubfolders, enabled = !isSaving) {
+                    Text(stringResource(R.string.add_subfolder_albums))
+                }
             }
         },
         confirmButton = {

@@ -11,7 +11,9 @@ import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.presentation.common.ImportProgress
 import com.anthonyla.paperize.presentation.common.launchBusy
+import com.anthonyla.paperize.presentation.common.launchImport
 import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,7 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 class AlbumViewViewModel @Inject constructor(
@@ -78,20 +79,7 @@ class AlbumViewViewModel @Inject constructor(
         if (importJob?.isCompleted == false || _isDeleting.value) return
         _message.value = null
         _importProgress.value = initialProgress
-        importJob = viewModelScope.launch {
-            runCatchingCancellable { block() }
-                .onSuccess { added -> if (!added) _message.value = R.string.import_already_added }
-                .onFailure { e ->
-                    Log.e(TAG, "Import failed", e)
-                    _message.value = if (e is SecurityException) {
-                        R.string.import_permission_error
-                    } else {
-                        R.string.import_failed
-                    }
-                }
-        }.also { job ->
-            job.invokeOnCompletion { _importProgress.value = ImportProgress.Idle }
-        }
+        importJob = launchImport(_importProgress, _message, R.string.import_already_added, block)
     }
 
     fun cancelImport() { importJob?.cancel() }

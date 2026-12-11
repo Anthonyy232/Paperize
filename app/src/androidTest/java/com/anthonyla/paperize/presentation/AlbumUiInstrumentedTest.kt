@@ -35,6 +35,7 @@ import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.MIN_INTERVAL_MINUTES
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.presentation.common.ImportProgress
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
@@ -154,11 +155,11 @@ class AlbumUiInstrumentedTest {
         var attempts = 0
         compose.setContent {
             PaperizeTheme(DarkMode.LIGHT, false) {
-                LibraryScreen(emptyList(), {}, { name ->
+                LibraryScreen(emptyList(), ImportProgress.Idle, {}, { name ->
                     assertEquals("Mountains", name)
                     attempts++
                     if (attempts == 1) pending.await() else null
-                })
+                }, {}, {})
             }
         }
         compose.onNodeWithContentDescription(context.getString(R.string.add_album)).performClick()

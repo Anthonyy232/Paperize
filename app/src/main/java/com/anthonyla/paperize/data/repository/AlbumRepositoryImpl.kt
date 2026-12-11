@@ -76,6 +76,23 @@ class AlbumRepositoryImpl @Inject constructor(
         true
     }
 
+    override suspend fun addFolderAlbums(
+        folders: List<Folder>,
+        onProgress: (saved: Int, total: Int) -> Unit
+    ) = database.withTransaction {
+        val total = folders.sumOf { it.wallpapers.size }
+        var saved = 0
+        folders.forEach { folder ->
+            albumDao.insertAlbum(AlbumEntity(id = folder.albumId, name = folder.name, coverUri = null))
+            folderDao.insertFolder(folder.toEntity())
+            insertNewWallpapers(folder.albumId, folder.id, folder.wallpapers) { inFolder, _ ->
+                onProgress(saved + inFolder, total)
+            }
+            saved += folder.wallpapers.size
+            refreshAlbum(folder.albumId)
+        }
+    }
+
     override suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<Wallpaper>) {
         // Empty can also mean an unavailable provider: check each image
         if (completeScan.isEmpty()) return pruneMissingFolderImages(folderId)

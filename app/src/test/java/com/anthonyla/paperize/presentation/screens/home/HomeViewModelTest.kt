@@ -1,6 +1,7 @@
 package com.anthonyla.paperize.presentation.screens.home
 
 import android.util.Log
+import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -10,17 +11,21 @@ import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.usecase.CreateAlbumUseCase
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.ViewModelTestRule
+import com.anthonyla.paperize.presentation.common.ImportProgress
 import com.anthonyla.paperize.testAlbumSummary
 import com.anthonyla.paperize.testWallpaper
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -43,6 +48,7 @@ class HomeViewModelTest {
     private val albums = mockk<AlbumRepository>()
     private val wallpapers = mockk<WallpaperRepository>(relaxed = true)
     private val createAlbum = mockk<CreateAlbumUseCase>()
+    private val imports = mockk<ImportWallpapersUseCase>()
     private val coordinator = mockk<SettingsCoordinator>(relaxed = true)
     private val actions = mockk<WallpaperActions>(relaxed = true)
     private val stored = MutableStateFlow(ScheduleSettings(homeEnabled = true, homeAlbumId = "old"))
@@ -55,7 +61,7 @@ class HomeViewModelTest {
         every { settings.getScheduleSettingsFlow() } returns stored
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
         every { wallpapers.getCurrentWallpaperFlow(any(), any()) } returns flowOf(null)
-        viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, coordinator, actions)
+        viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, imports, coordinator, actions)
         viewModelRule.store.put("home", viewModel)
     }
 
@@ -124,13 +130,28 @@ class HomeViewModelTest {
         verify { actions.change(ScreenType.BOTH) }
     }
 
+    @Test fun `subfolder import runs one at a time and says when nothing was new`() = runTest {
+        val added = CompletableDeferred<Boolean>()
+        coEvery { imports.addSubfolderAlbums("tree", any(), any()) } coAnswers { added.await() }
+        viewModel.addSubfolderAlbums("tree")
+        viewModel.addSubfolderAlbums("tree")
+        runCurrent()
+        assertEquals(ImportProgress.Scanning(0), viewModel.importProgress.value)
+
+        added.complete(false)
+        advanceUntilIdle()
+        assertEquals(ImportProgress.Idle, viewModel.importProgress.value)
+        assertEquals(R.string.import_no_new_subfolders, viewModel.message.value)
+        coVerify(exactly = 1) { imports.addSubfolderAlbums(any(), any(), any()) }
+    }
+
     @Test fun `a failed write is logged and the next one still runs`() = runTest {
         val failure = IOException("Disk full")
         coEvery { coordinator.reconcileOnOpen() } throws failure
         coEvery { coordinator.selectAlbum(any(), any()) } throws failure
         coEvery { coordinator.setChangerEnabled(any()) } throws failure
         coEvery { coordinator.updateScheduleSettings(any()) } throws failure
-        val viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, coordinator, actions)
+        val viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, imports, coordinator, actions)
         viewModelRule.store.put("failing", viewModel)
         viewModel.selectAlbum(ScreenType.HOME, null)
         viewModel.setChangerEnabled(true)

@@ -1,4 +1,4 @@
-package com.anthonyla.paperize.presentation.screens.album_view.components
+package com.anthonyla.paperize.presentation.common.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.presentation.common.ImportProgress
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
-import com.anthonyla.paperize.presentation.screens.album_view.ImportProgress
 
 @Composable
 fun ImportProgressDialog(progress: ImportProgress, onCancel: () -> Unit) {
