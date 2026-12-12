@@ -16,7 +16,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 1.0625rem/1.55
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: 0.2em; }
 a:hover { color: var(--accent); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 h1, h2 { margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -0.01em; line-height: 1; text-wrap: balance; }
 h1 i, h2 i { color: var(--accent); }
 p { margin: 0; text-wrap: pretty; }
@@ -33,9 +33,14 @@ nav a { text-decoration: none; padding-block: 0.5rem; }
 
 .hero { padding-top: clamp(2rem, 6vw, 4.5rem); text-align: center; }
 .hero h1 { font-size: clamp(3.25rem, 11vw, 7.5rem); }
-.lede { max-width: 34rem; margin: 1.5rem auto 0; font-size: clamp(1.1rem, 2.2vw, 1.3rem); color: var(--muted); }
+.lede { max-width: 34rem; margin: 1.5rem auto 0; font-size: clamp(1.1rem, 2.2vw, 1.3rem); color: var(--muted); line-height: 1.45; }
 .install { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin: 2rem 0 0; padding: 0; list-style: none; }
-.install a { display: block; padding: 0.8rem 1.4rem; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; text-decoration: none; }
+.install a {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 3rem; padding: 0.5rem 1.5rem;
+  border: 1px solid var(--line); border-radius: 999px;
+  font-size: 1rem; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none;
+}
 .install a:hover { border-color: var(--accent); }
 .install .primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .install .primary:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
@@ -48,12 +53,12 @@ nav a { text-decoration: none; padding-block: 0.5rem; }
 .hero .stage { display: flex; justify-content: center; align-items: center; gap: clamp(0.75rem, 4vw, 3rem); margin-top: clamp(2.5rem, 6vw, 4rem); padding: clamp(1.25rem, 4vw, 2.5rem); }
 .hero .phone { width: min(29%, 15rem); }
 
-.features { display: grid; gap: 1.25rem; padding-block: 1.25rem; }
+.features { display: grid; gap: 1.25rem; padding-block: clamp(3rem, 8vw, 6rem) 0; }
 .feature { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1.75rem; }
 .feature > div:first-child { padding: 1rem clamp(0.5rem, 3vw, 2.5rem); }
 .num { font: 500 0.9rem ui-monospace, 'Cascadia Code', monospace; color: var(--muted); }
-.feature h2 { margin-top: 0.75rem; font-size: clamp(2.5rem, 5.5vw, 4rem); }
-.feature p { margin-top: 1.1rem; color: var(--muted); }
+.feature h2 { margin-top: 0.875rem; font-size: clamp(2.5rem, 5.5vw, 4rem); }
+.feature p { margin-top: 1.25rem; color: var(--muted); }
 .feature .stage { display: flex; justify-content: center; align-items: center; gap: clamp(0.75rem, 3vw, 1.5rem); padding: clamp(1.25rem, 4vw, 2.5rem); }
 .feature .phone { width: min(44%, 14rem); }
 
@@ -79,4 +84,8 @@ footer ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padd
 @media (max-width: 46rem) {
   .feature { grid-template-columns: 1fr; padding: 1rem; }
   nav a.wide { display: none; }
+}
+
+@media (max-width: 35rem) {
+  .install li, .install a { width: 100%; }
 }
