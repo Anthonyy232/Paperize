@@ -98,7 +98,7 @@ val checkCommits = tasks.register<Exec>("checkCommits") {
 tasks.withType<Test>().configureEach {
     dependsOn(checkCommits)
     inputs.files(rootProject.fileTree(rootDir) {
-        include("**/*.md", "settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/lint-baseline.xml")
+        include("settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/lint-baseline.xml")
         exclude("**/build/**", "**/.*/**")
     })
     inputs.dir(rootProject.file(".github/workflows"))

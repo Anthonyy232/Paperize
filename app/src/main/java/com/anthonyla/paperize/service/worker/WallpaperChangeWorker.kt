@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -43,7 +44,9 @@ class WallpaperChangeWorker @AssistedInject constructor(
     }
 
     companion object {
-        const val KEY_SCREEN_TYPE = "screen_type"
+        internal fun inputFor(screen: ScreenType) = workDataOf(KEY_SCREEN_TYPE to screen.name)
+
+        private const val KEY_SCREEN_TYPE = "screen_type"
         private const val TAG = "WallpaperChangeWorker"
         private const val MAX_RETRY_ATTEMPTS = 3
     }

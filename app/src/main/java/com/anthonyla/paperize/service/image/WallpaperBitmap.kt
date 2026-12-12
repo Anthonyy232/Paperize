@@ -36,7 +36,7 @@ private const val BACKDROP_MAX_SIZE = 64
 private const val BACKDROP_BLUR_PERCENT = 25
 
 private const val VIGNETTE_DIVISOR = 150f
-private const val VIGNETTE_MIN_RADIUS = 1f  // guards against zero-radius RadialGradient crash
+private const val VIGNETTE_MIN_RADIUS = 1f
 private const val VIGNETTE_INNER_ALPHA = 0.1f
 private const val VIGNETTE_OUTER_ALPHA = 0.8f
 private val VIGNETTE_GRADIENT_POSITIONS = floatArrayOf(0f, 0.7f, 1f)

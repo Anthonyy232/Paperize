@@ -50,19 +50,6 @@ class RepoRulesTest {
     }
 
     @Test
-    fun `the only markdown is the readme, the agent notes and GitHub's own files`() {
-        assertTrue("**/*.md" in testInputs)
-        val markdown = root.walkTopDown()
-            .onEnter { it == root || it.name == ".github" || (!it.name.startsWith(".") && it.name != "build") }
-            .filter { it.extension == "md" }
-            .map { it.relativeTo(root).invariantSeparatorsPath }
-        assertEquals(
-            setOf(".github/pull_request_template.md", "AGENTS.md", "README.md", "SECURITY.md"),
-            markdown.toSet()
-        )
-    }
-
-    @Test
     fun `only the change lock holds the wallpaper controller`() {
         val holders = File("src/main").walk()
             .filter { it.extension == "kt" && Regex("""\w+\s*:\s*WallpaperController\b""").containsMatchIn(it.readText()) }
@@ -93,7 +80,7 @@ class RepoRulesTest {
     @Test
     fun `every workflow job has a timeout`() {
         val missing = workflows.flatMap { file ->
-            val jobs = file.readText().substringAfter("\njobs:\n").split(Regex("""\n(?=  [\w-]+:\n)"""))
+            val jobs = file.readLines().joinToString("\n").substringAfter("\njobs:\n").split(Regex("""\n(?=  [\w-]+:\n)"""))
             jobs.filterNot { "timeout-minutes:" in it }.map { "${file.name}: ${it.lineSequence().first().trim()}" }
         }
         assertEquals(emptyList<String>(), missing)

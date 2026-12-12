@@ -36,9 +36,7 @@ class WallpaperBitmapInstrumentedTest {
         val image = createJpeg(width = 1, height = 1000)
         val uri = Uri.fromFile(image)
         for (scaling in listOf(ScalingType.FIT, ScalingType.NONE)) {
-            val live = ContentUriImageLoader(
-                context.contentResolver, uri, scaling
-            ).load(20, 20)
+            val live = ContentUriImageLoader(context.contentResolver, uri).load(20, 20, scaling)
             assertNotNull(live)
             assertEquals(1, live?.width)
             assertEquals(if (scaling == ScalingType.FIT) 20 else 40, live?.height)
@@ -63,9 +61,7 @@ class WallpaperBitmapInstrumentedTest {
         val uri = Uri.fromFile(image)
 
         val static = retrieveBitmap(context, uri, 64, 64, ScalingType.FILL, false, false)
-        val live = ContentUriImageLoader(
-            context.contentResolver, uri, ScalingType.FILL
-        ).load(64, 64)
+        val live = ContentUriImageLoader(context.contentResolver, uri).load(64, 64, ScalingType.FILL)
 
         assertNotNull(static)
         assertNotNull(live)

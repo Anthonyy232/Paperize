@@ -6,6 +6,7 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.platform.RotationScheduler
+import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -48,7 +49,7 @@ class SettingsCoordinator @Inject constructor(
     suspend fun setChangerEnabled(enabled: Boolean): Boolean = runEditUncancellable {
         val mode = settingsRepository.getWallpaperMode()
         val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled).stoppedIfIdle(mode) }
-        scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true, runNewJobsNow = true)
+        scheduler.updateSchedules(settings, mode, ScheduleUpdate.ChangerToggled)
         settings.isRotating(mode) && mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive()
     }
 
@@ -68,8 +69,8 @@ class SettingsCoordinator @Inject constructor(
                 .onFailure { Log.w(TAG, "Could not clear queues after shuffle change", it) }
         }
         if (updated.hasSchedulingChanges(previous)) {
-            val changedIntervals = ScreenType.entries.filter { updated.intervalMinutes(it) != previous.intervalMinutes(it) }
-            scheduler.updateSchedules(updated, mode, resetCountdowns = changedIntervals.toSet())
+            val changedIntervals = ScreenType.entries.filterTo(mutableSetOf()) { updated.intervalMinutes(it) != previous.intervalMinutes(it) }
+            scheduler.updateSchedules(updated, mode, ScheduleUpdate.Edit(changedIntervals))
         }
         if (updated.hasDisplayChanges(previous) && updated.isRotating(mode) && mode == WallpaperMode.STATIC) {
             actions.reapplyEffects()
@@ -87,7 +88,7 @@ class SettingsCoordinator @Inject constructor(
             val current = if (replaced && it.isRotating(mode)) it.withAlbumId(ScreenType.LIVE, null) else it
             current.stoppedIfIdle(mode)
         }
-        scheduler.updateSchedules(settings, mode, onlyIfNotScheduled = true)
+        scheduler.updateSchedules(settings, mode, ScheduleUpdate.Resume)
     }
 
     suspend fun resetData(mode: WallpaperMode?) = runEditUncancellable {

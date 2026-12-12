@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.WallpaperCurrentEntity
+import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
@@ -25,8 +26,8 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
 
     override suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper? =
-        withFilledQueue(albumId, screenType, shuffle) {
-            val next = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: return@withFilledQueue null
+        withFilledQueue(albumId, screenType, shuffle) { next ->
+            if (next == null) return@withFilledQueue null
             wallpaperQueueDao.deleteQueueItem(albumId, screenType, next.id)
             next.toDomainModel()
         }
@@ -54,14 +55,16 @@ class WallpaperRepositoryImpl @Inject constructor(
         albumId: String,
         screenType: ScreenType,
         shuffle: Boolean,
-        edit: suspend () -> T
+        edit: suspend (WallpaperEntity?) -> T
     ): T = database.withTransaction {
-        fillQueueIfEmpty(albumId, screenType, shuffle)
-        edit()
+        val head = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: run {
+            fillQueue(albumId, screenType, shuffle)
+            wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType)
+        }
+        edit(head)
     }
 
-    private suspend fun fillQueueIfEmpty(albumId: String, screenType: ScreenType, shuffle: Boolean) {
-        if (wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) != null) return
+    private suspend fun fillQueue(albumId: String, screenType: ScreenType, shuffle: Boolean) {
         val otherScreen = if (shuffle) when (screenType) {
             ScreenType.HOME -> ScreenType.LOCK
             ScreenType.LOCK -> ScreenType.HOME

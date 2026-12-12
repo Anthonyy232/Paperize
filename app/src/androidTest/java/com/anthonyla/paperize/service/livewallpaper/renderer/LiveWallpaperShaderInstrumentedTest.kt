@@ -181,8 +181,13 @@ class LiveWallpaperShaderInstrumentedTest {
             Canvas(this).drawRect(0f, 0f, SIZE * 2f, SIZE / 2f, Paint().apply { color = Color.RED })
         }
         createRendererSurface()
+        renderer.updateScalingType(ScalingType.STRETCH)
+        renderer.queueWallpaper(pngLoader(bitmap), skipCrossfade = true)
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE - 2)) > 200)
+
         renderer.updateScalingType(ScalingType.FIT)
-        renderer.queueWallpaper(pngLoader(bitmap, ScalingType.FIT), skipCrossfade = true)
         nextUpload().invoke()
 
         renderer.onDrawFrame(gl)
@@ -298,11 +303,11 @@ class LiveWallpaperShaderInstrumentedTest {
 
     private fun nextUpload() = checkNotNull(uploads.poll(5, TimeUnit.SECONDS))
 
-    private fun pngLoader(bitmap: Bitmap, scalingType: ScalingType = ScalingType.FILL): ContentUriImageLoader {
+    private fun pngLoader(bitmap: Bitmap): ContentUriImageLoader {
         val file = File.createTempFile("live-renderer", ".png", app.cacheDir).also(files::add)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
-        return ContentUriImageLoader(app.contentResolver, Uri.fromFile(file), scalingType)
+        return ContentUriImageLoader(app.contentResolver, Uri.fromFile(file))
     }
 
     private fun drawEffects(

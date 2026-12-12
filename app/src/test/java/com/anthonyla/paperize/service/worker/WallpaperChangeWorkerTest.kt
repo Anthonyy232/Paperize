@@ -43,7 +43,7 @@ class WallpaperChangeWorkerTest {
         val settingsRepository = mockk<SettingsRepository> { coEvery { getScheduleSettings() } returns settings }
         val controller = mockk<WallpaperController> { coEvery { change(ScreenType.HOME, settings) } returns outcome }
         val parameters = mockk<WorkerParameters>(relaxed = true) {
-            every { inputData } returns workDataOf(WallpaperChangeWorker.KEY_SCREEN_TYPE to ScreenType.HOME.name)
+            every { inputData } returns workDataOf("screen_type" to "HOME")
             every { runAttemptCount } returns attempt
         }
         val result = WallpaperChangeWorker(

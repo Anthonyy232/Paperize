@@ -8,6 +8,16 @@ import org.junit.Test
 
 class ScheduleSettingsTest {
     @Test
+    fun visibleTimerRequiresActiveLiveRotationBelowThePeriodicMinimum() {
+        val settings = ScheduleSettings(enableChanger = true, liveAlbumId = "a", liveIntervalMinutes = 14)
+        assertEquals(14, settings.visibleLiveInterval(WallpaperMode.LIVE))
+        assertEquals(null, settings.copy(liveIntervalMinutes = 15).visibleLiveInterval(WallpaperMode.LIVE))
+        assertEquals(null, settings.copy(enableChanger = false).visibleLiveInterval(WallpaperMode.LIVE))
+        assertEquals(null, settings.copy(liveAlbumId = null).visibleLiveInterval(WallpaperMode.LIVE))
+        assertEquals(null, settings.visibleLiveInterval(WallpaperMode.STATIC))
+    }
+
+    @Test
     fun `validation applies distinct static and live minimums and validates all screens`() {
         val effects = WallpaperEffects(
             darkenPercentage = 150, blurPercentage = -10, vignettePercentage = 101, grayscalePercentage = 101

@@ -4,6 +4,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.platform.RotationScheduler
+import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -91,7 +92,7 @@ class SettingsCoordinatorTest {
         ).forEach { (initial, restarted, edit) ->
             history += initial
             coordinator.updateScheduleSettings(edit)
-            verify { scheduler.updateSchedules(stored, mode, resetCountdowns = restarted) }
+            verify { scheduler.updateSchedules(stored, mode, ScheduleUpdate.Edit(restarted)) }
         }
     }
 
@@ -106,7 +107,7 @@ class SettingsCoordinatorTest {
             firstSaved.await()
             updated
         }
-        every { scheduler.updateSchedules(any(), any(), any(), any(), any()) } answers { scheduled += firstArg<ScheduleSettings>() }
+        every { scheduler.updateSchedules(any(), any(), any()) } answers { scheduled += firstArg<ScheduleSettings>() }
         launch { coordinator.reconcileOnOpen() }
         launch { coordinator.updateScheduleSettings { it.copy(homeIntervalMinutes = 45) } }
         launch { coordinator.setChangerEnabled(true) }
@@ -151,7 +152,7 @@ class SettingsCoordinatorTest {
         job = launch { coordinator.setChangerEnabled(false) }
         job.join()
         assertFalse(stored.enableChanger)
-        verify { scheduler.updateSchedules(stored, mode, onlyIfNotScheduled = true, runNewJobsNow = true) }
+        verify { scheduler.updateSchedules(stored, mode, ScheduleUpdate.ChangerToggled) }
     }
 
     @Test fun `turning the changer on with nothing to rotate leaves it off`() = runTest {
@@ -165,12 +166,12 @@ class SettingsCoordinatorTest {
     @Test fun `only turning the changer on runs its new jobs at once`() = runTest {
         history += ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
         coordinator.setChangerEnabled(true)
-        verify { scheduler.updateSchedules(stored, mode, onlyIfNotScheduled = true, runNewJobsNow = true) }
+        verify { scheduler.updateSchedules(stored, mode, ScheduleUpdate.ChangerToggled) }
 
         coordinator.selectAlbum(ScreenType.LOCK, "b")
         coordinator.updateScheduleSettings { it.copy(separateSchedules = true) }
         coordinator.selectAlbum(ScreenType.HOME, null)
-        verify(exactly = 1) { scheduler.updateSchedules(any(), any(), any(), runNewJobsNow = true, resetCountdowns = any()) }
+        verify(exactly = 1) { scheduler.updateSchedules(any(), any(), ScheduleUpdate.ChangerToggled) }
     }
 
     @Test fun `selecting the first of two albums changes only that screen`() = runTest {
@@ -194,7 +195,7 @@ class SettingsCoordinatorTest {
         history += initial
         coordinator.reconcileOnOpen()
         assertEquals(listOf(initial, initial.copy(enableChanger = false, liveAlbumId = null)), history)
-        verify { scheduler.updateSchedules(stored, WallpaperMode.LIVE, onlyIfNotScheduled = true) }
+        verify { scheduler.updateSchedules(stored, WallpaperMode.LIVE, ScheduleUpdate.Resume) }
     }
 
     @Test fun `opening the app schedules missing jobs without changing a wallpaper`() = runTest {
@@ -202,7 +203,7 @@ class SettingsCoordinatorTest {
         history += initial
         coordinator.reconcileOnOpen()
         assertEquals(initial, stored)
-        verify { scheduler.updateSchedules(initial, mode, onlyIfNotScheduled = true, runNewJobsNow = false) }
+        verify { scheduler.updateSchedules(initial, mode, ScheduleUpdate.Resume) }
         verify(exactly = 0) { actions.change(any()) }
     }
 
@@ -221,7 +222,7 @@ class SettingsCoordinatorTest {
         val initial = stored
         coordinator.clearEmptyAlbums(setOf("old"))
         assertEquals(initial, stored)
-        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any()) }
 
         coordinator.clearEmptyAlbums(setOf("new"))
         assertEquals(initial.copy(homeAlbumId = null), stored)
@@ -238,7 +239,7 @@ class SettingsCoordinatorTest {
         coordinator.deleteAlbum("b")
         assertEquals(initial, stored)
         coVerify { albums.deleteAlbum("b") }
-        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { scheduler.updateSchedules(any(), any(), any()) }
     }
 
     @Test fun `switching mode stops rotation before deleting and clears the schedule after`() = runTest {

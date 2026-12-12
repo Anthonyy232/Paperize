@@ -368,7 +368,7 @@ class PaperizeWallpaperRenderer(
         currentLoadJob = loadingScope.launch {
             runCatchingCancellable {
                 val (width, height) = surfaceSize.filterNotNull().first()
-                val bitmap = imageLoader.load(width, height) ?: return@launch
+                val bitmap = imageLoader.load(width, height, currentScalingType) ?: return@launch
                 if (!isActive) {
                     bitmap.recycle()
                     return@launch
@@ -481,9 +481,11 @@ class PaperizeWallpaperRenderer(
         }
     }
 
+    @Synchronized
     fun updateScalingType(scalingType: ScalingType) {
         if (currentScalingType != scalingType) {
             currentScalingType = scalingType
+            latestRequest?.let { queueWallpaper(it, skipCrossfade = true) }
             callbacks.requestRender()
         }
     }

@@ -19,7 +19,6 @@ class GLPicture(
     private val tiles: Array<Tile>
 
     init {
-        // Some drivers misreport the limit; 4096 is safe everywhere
         val tileSize = minOf(GLUtil.getMaxTextureSize(), MAX_TILE_SIZE)
 
         val cols = ceil(width.toFloat() / tileSize).toInt()

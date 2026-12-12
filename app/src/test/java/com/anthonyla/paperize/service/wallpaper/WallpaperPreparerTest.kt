@@ -11,6 +11,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -59,6 +60,18 @@ class WallpaperPreparerTest {
         change.cancelAndJoin()
 
         assertEquals(images, queue)
+    }
+
+    @Test
+    fun lookupFailureRestoresPreviouslyDequeuedImages() = runTest {
+        val image = testWallpaper("first", "album")
+        val failure = IOException("Lookup failed")
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, false) } returns image andThenThrows failure
+
+        val result = runCatching { useCase.dequeueReadable("album", ScreenType.HOME, false) { null } }
+
+        assertEquals(failure, result.exceptionOrNull())
+        coVerify(exactly = 1) { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, image.id) }
     }
 
     @Test

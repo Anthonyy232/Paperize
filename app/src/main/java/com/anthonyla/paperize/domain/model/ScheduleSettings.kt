@@ -68,9 +68,11 @@ data class ScheduleSettings(
         liveAlbumId = liveAlbumId.takeUnless { it == albumId }
     )
 
+    val usesSeparateIntervals: Boolean get() = homeEnabled && lockEnabled && separateSchedules
+
     fun intervalMinutes(screen: ScreenType): Int = when (screen) {
         ScreenType.HOME, ScreenType.BOTH -> homeIntervalMinutes
-        ScreenType.LOCK -> if (homeEnabled && lockEnabled && separateSchedules) lockIntervalMinutes else homeIntervalMinutes
+        ScreenType.LOCK -> if (usesSeparateIntervals) lockIntervalMinutes else homeIntervalMinutes
         ScreenType.LIVE -> liveIntervalMinutes
     }
 
@@ -105,8 +107,9 @@ data class ScheduleSettings(
                lockEffects != other.lockEffects ||
                adaptiveBrightness != other.adaptiveBrightness
     }
-}
 
-/** Below WorkManager's 15-minute minimum: timed by the engine while visible. */
-fun usesVisibleLiveTimer(intervalMinutes: Int): Boolean =
-    intervalMinutes in MIN_LIVE_INTERVAL_MINUTES until MIN_INTERVAL_MINUTES
+    /** Below WorkManager's 15-minute minimum: timed by the engine while visible. */
+    fun visibleLiveInterval(mode: WallpaperMode): Int? = liveIntervalMinutes.takeIf {
+        mode == WallpaperMode.LIVE && isRotating(mode) && it in MIN_LIVE_INTERVAL_MINUTES until MIN_INTERVAL_MINUTES
+    }
+}

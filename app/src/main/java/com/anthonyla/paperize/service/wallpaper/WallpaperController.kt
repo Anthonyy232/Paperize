@@ -80,22 +80,10 @@ class WallpaperController @Inject constructor(
         null
     }
 
-    private suspend fun applyPrepared(prepared: PreparedWallpaper, screens: List<StaticScreen>) {
-        var accepted = false
-        try {
-            currentCoroutineContext().ensureActive()
-            setBitmap(prepared.bitmap, screens)
-            accepted = true
-            withContext(NonCancellable) {
-                screens.forEach { prepare.complete(prepared, it) }
-            }
-        } catch (e: Exception) {
-            if (!accepted) withContext(NonCancellable) { prepare.restore(prepared) }
-            throw e
-        } finally {
-            prepared.bitmap.recycle()
+    private suspend fun applyPrepared(prepared: PreparedWallpaper, screens: List<StaticScreen>) =
+        applyBitmap(prepared.bitmap, screens, onRejected = { prepare.restore(prepared) }) {
+            screens.forEach { prepare.complete(prepared, it) }
         }
-    }
 
     suspend fun applySpecific(
         wallpaper: Wallpaper,
@@ -144,10 +132,20 @@ class WallpaperController @Inject constructor(
     private suspend fun renderOrThrow(wallpaper: Wallpaper, screen: StaticScreen, settings: ScheduleSettings): Bitmap =
         prepare.render(wallpaper, screen, settings) ?: error("Unreadable wallpaper ${wallpaper.uri}")
 
-    private suspend fun applyBitmap(bitmap: Bitmap, screens: List<StaticScreen>, onApplied: suspend () -> Unit = {}) {
+    private suspend fun applyBitmap(
+        bitmap: Bitmap,
+        screens: List<StaticScreen>,
+        onRejected: suspend () -> Unit = {},
+        onApplied: suspend () -> Unit = {}
+    ) {
         try {
-            currentCoroutineContext().ensureActive()
-            setBitmap(bitmap, screens)
+            try {
+                currentCoroutineContext().ensureActive()
+                setBitmap(bitmap, screens)
+            } catch (e: Exception) {
+                withContext(NonCancellable) { onRejected() }
+                throw e
+            }
             withContext(NonCancellable) { onApplied() }
         } finally {
             bitmap.recycle()

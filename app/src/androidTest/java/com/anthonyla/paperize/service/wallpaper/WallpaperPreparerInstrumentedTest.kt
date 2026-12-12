@@ -56,7 +56,7 @@ class WallpaperPreparerInstrumentedTest {
         assertEquals((2..count).map { "$it" }, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
     }
 
-    @Test fun completingKeepsTheAppliedWallpaperOutOfQueuesItRebuilds() = runBlocking {
+    @Test fun orderedChangesSyncTheOtherScreenAndRepeatTheEntireAlbum() = runBlocking {
         insertOrderedWallpapers(3)
         suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
         suspend fun applyHome(vararg screens: StaticScreen): String {
@@ -71,7 +71,7 @@ class WallpaperPreparerInstrumentedTest {
 
         applyHome(StaticScreen.HOME)
         assertEquals("3", applyHome(StaticScreen.HOME))
-        assertEquals(listOf("1", "2"), queue(ScreenType.HOME))
+        assertEquals(listOf("1", "2", "3"), List(3) { applyHome(StaticScreen.HOME) })
     }
 
     @Test fun shuffledBothScreenChangesNeverQueueTheJustAppliedWallpaper() = runBlocking {

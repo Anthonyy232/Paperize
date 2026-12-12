@@ -9,7 +9,6 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -56,7 +55,7 @@ class WallpaperPreparer @Inject constructor(
                 dequeued += candidate
                 open(candidate)?.let { return it }
             }
-        } catch (e: CancellationException) {
+        } catch (e: Exception) {
             restoreAll()
             throw e
         }
@@ -64,15 +63,19 @@ class WallpaperPreparer @Inject constructor(
         return null
     }
 
-    suspend fun complete(
-        prepared: PreparedWallpaper,
-        screen: StaticScreen
-    ) = completeSpecific(
-        albumId = prepared.wallpaper.albumId,
-        screen = screen,
-        wallpaperId = prepared.wallpaper.id,
-        shuffle = prepared.shuffle
-    )
+    suspend fun complete(prepared: PreparedWallpaper, screen: StaticScreen) {
+        val wallpaper = prepared.wallpaper
+        if (screen == prepared.screen && !prepared.shuffle) {
+            recordCurrent(wallpaper.albumId, screen.screenType, wallpaper.id)
+        } else {
+            completeSpecific(wallpaper.albumId, screen, wallpaper.id, prepared.shuffle)
+        }
+    }
+
+    private suspend fun recordCurrent(albumId: String, screen: ScreenType, wallpaperId: String): Boolean =
+        runCatchingCancellable { wallpaperRepository.setCurrentWallpaper(albumId, screen, wallpaperId) }
+            .onFailure { Log.e(TAG, "Applied wallpaper could not be recorded as current", it) }
+            .isSuccess
 
     suspend fun completeSpecific(
         albumId: String,
@@ -82,11 +85,7 @@ class WallpaperPreparer @Inject constructor(
         startSequenceHere: Boolean = false
     ) {
         val screenType = screen.screenType
-        runCatchingCancellable { wallpaperRepository.setCurrentWallpaper(albumId, screenType, wallpaperId) }
-            .onFailure {
-                Log.e(TAG, "Applied wallpaper could not be recorded as current", it)
-                return
-            }
+        if (!recordCurrent(albumId, screenType, wallpaperId)) return
 
         if (startSequenceHere && !shuffle) {
             runCatchingCancellable { wallpaperRepository.startSequenceAfter(albumId, screenType, wallpaperId) }

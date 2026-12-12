@@ -19,12 +19,8 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.domain.model.ScheduleSettings
-import com.anthonyla.paperize.domain.model.Wallpaper
-import com.anthonyla.paperize.domain.model.usesVisibleLiveTimer
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.livewallpaper.gl.GLWallpaperService
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
@@ -78,11 +74,8 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         private lateinit var renderController: PaperizeRenderController
         private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private var currentAlbumId: String? = null
-        @Volatile private var currentWallpaper: Wallpaper? = null
-        private var observedScalingType: ScalingType? = null
         private var hasShownParallaxWarning = false
-        private var latestSettings = ScheduleSettings()
-        private var latestWallpaperMode = WallpaperMode.STATIC
+        private var liveIntervalMinutes: Int? = null
         private var liveIntervalJob: Job? = null
         private var screenOffChangeJob: Job? = null
         private val engineVisible = MutableStateFlow(false)
@@ -143,8 +136,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     wallpaperPreparer.dequeueReadable(albumId, ScreenType.LIVE, settings.shuffleEnabled) { candidate ->
                         val uri = candidate.uri.toUri()
                         if (isReadable(uri)) {
-                            currentWallpaper = candidate
-                            ContentUriImageLoader(contentResolver, uri, settings.liveScalingType)
+                            ContentUriImageLoader(contentResolver, uri)
                         } else {
                             null
                         }
@@ -172,49 +164,22 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                 ) { settings, mode ->
                     Pair(settings, mode)
                 }.collect { (settings, mode) ->
-                    val timerConfigurationChanged =
-                        latestWallpaperMode != mode ||
-                            latestSettings.enableChanger != settings.enableChanger ||
-                            latestSettings.liveAlbumId != settings.liveAlbumId ||
-                            latestSettings.liveIntervalMinutes != settings.liveIntervalMinutes
-                    latestSettings = settings
-                    latestWallpaperMode = mode
-                    if (timerConfigurationChanged) restartLiveIntervalTimer()
+                    val interval = settings.visibleLiveInterval(mode)
+                    if (interval != liveIntervalMinutes || settings.liveAlbumId != currentAlbumId) {
+                        liveIntervalMinutes = interval
+                        restartLiveIntervalTimer()
+                    }
 
                     if (mode != WallpaperMode.LIVE) {
                         return@collect
                     }
 
                     val albumId = settings.liveAlbumId
-                    val effects = settings.liveEffects
-                    val scalingType = settings.liveScalingType
-
-                    val albumChanged = albumId != currentAlbumId
-                    if (albumChanged) {
-                        currentWallpaper = null
-                    }
-
-                    renderer.updateEffects(effects)
+                    renderer.updateEffects(settings.liveEffects)
                     renderer.updateParallax(settings.liveParallax, settings.liveParallaxIntensity)
-                    renderer.updateScalingType(scalingType)
+                    renderer.updateScalingType(settings.liveScalingType)
                     renderer.updateAdaptiveBrightness(settings.adaptiveBrightness)
                     renderer.updateBlurFitBackground(settings.blurFitBackground)
-
-                    val scalingChanged =
-                        observedScalingType != null && observedScalingType != scalingType
-                    observedScalingType = scalingType
-
-                    if (scalingChanged && !albumChanged) {
-                        currentWallpaper?.let { wallpaper ->
-                            renderer.queueWallpaper(
-                                ContentUriImageLoader(
-                                    contentResolver,
-                                    wallpaper.uri.toUri(),
-                                    scalingType
-                                )
-                            )
-                        }
-                    }
 
                     if (settings.liveParallax && !hasShownParallaxWarning && launcherMayIgnoreParallax()) {
                         hasShownParallaxWarning = true
@@ -225,7 +190,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                         ).show()
                     }
 
-                    if (albumChanged) {
+                    if (albumId != currentAlbumId) {
                         currentAlbumId = albumId
                         renderController.reloadCurrentArtwork()
                     }
@@ -298,15 +263,8 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             liveIntervalJob?.cancel()
             liveIntervalJob = null
 
-            val intervalMinutes = latestSettings.liveIntervalMinutes
-            val shouldRun =
-                renderController.visible &&
-                    !isPreview &&
-                    latestWallpaperMode == WallpaperMode.LIVE &&
-                    latestSettings.enableChanger &&
-                    latestSettings.liveAlbumId != null &&
-                    usesVisibleLiveTimer(intervalMinutes)
-            if (!shouldRun) return
+            val intervalMinutes = liveIntervalMinutes ?: return
+            if (!renderController.visible || isPreview) return
 
             liveIntervalJob = engineScope.launch {
                 while (isActive) {

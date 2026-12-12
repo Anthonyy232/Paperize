@@ -174,7 +174,7 @@ fun WallpaperScreen(
             }
             if (hasAlbumSelected) {
                 if (wallpaperMode == WallpaperMode.STATIC) {
-                    if (!(scheduleSettings.separateSchedules && bothEnabled)) {
+                    if (!scheduleSettings.usesSeparateIntervals) {
                         TimeIntervalPicker(
                             title = stringResource(R.string.interval_text),
                             minutes = scheduleSettings.homeIntervalMinutes,

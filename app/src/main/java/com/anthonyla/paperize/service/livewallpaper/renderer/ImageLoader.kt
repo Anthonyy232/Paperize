@@ -7,18 +7,17 @@ import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.service.image.decodeBitmap
 
 sealed interface ImageLoader {
-    fun load(targetWidth: Int, targetHeight: Int): Bitmap?
+    fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType): Bitmap?
 }
 
 object EmptyImageLoader : ImageLoader {
-    override fun load(targetWidth: Int, targetHeight: Int): Bitmap? = null
+    override fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType): Bitmap? = null
 }
 
 class ContentUriImageLoader(
     private val contentResolver: ContentResolver,
-    private val uri: Uri,
-    private val scalingType: ScalingType
+    private val uri: Uri
 ) : ImageLoader {
-    override fun load(targetWidth: Int, targetHeight: Int): Bitmap? =
+    override fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType): Bitmap? =
         decodeBitmap(contentResolver, uri, targetWidth, targetHeight, scalingType)
 }

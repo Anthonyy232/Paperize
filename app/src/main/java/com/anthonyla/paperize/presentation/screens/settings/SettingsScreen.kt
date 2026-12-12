@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.presentation.screens.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
@@ -51,6 +50,7 @@ import com.anthonyla.paperize.presentation.common.components.SettingSwitchItem
 import com.anthonyla.paperize.presentation.common.components.SettingText
 import com.anthonyla.paperize.presentation.common.components.SettingsGroup
 import com.anthonyla.paperize.presentation.common.components.SettingsRow
+import com.anthonyla.paperize.presentation.common.startFirstAvailable
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.common.theme.isDark
 
@@ -252,16 +252,10 @@ fun SettingsScreen(
 }
 
 private fun requestIgnoreBatteryOptimizations(context: Context) {
-    val requests = listOf(
+    context.startFirstAvailable(
         Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri()),
         Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
     )
-    for (request in requests) {
-        try {
-            context.startActivity(request)
-            return
-        } catch (_: ActivityNotFoundException) {}
-    }
 }
 
 @Composable
