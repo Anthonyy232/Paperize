@@ -1,5 +1,8 @@
 package com.anthonyla.paperize.presentation.screens.library
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.AlbumSummary
+import com.anthonyla.paperize.presentation.common.ImportProgress
 import com.anthonyla.paperize.presentation.common.components.AddAlbumDialog
 import com.anthonyla.paperize.presentation.common.components.EmptyCollection
+import com.anthonyla.paperize.presentation.common.components.ImportProgressDialog
 import com.anthonyla.paperize.presentation.common.theme.AppGrid
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
@@ -33,13 +38,22 @@ import kotlinx.coroutines.launch
 @Composable
 fun LibraryScreen(
     albums: List<AlbumSummary>,
+    importProgress: ImportProgress,
     onNavigateToAlbum: (String) -> Unit,
-    onCreateAlbum: suspend (String) -> Int?
+    onCreateAlbum: suspend (String) -> Int?,
+    onAddSubfolderAlbums: (String) -> Unit,
+    onCancelImport: () -> Unit
 ) {
     var showAddAlbumDialog by rememberSaveable { mutableStateOf(false) }
     var albumNameError by rememberSaveable { mutableStateOf<Int?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        uri?.let { onAddSubfolderAlbums(it.toString()) }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -75,12 +89,15 @@ fun LibraryScreen(
         }
     }
 
+    ImportProgressDialog(progress = importProgress, onCancel = onCancelImport)
+
     if (showAddAlbumDialog) {
+        val dismiss = {
+            showAddAlbumDialog = false
+            albumNameError = null
+        }
         AddAlbumDialog(
-            onDismiss = {
-                showAddAlbumDialog = false
-                albumNameError = null
-            },
+            onDismiss = dismiss,
             onConfirm = { name ->
                 isSaving = true
                 albumNameError = null
@@ -92,6 +109,10 @@ fun LibraryScreen(
                         isSaving = false
                     }
                 }
+            },
+            onAddSubfolders = {
+                dismiss()
+                folderPickerLauncher.launch(null)
             },
             errorMessage = albumNameError?.let { stringResource(it) },
             isSaving = isSaving

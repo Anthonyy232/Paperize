@@ -56,6 +56,33 @@ class AlbumRepositoryInstrumentedTest {
         assertNull(db.albumDao().getAlbumById("album")?.coverUri)
     }
 
+    @Test fun folderAlbumsAreSavedWithTheirFolderOrderAndCoverOrNotAtAll() = runBlocking {
+        fun folderAlbum(name: String, images: Int) = testFolder("folder-$name", "album-$name").copy(
+            name = name, uri = "content://$name",
+            wallpapers = (1..images).map {
+                testWallpaper("$name-$it", "album-$name", uri = "content://$name/$it", folderId = "folder-$name")
+            }
+        )
+        val progress = mutableListOf<Pair<Int, Int>>()
+        albums.addFolderAlbums(listOf(folderAlbum("a", 2), folderAlbum("b", 1))) { saved, total -> progress += saved to total }
+
+        assertEquals(listOf(2 to 3, 3 to 3), progress)
+        assertEquals(
+            setOf(AlbumSummary("album-a", "a", "content://a/1", 2), AlbumSummary("album-b", "b", "content://b/1", 1)),
+            albums.getAlbumSummariesFlow().first().toSet()
+        )
+        assertEquals(listOf("a-1", "a-2"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album-a"))
+        assertEquals("content://b/1", db.folderDao().getFolderById("folder-b")?.coverUri)
+
+        val failure = runCatching {
+            albums.addFolderAlbums(listOf(folderAlbum("c", 1), folderAlbum("d", 1))) { saved, _ ->
+                if (saved == 2) throw CancellationException("User cancelled")
+            }
+        }.exceptionOrNull()
+        assertTrue(failure is CancellationException)
+        assertEquals(2, albums.getAlbumSummariesFlow().first().size)
+    }
+
     @Test fun albumSummariesListMostRecentlyModifiedFirstWithTheirImageCounts() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("old", "Old", null, modifiedAt = 1))
         db.albumDao().insertAlbum(AlbumEntity("new", "New", null, modifiedAt = 2))

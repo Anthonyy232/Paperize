@@ -14,12 +14,16 @@ import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.usecase.CreateAlbumUseCase
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.presentation.common.ImportProgress
+import com.anthonyla.paperize.presentation.common.launchImport
 import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +41,7 @@ class HomeViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     private val wallpaperRepository: WallpaperRepository,
     private val createAlbumUseCase: CreateAlbumUseCase,
+    private val importWallpapersUseCase: ImportWallpapersUseCase,
     private val coordinator: SettingsCoordinator,
     private val actions: WallpaperActions
 ) : ViewModel() {
@@ -61,6 +66,10 @@ class HomeViewModel @Inject constructor(
     private val _message = MutableStateFlow<Int?>(null)
     val message: StateFlow<Int?> = _message.asStateFlow()
 
+    private val _importProgress = MutableStateFlow<ImportProgress>(ImportProgress.Idle)
+    val importProgress: StateFlow<ImportProgress> = _importProgress.asStateFlow()
+    private var importJob: Job? = null
+
     private val _showLiveWallpaperPrompt = MutableStateFlow(false)
     val showLiveWallpaperPrompt: StateFlow<Boolean> = _showLiveWallpaperPrompt.asStateFlow()
 
@@ -76,6 +85,21 @@ class HomeViewModel @Inject constructor(
         onSuccess = { created -> if (created) null else R.string.album_name_exists_error },
         onFailure = { R.string.album_create_failed }
     )
+
+    fun addSubfolderAlbums(uri: String) {
+        if (importJob?.isCompleted == false) return
+        _message.value = null
+        _importProgress.value = ImportProgress.Scanning(0)
+        importJob = launchImport(_importProgress, _message, R.string.import_no_new_subfolders) {
+            importWallpapersUseCase.addSubfolderAlbums(
+                uri,
+                onScanning = { _importProgress.value = ImportProgress.Scanning(it) },
+                onSaving = { saved, total -> _importProgress.value = ImportProgress.Saving(saved, total) }
+            )
+        }
+    }
+
+    fun cancelImport() { importJob?.cancel() }
 
     fun selectAlbum(screen: ScreenType, album: AlbumSummary?) =
         launchWrite { coordinator.selectAlbum(screen, album?.id) }

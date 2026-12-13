@@ -18,6 +18,7 @@
   <string name="back">Back</string>
   <string name="add_folder">Add folder</string>
   <string name="add_album">Add album</string>
+  <string name="add_subfolder_albums">Add subfolders as albums</string>
   <string name="enter_the_name_of_the_album">Enter the name of the album</string>
   <string name="album_name">Album Name</string>
   <string name="cancel">Cancel</string>
@@ -195,6 +196,7 @@
   <string name="import_failed">Could not finish importing. Check that the files or folder are available, then try again.</string>
   <string name="import_permission_error">Could not keep access to this selection. Select the files or folder again from an accessible location.</string>
   <string name="import_already_added">This selection is already in the album.</string>
+  <string name="import_no_new_subfolders">No new subfolders with wallpapers were found in this folder.</string>
   <string name="delete_album_failed">Could not delete the album. Please try again.</string>
   <string name="delete_items_failed">Some items could not be removed. They are still selected so you can try again.</string>
   <string name="album_empty_hint">Add images or a folder to start building your wallpaper collection.</string>

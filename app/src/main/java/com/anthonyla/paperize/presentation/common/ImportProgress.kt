@@ -1,4 +1,4 @@
-package com.anthonyla.paperize.presentation.screens.album_view
+package com.anthonyla.paperize.presentation.common
 
 sealed interface ImportProgress {
     data object Idle : ImportProgress

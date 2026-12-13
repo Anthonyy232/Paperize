@@ -25,9 +25,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.presentation.common.ImportProgress
 import com.anthonyla.paperize.presentation.common.components.AddAlbumAnimatedFab
 import com.anthonyla.paperize.presentation.common.components.ConfirmDialog
 import com.anthonyla.paperize.presentation.common.components.EmptyCollection
+import com.anthonyla.paperize.presentation.common.components.ImportProgressDialog
 import com.anthonyla.paperize.presentation.common.components.SnackbarMessageEffect
 import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
 import com.anthonyla.paperize.presentation.common.components.SortOption
@@ -37,7 +39,6 @@ import com.anthonyla.paperize.presentation.common.components.wallpaperGridItem
 import com.anthonyla.paperize.presentation.common.displayFileName
 import com.anthonyla.paperize.presentation.screens.album_view.components.AlbumViewTopBar
 import com.anthonyla.paperize.presentation.screens.album_view.components.FolderItem
-import com.anthonyla.paperize.presentation.screens.album_view.components.ImportProgressDialog
 
 @Composable
 fun AlbumViewScreen(

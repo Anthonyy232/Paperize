@@ -36,7 +36,8 @@ class DocumentAccessInstrumentedTest {
     }
     private val documents = AndroidDocumentSource(context)
     private val documentUri = "content://test/document/image"
-    private val treeUri = Uri.parse("content://test/tree/root")
+    // isDocumentUri needs an installed provider; the wrapped resolver still answers
+    private val treeUri = Uri.parse("content://com.android.externalstorage.documents/tree/root")
 
     @Test fun missingRequiresACompleteSuccessfulQuery() = runBlocking {
         provider.answer = { MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)) }
@@ -128,6 +129,43 @@ class DocumentAccessInstrumentedTest {
         }
         val images = documents.readFolder(treeUri.toString()).images
         assertEquals(listOf("a.png", "image.png", "c.png"), images.map { it.name })
+    }
+
+    @Test fun subfoldersAreDirectChildrenReadThroughTheirParentTree() = runBlocking {
+        provider.answer = { uri ->
+            when (DocumentsContract.getDocumentId(uri)) {
+                "root" -> directoryCursor().apply {
+                    addRow(arrayOf<Any>("root/a", "A", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                    addRow(arrayOf<Any>("root/.trashed-a", "Gone", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                    addRow(arrayOf<Any>("root/loose", "loose.png", "image/png", 1L))
+                }
+                "root/a" -> directoryCursor().apply {
+                    addRow(arrayOf<Any>("root/a/deep", "Deep", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                    addRow(arrayOf<Any>("root/a/1", "1.png", "image/png", 1L))
+                }
+                else -> directoryCursor().apply {
+                    addRow(arrayOf<Any>("root/a/deep/2", "2.png", "image/png", 1L))
+                }
+            }
+        }
+        val subfolder = documents.readSubfolders(treeUri.toString()).single()
+        assertEquals("A", subfolder.name)
+        assertEquals(DocumentsContract.buildDocumentUriUsingTree(treeUri, "root/a").toString(), subfolder.uri)
+
+        val images = documents.readFolder(subfolder.uri).images
+        assertEquals(listOf("1.png", "2.png"), images.map { it.name })
+        assertEquals(DocumentsContract.buildDocumentUriUsingTree(treeUri, "root/a/1").toString(), images.first().uri)
+    }
+
+    @Test fun aMissingSubfolderIsNotMistakenForItsParentTree() = runBlocking {
+        provider.answer = { uri ->
+            MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply {
+                if (DocumentsContract.getDocumentId(uri) == "root") addRow(arrayOf<Any>("Root"))
+            }
+        }
+        val subfolder = DocumentsContract.buildDocumentUriUsingTree(treeUri, "root/a").toString()
+        assertTrue(documents.isMissing(subfolder, isTree = true))
+        assertFalse(documents.isMissing(treeUri.toString(), isTree = true))
     }
 
     @Test fun failureInChildFolderDoesNotReturnPartialImport() = runBlocking {

@@ -38,13 +38,15 @@
 Paperize is an Android app that changes your home and lock screen wallpaper on a schedule, from albums you build out of your own images and folders. It works offline: albums and settings stay on your device, and Paperize has no internet permission ([privacy policy](https://anthonyy232.github.io/Paperize/#privacy)).
 
 1. On first launch, choose **Static Mode** or **Live Wallpaper Mode**.
-2. In **Library**, tap **+** to create an album, then add images or a folder to it. Paperize reads JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF and TIFF.
+2. In **Library**, tap **+** to create an album, then add images or a folder to it. To start from a folder of folders, tap **+** and choose **Add subfolders as albums** instead: each folder directly inside the one you pick becomes its own album. Paperize reads JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF and TIFF.
 3. In **Wallpaper**, turn on **Lock**, **Home** or both, pick an album for each, and set the time interval: from 15 minutes to 30 days, one for both screens or one each with **Individual Scheduling**. Wallpapers go in order unless **Shuffle** is on.
 4. Leave the rest to Paperize. **Wallpaper changing** pauses and resumes the schedule without clearing your albums. If changes arrive late, exempt Paperize from **Battery Optimization** in Settings.
 
 To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile, or the shortcut you get by long-pressing the app icon. Tap the bin under a wallpaper in **Current Wallpapers** to take it out of its album and move on.
 
 ## Albums and effects
+
+**Add subfolders as albums** names each album after its folder; anything nested deeper stays in that album. It skips subfolders with no images, subfolders already in your library and any whose name an album already has, and it leaves out images sitting beside the subfolders. Pick the folder again to bring in subfolders added later.
 
 Folders in an album are rescanned on their own, so new files join the rotation and deleted ones leave it; **Refresh folder** rescans one straight away. Images taken out of a folder stay out until you restore them under **Removed**. Removing something from an album never touches the file on your device.
 
