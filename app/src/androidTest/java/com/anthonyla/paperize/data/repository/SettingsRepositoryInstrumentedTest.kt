@@ -8,7 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.data.AppData
+import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.withRawStore
@@ -21,7 +21,7 @@ import org.junit.Test
 
 class SettingsRepositoryInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val preferences = SettingsRepositoryImpl(AppData.open(context).settings)
+    private val preferences = SettingsRepositoryImpl(context.settingsStore)
 
     @Test fun concurrentScheduleEditsReadTheLatestValueWithoutLosingSelections() = runBlocking {
         withRawStore(context) {

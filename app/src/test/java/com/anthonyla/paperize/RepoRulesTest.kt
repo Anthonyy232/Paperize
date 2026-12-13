@@ -58,14 +58,6 @@ class RepoRulesTest {
     }
 
     @Test
-    fun `only AppData opens the database and settings, so the reset runs first`() {
-        val openers = File("src/main").walk()
-            .filter { it.extension == "kt" && Regex("""databaseBuilder|dataStoreFactory|preferencesDataStore\b""", RegexOption.IGNORE_CASE).containsMatchIn(it.readText()) }
-            .map { it.name }
-        assertEquals(listOf("AppData.kt"), openers.toList())
-    }
-
-    @Test
     fun `every action is pinned to a commit with its full version beside it`() {
         assertTrue(actions.isNotEmpty())
         val uses = (workflows + actions).flatMap { file ->

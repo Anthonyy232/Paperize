@@ -21,11 +21,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.data.AppData
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.repository.AlbumRepositoryImpl
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.AlbumRepository
@@ -65,7 +65,7 @@ class ScreenStateInstrumentedTest {
     @get:Rule val compose = createComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val mode = MutableStateFlow<WallpaperMode?>(null)
-    private val settings = object : SettingsRepository by SettingsRepositoryImpl(AppData.open(context).settings) {
+    private val settings = object : SettingsRepository by SettingsRepositoryImpl(context.settingsStore) {
         override fun getWallpaperModeFlow(): Flow<WallpaperMode> = mode.filterNotNull()
         override suspend fun getWallpaperMode() = WallpaperMode.STATIC
         override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings) =

@@ -1,10 +1,12 @@
 package com.anthonyla.paperize.data.database
 
+import android.database.CharArrayBuffer
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.DeleteColumn
 import androidx.room.RoomDatabase
 import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.anthonyla.paperize.data.database.dao.AlbumDao
 import com.anthonyla.paperize.data.database.dao.ExcludedWallpaperDao
 import com.anthonyla.paperize.data.database.dao.FolderDao
@@ -33,10 +35,7 @@ import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
     ],
     version = 9,
     exportSchema = true,
-    autoMigrations = [
-        AutoMigration(from = 4, to = 5),
-        AutoMigration(from = 5, to = 6, spec = DropUnreadColumns::class)
-    ]
+    autoMigrations = [AutoMigration(from = 4, to = 9, spec = MigrateV4Library::class)]
 )
 abstract class PaperizeDatabase : RoomDatabase() {
     abstract fun albumDao(): AlbumDao
@@ -54,4 +53,35 @@ abstract class PaperizeDatabase : RoomDatabase() {
 @DeleteColumn(tableName = "wallpapers", columnName = "mediaType")
 @DeleteColumn(tableName = "wallpaper_queue", columnName = "addedAt")
 @DeleteColumn(tableName = "wallpaper_current", columnName = "appliedAt")
-internal class DropUnreadColumns : AutoMigrationSpec
+internal class MigrateV4Library : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        val batchSize = 240
+        val cases = "WHEN ? THEN ? ".repeat(batchSize)
+        val lastRowIdParameter = 2 * batchSize + 1
+        val sql = "UPDATE wallpapers SET uriHash = CASE rowid $cases END WHERE rowid BETWEEN ?1 AND ?$lastRowIdParameter"
+        db.compileStatement(sql).use { update ->
+            db.query("SELECT rowid, uri FROM wallpapers ORDER BY rowid").use { images ->
+                val uri = CharArrayBuffer(256)
+                var parameter = 1
+                while (images.moveToNext()) {
+                    val rowId = images.getLong(0)
+                    images.copyStringToBuffer(1, uri)
+                    update.bindLong(parameter++, rowId)
+                    update.bindLong(parameter++, uri.stringHashCode().toLong())
+                    if (parameter == lastRowIdParameter || images.isLast) {
+                        update.bindLong(lastRowIdParameter, rowId)
+                        update.execute()
+                        update.clearBindings()
+                        parameter = 1
+                    }
+                }
+            }
+        }
+    }
+
+    private fun CharArrayBuffer.stringHashCode(): Int {
+        var hash = 0
+        for (i in 0 until sizeCopied) hash = 31 * hash + data[i].code
+        return hash
+    }
+}

@@ -4,14 +4,11 @@ import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import android.view.MotionEvent
 import android.view.SurfaceHolder
-import android.widget.Toast
 import androidx.core.net.toUri
-import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -66,7 +63,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         private lateinit var renderController: PaperizeRenderController
         private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private var currentAlbumId: String? = null
-        private var hasShownParallaxWarning = false
         private var liveIntervalMinutes: Int? = null
         private var liveIntervalJob: Job? = null
         private val engineVisible = MutableStateFlow(false)
@@ -145,15 +141,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     renderer.updateAdaptiveBrightness(settings.adaptiveBrightness)
                     renderer.updateBlurFitBackground(settings.blurFitBackground)
 
-                    if (settings.liveParallax && !hasShownParallaxWarning && launcherMayIgnoreParallax()) {
-                        hasShownParallaxWarning = true
-                        Toast.makeText(
-                            applicationContext,
-                            R.string.parallax_may_not_work,
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-
                     if (albumId != currentAlbumId) {
                         currentAlbumId = albumId
                         renderController.reloadCurrentArtwork()
@@ -226,13 +213,6 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
     companion object {
         private const val TAG = "PaperizeLiveWallpaperService"
-
-        // Stock launchers that often report no scroll offsets
-        private val PARALLAX_ISSUE_MANUFACTURERS =
-            setOf("SAMSUNG", "XIAOMI", "HUAWEI", "OPPO", "VIVO", "REALME", "ONEPLUS")
-
-        private fun launcherMayIgnoreParallax(): Boolean =
-            Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
 
         fun isActive(context: Context): Boolean =
             WallpaperManager.getInstance(context).wallpaperInfo?.component ==
