@@ -15,18 +15,7 @@ fun WallpaperEntity.toDomainModel(): Wallpaper = Wallpaper(
     addedAt = addedAt
 )
 
-fun Wallpaper.toEntity(): WallpaperEntity = WallpaperEntity(
-    id = id,
-    albumId = albumId,
-    folderId = folderId,
-    uri = uri,
-    fileName = fileName,
-    dateModified = dateModified,
-    displayOrder = displayOrder,
-    addedAt = addedAt
-)
-
-fun ExcludedWallpaperEntity.toDomainModel(albumId: String): Wallpaper = Wallpaper(
+fun Wallpaper.toEntity(displayOrder: Int = this.displayOrder): WallpaperEntity = WallpaperEntity(
     id = id,
     albumId = albumId,
     folderId = folderId,

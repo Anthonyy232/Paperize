@@ -37,4 +37,54 @@ val LIBRARY_MIGRATIONS: Array<Migration> = (1..3).map { version ->
             }
         }
     }
-}.toTypedArray()
+}.toTypedArray<Migration>() + IndexLibrary(6) + IndexLibrary(7) + IndexUriHashes
+
+private class IndexLibrary(version: Int) : Migration(version, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP VIEW IF EXISTS DirectWallpaper")
+        db.execSQL("DROP INDEX IF EXISTS index_wallpapers_albumId")
+        db.execSQL("DROP INDEX IF EXISTS index_wallpapers_folderId")
+        db.execSQL("DROP INDEX IF EXISTS index_wallpapers_folderId_displayOrder")
+        db.execSQL("DROP INDEX IF EXISTS index_wallpaper_queue_albumId_screenType")
+        db.execSQL("DROP INDEX IF EXISTS index_wallpaper_queue_queuePosition")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_wallpapers_albumId_displayOrder_id ON wallpapers(albumId, displayOrder, id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_wallpapers_folderId_addedAt_displayOrder ON wallpapers(folderId, addedAt, displayOrder)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_wallpaper_queue_albumId_screenType_queuePosition ON wallpaper_queue(albumId, screenType, queuePosition)")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS ordered_queue (
+                albumId TEXT NOT NULL, screenType TEXT NOT NULL, displayOrder INTEGER NOT NULL, wallpaperId TEXT NOT NULL,
+                PRIMARY KEY(albumId, screenType),
+                FOREIGN KEY(albumId) REFERENCES albums(id) ON DELETE CASCADE
+            )
+        """)
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS ordered_queue_skip (
+                albumId TEXT NOT NULL, screenType TEXT NOT NULL, wallpaperId TEXT NOT NULL,
+                PRIMARY KEY(albumId, screenType, wallpaperId),
+                FOREIGN KEY(albumId, screenType) REFERENCES ordered_queue(albumId, screenType) ON DELETE CASCADE,
+                FOREIGN KEY(wallpaperId) REFERENCES wallpapers(id) ON DELETE CASCADE
+            )
+        """)
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ordered_queue_skip_wallpaperId ON ordered_queue_skip(wallpaperId)")
+    }
+}
+
+private object IndexUriHashes : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val hasHashes = db.query("SELECT 1 FROM pragma_table_info('wallpapers') WHERE name = 'uriHash'")
+            .use { it.moveToFirst() }
+        if (hasHashes) return
+        db.execSQL("DROP INDEX IF EXISTS index_wallpapers_uri")
+        db.execSQL("ALTER TABLE wallpapers ADD COLUMN uriHash INTEGER NOT NULL DEFAULT 0")
+        db.compileStatement("UPDATE wallpapers SET uriHash = ? WHERE rowid = ?").use { update ->
+            db.query("SELECT rowid, uri FROM wallpapers ORDER BY rowid").use { images ->
+                while (images.moveToNext()) {
+                    update.bindLong(1, images.getString(1).hashCode().toLong())
+                    update.bindLong(2, images.getLong(0))
+                    update.execute()
+                }
+            }
+        }
+        db.execSQL("CREATE INDEX index_wallpapers_uriHash ON wallpapers(uriHash)")
+    }
+}

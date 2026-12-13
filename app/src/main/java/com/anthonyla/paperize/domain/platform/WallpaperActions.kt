@@ -7,7 +7,7 @@ interface WallpaperActions {
 
     fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean)
 
-    fun reapplyEffects()
+    fun reapplyEffects(screen: ScreenType)
 
     fun isLiveWallpaperActive(): Boolean
 }

@@ -4,23 +4,18 @@ import androidx.room.Embedded
 import androidx.room.Relation
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.database.entities.FolderEntity
-import com.anthonyla.paperize.data.database.entities.WallpaperEntity
+import com.anthonyla.paperize.domain.model.FolderSummary
 
 data class AlbumWithDetails(
     @Embedded
     val album: AlbumEntity,
 
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "albumId",
-        entity = WallpaperEntity::class
-    )
-    val wallpapers: List<WallpaperEntity>,
+    val directCount: Int,
 
     @Relation(
         parentColumn = "id",
         entityColumn = "albumId",
         entity = FolderEntity::class
     )
-    val folders: List<FolderEntity>
+    val folders: List<FolderSummary>
 )

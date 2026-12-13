@@ -7,8 +7,12 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.anthonyla.paperize.benchmarkJpeg
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.logPeakMemory
+import com.anthonyla.paperize.measureWork
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
 import java.io.File
 import kotlin.math.abs
@@ -17,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -29,6 +34,89 @@ class WallpaperBitmapInstrumentedTest {
     @After
     fun cleanUp() {
         files.forEach(File::delete)
+    }
+
+    @Test
+    fun staticRenderingBenchmark() {
+        val width = InstrumentationRegistry.getArguments().getString("renderWidth")?.toInt() ?: 0
+        assumeTrue(width > 0)
+        val height = width * 20 / 9
+        val uri = Uri.fromFile(benchmarkJpeg(context).also(files::add))
+        fun decode(scaling: ScalingType) = checkNotNull(retrieveBitmap(context, uri, width, height, scaling, false, true))
+        for (scaling in ScalingType.entries) {
+            measureWork("static-$scaling") { decode(scaling).recycle() }
+        }
+        val icon = ContentUriImageLoader(context.contentResolver, Uri.fromFile(createJpeg(256, 144)))
+        fun loadIcon() = checkNotNull(icon.load(width, height, ScalingType.FILL))
+        loadIcon().run {
+            android.util.Log.i("PaperizeBench", "live 256x144 fill decoded bytes=$allocationByteCount")
+            recycle()
+        }
+        measureWork("live-small-decode") { loadIcon().recycle() }
+        val source = decode(ScalingType.FILL)
+        try {
+            measureWork("fit-backdrop") { createBlurredBackdrop(source).recycle() }
+            measureWork("brightness") { BrightnessCalculator.calculateBitmapBrightness(source) }
+            val color = WallpaperEffects(enableDarken = true, darkenPercentage = 25, enableGrayscale = true, grayscalePercentage = 50)
+            for ((name, effects) in listOf(
+                "color" to color,
+                "vignette" to WallpaperEffects(enableVignette = true, vignettePercentage = 50),
+                "blur" to color.copy(enableBlur = true, blurPercentage = 50)
+            )) {
+                measureWork(name) {
+                    val bitmap = source.copy(Bitmap.Config.ARGB_8888, true)
+                    val result = processBitmap(bitmap, effects)
+                    if (result !== bitmap) bitmap.recycle()
+                    result.recycle()
+                }
+            }
+            logPeakMemory()
+        } finally {
+            source.recycle()
+        }
+        val lockEffects = WallpaperEffects(enableDarken = true, darkenPercentage = 40)
+        fun renderPair(reuse: Boolean) {
+            val home = decode(ScalingType.FILL)
+            if (!reuse) home.recycle()
+            val lock = if (reuse) home else decode(ScalingType.FILL)
+            val result = processBitmap(lock, lockEffects)
+            if (result !== lock) lock.recycle()
+            result.recycle()
+        }
+        measureWork("pair-redecode") { renderPair(reuse = false) }
+        measureWork("pair-reuse") { renderPair(reuse = true) }
+    }
+
+    @Test
+    fun smallLiveImagesAreScaledByTheRenderer() {
+        val loader = ContentUriImageLoader(context.contentResolver, Uri.fromFile(createJpeg(256, 144)))
+        for (type in ScalingType.entries) {
+            val bitmap = checkNotNull(loader.load(1080, 2400, type))
+            assertEquals(type.name, 256, bitmap.width)
+            assertEquals(type.name, 144, bitmap.height)
+            bitmap.recycle()
+        }
+        val stretched = checkNotNull(loader.load(128, 2400, ScalingType.STRETCH))
+        assertEquals(128, stretched.width)
+        assertEquals(144, stretched.height)
+        stretched.recycle()
+    }
+
+    @Test
+    fun unscaledCropsKeepTheCenteredPixelsAndCompositeTransparencyOnBlack() {
+        for (width in listOf(79, 80)) {
+            val source = mutableBitmap(width, 80, Color.TRANSPARENT)
+            for (x in 0 until width) source.setPixel(x, 40, Color.rgb(x * 3, 0, 0))
+            val uri = Uri.fromFile(createPng(source))
+            source.recycle()
+            val bitmap = checkNotNull(retrieveBitmap(context, uri, 40, 40, ScalingType.NONE, false, false))
+            assertEquals(Color.BLACK, bitmap.getPixel(0, 0))
+            for (x in 0 until 40) {
+                val expected = (x + (width - 40) / 2f) * 3
+                assertTrue(abs(Color.red(bitmap.getPixel(x, 20)) - expected) < 2)
+            }
+            bitmap.recycle()
+        }
     }
 
     @Test
@@ -176,6 +264,41 @@ class WallpaperBitmapInstrumentedTest {
         } finally {
             source.recycle()
             backdrop.recycle()
+        }
+    }
+
+    @Test
+    fun smallBackdropPreservesEdgesGradientsAndTransparency() {
+        for (width in listOf(64, 61, 37, 1)) {
+            val height = 43
+            val input = IntArray(width * height) {
+                val x = it % width
+                val y = it / width
+                Color.argb(if (y < 19) 128 else 255, if (x < width / 2) 255 else 0, 255 * y / height, 64)
+            }
+            val source = Bitmap.createBitmap(input, width, height, Bitmap.Config.ARGB_8888)
+            val blurred = createBlurredBackdrop(source)
+            val reference = processBitmap(source, WallpaperEffects(enableBlur = true, blurPercentage = 25))
+            try {
+                assertTrue(source !== blurred && !source.isRecycled)
+                assertEquals(width, blurred.width)
+                assertEquals(height, blurred.height)
+                var error = 0
+                for (y in 0 until height) for (x in 0 until width) {
+                    val a = reference.getPixel(x, y)
+                    val b = blurred.getPixel(x, y)
+                    for (shift in 0..24 step 8) {
+                        val diff = abs((a shr shift and 255) - (b shr shift and 255))
+                        assertTrue("width=$width pixel=$x,$y shift=$shift difference=$diff", diff <= 8)
+                        error += diff
+                    }
+                }
+                assertTrue(error <= 2 * width * height * 4)
+            } finally {
+                if (reference !== source) reference.recycle()
+                blurred.recycle()
+                source.recycle()
+            }
         }
     }
 

@@ -53,6 +53,7 @@ class PaperizeRenderController(
                     } else {
                         retryDelay = FIRST_RETRY_DELAY
                         if (isActive && !hasPendingReload) queueWallpaper(loader, skipCrossfade)
+                        else loader.releasePendingFile()
                     }
                 }.onFailure { e ->
                     Log.e(TAG, "Error reloading wallpaper", e)

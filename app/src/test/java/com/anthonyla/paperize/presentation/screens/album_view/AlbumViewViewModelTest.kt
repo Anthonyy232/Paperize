@@ -8,7 +8,6 @@ import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
-import com.anthonyla.paperize.testAlbum
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -19,7 +18,6 @@ import io.mockk.mockkStatic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -41,7 +39,6 @@ class AlbumViewViewModelTest {
     @get:Rule val viewModelRule = ViewModelTestRule()
 
     @Before fun setUp() {
-        every { albums.getAlbumByIdFlow("album") } returns flowOf(testAlbum("album"))
         val savedState = SavedStateHandle()
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<AlbumRoute>() } returns AlbumRoute("album")
@@ -93,11 +90,47 @@ class AlbumViewViewModelTest {
         coVerify(exactly = 1) { coordinator.deleteAlbum("album") }
     }
 
+    @Test fun `a pending select all cannot replace a later user selection`() = runTest {
+        val ids = CompletableDeferred<Set<String>>()
+        coEvery { albums.getDirectWallpaperIds("album") } coAnswers { ids.await() }
+        viewModel.toggleWallpaperSelection("first")
+        viewModel.selectAll()
+        runCurrent()
+        viewModel.clearSelection()
+        viewModel.toggleWallpaperSelection("second")
+        ids.complete(setOf("first", "second"))
+        advanceUntilIdle()
+        assertEquals(setOf("second"), viewModel.selectedWallpapers.value)
+        assertNull(viewModel.message.value)
+    }
+
+    @Test fun `changing a bulk selection deletes only the final snapshot`() = runTest {
+        val originals = (0..600).mapTo(mutableSetOf()) { "image-$it" }
+        coEvery { albums.getDirectWallpaperIds("album") } returns originals
+        viewModel.selectAll()
+        advanceUntilIdle()
+        val all = viewModel.selectedWallpapers.value
+        for (id in listOf("image-1", "image-2", "image-1", "later", "extra", "extra")) {
+            viewModel.toggleWallpaperSelection(id)
+        }
+        val expected = originals - "image-2" + "later"
+        val selected = viewModel.selectedWallpapers.value
+        assertEquals(originals, all)
+        assertEquals(expected, selected)
+        assertEquals(expected, selected.toList().toSet())
+        coEvery { albums.removeWallpapersFromAlbum("album", expected) } just Runs
+        viewModel.deleteSelected()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { albums.removeWallpapersFromAlbum("album", expected) }
+        assertTrue(viewModel.selectedWallpapers.value.isEmpty())
+        assertEquals(expected, selected)
+    }
+
     @Test fun `partial removal keeps failed items selected`() = runTest {
         viewModel.toggleWallpaperSelection("wallpaper")
         viewModel.toggleFolderSelection("folder")
-        coEvery { albums.removeWallpapersFromAlbum("album", listOf("wallpaper")) } just Runs
-        coEvery { albums.removeFolderFromAlbum("album", "folder") } throws IllegalStateException()
+        coEvery { albums.removeWallpapersFromAlbum("album", setOf("wallpaper")) } just Runs
+        coEvery { albums.removeFoldersFromAlbum("album", setOf("folder")) } throws IllegalStateException()
         viewModel.deleteSelected()
         advanceUntilIdle()
         assertTrue(viewModel.selectedWallpapers.value.isEmpty())

@@ -1,12 +1,8 @@
 package com.anthonyla.paperize
 
-import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.Wallpaper
-
-fun testAlbum(id: String) =
-    Album(id = id, name = "", coverUri = null, wallpapers = emptyList(), folders = emptyList())
 
 fun testAlbumSummary(id: String, name: String = "") = AlbumSummary(
     id = id, name = name, coverUri = null, wallpaperCount = 0

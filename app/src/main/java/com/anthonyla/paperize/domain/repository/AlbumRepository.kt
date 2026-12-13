@@ -5,18 +5,34 @@ import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.FolderSummary
+import com.anthonyla.paperize.domain.model.SortOption
+import com.anthonyla.paperize.domain.source.SourceImage
 import kotlinx.coroutines.flow.Flow
 
+class WallpaperPages(val count: Int, val load: suspend (offset: Int, limit: Int) -> List<Wallpaper>)
+
+class AlbumContents(val album: Album?, val wallpapers: WallpaperPages)
+
+class FolderContents(val folder: FolderSummary?, val wallpapers: WallpaperPages, val removed: WallpaperPages)
+
 interface AlbumRepository {
+    suspend fun getAlbumIds(): List<String>
+
     fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>>
 
-    fun getAlbumByIdFlow(albumId: String): Flow<Album?>
+    fun albumContents(albumId: String, sort: SortOption): Flow<AlbumContents>
 
-    fun getFolderByIdFlow(folderId: String): Flow<Folder?>
+    suspend fun getDirectWallpaperIds(albumId: String): Set<String>
 
-    suspend fun getFolderSummaries(albumId: String): List<FolderSummary>
+    fun folderContents(folderId: String, sort: SortOption): Flow<FolderContents>
+
+    suspend fun getAllFolders(): List<FolderSummary>
 
     suspend fun getFolderSummary(folderId: String): FolderSummary?
+
+    suspend fun containsFolder(albumId: String, uri: String): Boolean
+
+    suspend fun newDirectUris(albumId: String, uris: List<String>): Set<String>
 
     suspend fun createAlbum(name: String)
 
@@ -34,15 +50,15 @@ interface AlbumRepository {
         onProgress: (saved: Int, total: Int) -> Unit
     ): Boolean
 
-    suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<Wallpaper>)
+    suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<SourceImage>)
 
-    suspend fun removeWallpapersFromAlbum(albumId: String, wallpaperIds: List<String>)
+    suspend fun removeWallpapersFromAlbum(albumId: String, wallpaperIds: Collection<String>)
 
     suspend fun removeWallpaper(wallpaperId: String): Wallpaper?
 
     suspend fun restoreWallpaper(wallpaper: Wallpaper)
 
-    suspend fun removeFolderFromAlbum(albumId: String, folderId: String)
+    suspend fun removeFoldersFromAlbum(albumId: String, folderIds: Collection<String>)
 
     suspend fun deleteAllAlbums()
 

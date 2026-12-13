@@ -20,6 +20,16 @@ object GLShaders {
         }
     """
 
+    const val COPY_FRAGMENT_SHADER = """
+        precision mediump float;
+        uniform sampler2D u_texture;
+        varying vec2 v_texCoord;
+
+        void main() {
+            gl_FragColor = texture2D(u_texture, v_texCoord);
+        }
+    """
+
     const val BLUR_FRAGMENT_SHADER = """
         precision mediump float;
         uniform sampler2D u_texture;
@@ -70,13 +80,12 @@ object GLShaders {
 
             color.rgb *= (1.0 - u_darkenFactor);
 
-            vec2 vignetteCenter = v_imageCoord - 0.5;
-            float dist = length(vignetteCenter);
-            float t = clamp(dist / 0.5, 0.0, 1.0);
-            float innerDark = smoothstep(0.0, 0.7, t) * 0.1;
-            float outerDark = smoothstep(0.7, 1.0, t) * 0.7;
-            float darkAmount = innerDark + outerDark;
-            color.rgb *= (1.0 - darkAmount * u_vignetteFactor);
+            if (u_vignetteFactor > 0.0) {
+                float t = clamp(length(v_imageCoord - 0.5) * 2.0, 0.0, 1.0);
+                float innerDark = smoothstep(0.0, 0.7, t) * 0.1;
+                float outerDark = smoothstep(0.7, 1.0, t) * 0.7;
+                color.rgb *= (1.0 - (innerDark + outerDark) * u_vignetteFactor);
+            }
 
             float gray = dot(color.rgb, vec3($LUMINANCE_RED, $LUMINANCE_GREEN, $LUMINANCE_BLUE));
             color.rgb = mix(color.rgb, vec3(gray), u_grayscaleFactor);

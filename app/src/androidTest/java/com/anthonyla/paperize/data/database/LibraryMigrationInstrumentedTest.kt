@@ -18,7 +18,7 @@ class LibraryMigrationInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test fun everyLegacyVersionPreservesLibraryAndQueue() = runBlocking {
-        for (version in 1..5) {
+        for (version in 1..8) {
             val name = "migration-test-$version"
             context.deleteDatabase(name)
             try {
@@ -33,17 +33,72 @@ class LibraryMigrationInstrumentedTest {
                     assertEquals("photo.jpg", image.fileName)
                     assertEquals(7, image.displayOrder)
                     assertEquals(42L, image.addedAt)
+                    assertTrue(db.wallpaperDao().containsUri("album", "folder", "content://image"))
                     assertEquals("content://image", db.folderDao().getFolderById("folder")?.coverUri)
                     assertEquals(listOf("image"), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
+                    if (version == 8) {
+                        assertEquals(listOf("image"), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
+                    }
                     assertEquals(if (version >= 3) "image" else null, db.wallpaperCurrentDao().getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
                     assertEquals(if (version >= 5) listOf("content://removed") else emptyList(), db.excludedWallpaperDao().getExcludedUris("folder"))
                     db.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+                    if (version >= 6) {
+                        db.openHelper.readableDatabase.query("SELECT rowid FROM wallpapers WHERE id = 'image'").use {
+                            assertTrue(it.moveToFirst())
+                            assertEquals(77L, it.getLong(0))
+                        }
+                    }
                     db.albumDao().deleteAlbum("album")
                     assertNull(db.wallpaperDao().getWallpaperById("image"))
                     assertTrue(db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME).isEmpty())
                 } finally { db.close() }
             } finally { context.deleteDatabase(name) }
         }
+    }
+
+    @Test fun versionEightWithTheUriHashIndexAlreadyPresentCanReopen() = runBlocking {
+        val name = "migration-already-indexed"
+        context.deleteDatabase(name)
+        try {
+            createLegacyDatabase(name, 8)
+            fun open() = Room.databaseBuilder(context, PaperizeDatabase::class.java, name)
+                .addMigrations(*LIBRARY_MIGRATIONS).build()
+            val indexed = open()
+            try {
+                indexed.openHelper.writableDatabase.version = 8
+            } finally { indexed.close() }
+            val reopened = open()
+            try {
+                assertTrue(reopened.wallpaperDao().containsUri("album", "folder", "content://image"))
+                assertEquals(listOf("image"), reopened.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
+            } finally { reopened.close() }
+        } finally { context.deleteDatabase(name) }
+    }
+
+    @Test fun migrationIndexesEveryUriAcrossCursorWindows() {
+        val name = "migration-large"
+        context.deleteDatabase(name)
+        try {
+            createLegacyDatabase(name, 6)
+            SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { db ->
+                db.execSQL("""
+                    WITH RECURSIVE photos(n) AS (
+                        SELECT 1 UNION ALL SELECT n + 1 FROM photos WHERE n < 16384
+                    )
+                    INSERT INTO wallpapers(id, albumId, folderId, uri, fileName, dateModified, displayOrder, addedAt)
+                    SELECT 'id-' || n, 'album', 'folder', printf('content://images/%0140d/IMG_%06d.jpg', n, n),
+                        'IMG_' || n || '.jpg', 0, n, n FROM photos
+                """)
+            }
+            val db = Room.databaseBuilder(context, PaperizeDatabase::class.java, name)
+                .addMigrations(*LIBRARY_MIGRATIONS).build()
+            try {
+                db.openHelper.readableDatabase.query("SELECT uri, uriHash FROM wallpapers").use { photos ->
+                    assertEquals(16385, photos.count)
+                    while (photos.moveToNext()) assertEquals(photos.getString(0).hashCode(), photos.getInt(1))
+                }
+            } finally { db.close() }
+        } finally { context.deleteDatabase(name) }
     }
 
     private fun createLegacyDatabase(name: String, version: Int) {
@@ -70,13 +125,23 @@ class LibraryMigrationInstrumentedTest {
                     db.execSQL(indices.getJSONObject(i).getString("createSql").replace("\${TABLE_NAME}", table))
                 }
             }
-            db.execSQL("INSERT INTO albums VALUES ('album', 'My album', 'content://image', 1, 2)")
-            db.execSQL("INSERT INTO folders (id, albumId, name, uri, coverUri, dateModified, displayOrder, addedAt) VALUES ('folder', 'album', 'Photos', 'content://tree', 'content://image', 3, 0, 4)")
-            val mediaColumn = if (version > 1) ", mediaType" else ""
-            val mediaValue = if (version > 1) ", 'IMAGE'" else ""
-            db.execSQL("INSERT INTO wallpapers (id, albumId, folderId, uri, fileName, dateModified, displayOrder, sourceType, addedAt$mediaColumn) VALUES ('image', 'album', 'folder', 'content://image', 'photo.jpg', 5, 7, 'FOLDER', 42$mediaValue)")
-            db.execSQL("INSERT INTO wallpaper_queue VALUES (1, 'album', 'image', 'HOME', 2, 6)")
-            if (version >= 3) db.execSQL("INSERT INTO wallpaper_current VALUES ('album', 'HOME', 'image', 9)")
+            if (version >= 6) {
+                db.execSQL("INSERT INTO albums VALUES ('album', 'My album', 'content://image', 2)")
+                db.execSQL("INSERT INTO folders VALUES ('folder', 'album', 'Photos', 'content://tree', 'content://image', 4)")
+                db.execSQL("INSERT INTO wallpapers VALUES ('image', 'album', 'folder', 'content://image', 'photo.jpg', 5, 7, 42)")
+                db.execSQL("UPDATE wallpapers SET rowid = 77")
+                db.execSQL("INSERT INTO wallpaper_queue VALUES (1, 'album', 'image', 'HOME', 2)")
+                if (version == 8) db.execSQL("INSERT INTO ordered_queue VALUES ('album', 'LOCK', 6, 'previous')")
+                db.execSQL("INSERT INTO wallpaper_current VALUES ('album', 'HOME', 'image')")
+            } else {
+                db.execSQL("INSERT INTO albums VALUES ('album', 'My album', 'content://image', 1, 2)")
+                db.execSQL("INSERT INTO folders (id, albumId, name, uri, coverUri, dateModified, displayOrder, addedAt) VALUES ('folder', 'album', 'Photos', 'content://tree', 'content://image', 3, 0, 4)")
+                val mediaColumn = if (version > 1) ", mediaType" else ""
+                val mediaValue = if (version > 1) ", 'IMAGE'" else ""
+                db.execSQL("INSERT INTO wallpapers (id, albumId, folderId, uri, fileName, dateModified, displayOrder, sourceType, addedAt$mediaColumn) VALUES ('image', 'album', 'folder', 'content://image', 'photo.jpg', 5, 7, 'FOLDER', 42$mediaValue)")
+                db.execSQL("INSERT INTO wallpaper_queue VALUES (1, 'album', 'image', 'HOME', 2, 6)")
+                if (version >= 3) db.execSQL("INSERT INTO wallpaper_current VALUES ('album', 'HOME', 'image', 9)")
+            }
             if (version >= 5) db.execSQL("INSERT INTO excluded_wallpapers (folderId, uri, id, fileName, dateModified, displayOrder, addedAt) VALUES ('folder', 'content://removed', 'removed', 'removed.jpg', 5, 8, 43)")
             db.version = version
         }

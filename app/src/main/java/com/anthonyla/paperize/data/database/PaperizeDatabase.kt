@@ -14,6 +14,8 @@ import com.anthonyla.paperize.data.database.dao.WallpaperQueueDao
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.database.entities.ExcludedWallpaperEntity
 import com.anthonyla.paperize.data.database.entities.FolderEntity
+import com.anthonyla.paperize.data.database.entities.OrderedQueuePosition
+import com.anthonyla.paperize.data.database.entities.OrderedQueueSkip
 import com.anthonyla.paperize.data.database.entities.WallpaperCurrentEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
@@ -24,10 +26,12 @@ import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
         WallpaperEntity::class,
         FolderEntity::class,
         WallpaperQueueEntity::class,
+        OrderedQueuePosition::class,
+        OrderedQueueSkip::class,
         WallpaperCurrentEntity::class,
         ExcludedWallpaperEntity::class
     ],
-    version = 6,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 4, to = 5),

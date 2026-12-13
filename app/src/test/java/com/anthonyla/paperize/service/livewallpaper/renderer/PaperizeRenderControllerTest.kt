@@ -1,6 +1,7 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -17,7 +18,7 @@ class PaperizeRenderControllerTest {
 
     @Test fun `reload during selection discards the stale loader and selects again`() = runTest {
         val first = CompletableDeferred<ImageLoader>()
-        val stale = mockk<ContentUriImageLoader>()
+        val stale = mockk<ContentUriImageLoader>(relaxUnitFun = true)
         val current = mockk<ContentUriImageLoader>()
         var selections = 0
         val controller = createController {
@@ -31,6 +32,7 @@ class PaperizeRenderControllerTest {
         runCurrent()
 
         assertEquals(listOf(current to false), uploads)
+        verify(exactly = 1) { stale.releasePendingFile() }
     }
 
     @Test fun `reloads requested while hidden select once when visible`() = runTest {

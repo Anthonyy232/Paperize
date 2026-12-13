@@ -17,6 +17,7 @@ import com.anthonyla.paperize.domain.repository.SettingsRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -79,12 +80,12 @@ class SettingsRepositoryImpl @Inject constructor(
             animate = prefs[ANIMATE] ?: defaults.animate,
             firstLaunch = prefs[FIRST_LAUNCH] ?: defaults.firstLaunch
         )
-    }
+    }.distinctUntilChanged()
 
     override suspend fun getWallpaperMode(): WallpaperMode = getWallpaperModeFlow().first()
 
     override fun getWallpaperModeFlow(): Flow<WallpaperMode> =
-        dataStore.data.map { WallpaperMode.fromString(it[WALLPAPER_MODE]) }
+        dataStore.data.map { WallpaperMode.fromString(it[WALLPAPER_MODE]) }.distinctUntilChanged()
 
     override suspend fun resetScheduleForMode(mode: WallpaperMode) {
         dataStore.edit { prefs ->
@@ -95,7 +96,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun getScheduleSettings(): ScheduleSettings = getScheduleSettingsFlow().first()
 
-    override fun getScheduleSettingsFlow(): Flow<ScheduleSettings> = dataStore.data.map(::scheduleSettings)
+    override fun getScheduleSettingsFlow(): Flow<ScheduleSettings> = dataStore.data.map(::scheduleSettings).distinctUntilChanged()
 
     override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {
         val updated = dataStore.edit { prefs ->

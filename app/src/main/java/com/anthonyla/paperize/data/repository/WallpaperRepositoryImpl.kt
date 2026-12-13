@@ -3,6 +3,8 @@ package com.anthonyla.paperize.data.repository
 import androidx.room.withTransaction
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.data.database.PaperizeDatabase
+import com.anthonyla.paperize.data.database.dao.otherScreen
+import com.anthonyla.paperize.data.database.entities.OrderedQueuePosition
 import com.anthonyla.paperize.data.database.entities.WallpaperCurrentEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel
@@ -26,11 +28,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
 
     override suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper? =
-        withFilledQueue(albumId, screenType, shuffle) { next ->
-            if (next == null) return@withFilledQueue null
-            wallpaperQueueDao.deleteQueueItem(albumId, screenType, next.id)
-            next.toDomainModel()
-        }
+        consume(albumId, screenType, shuffle)?.toDomainModel()
 
     override suspend fun removeWallpaperFromQueue(
         albumId: String,
@@ -38,9 +36,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperId: String,
         shuffle: Boolean
     ) {
-        withFilledQueue(albumId, screenType, shuffle) {
-            wallpaperQueueDao.deleteQueueItem(albumId, screenType, wallpaperId)
-        }
+        consume(albumId, screenType, shuffle, wallpaperId)
     }
 
     override suspend fun restoreWallpaperToQueueFront(
@@ -51,31 +47,60 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperQueueDao.restoreQueueItem(albumId, screenType, wallpaperId)
     }
 
-    private suspend fun <T> withFilledQueue(
+    private suspend fun consume(
         albumId: String,
         screenType: ScreenType,
         shuffle: Boolean,
-        edit: suspend (WallpaperEntity?) -> T
-    ): T = database.withTransaction {
-        val head = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: run {
-            fillQueue(albumId, screenType, shuffle)
-            wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType)
+        specificId: String? = null
+    ): WallpaperEntity? = database.withTransaction {
+        var queued = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType)
+        if (queued == null) {
+            val remaining = wallpaperQueueDao.getNextOrderedWallpaper(albumId, screenType)
+            if (remaining != null || !shuffle) {
+                return@withTransaction consumeOrdered(albumId, screenType, remaining, specificId)
+            }
+            fillShuffledQueue(albumId, screenType)
+            queued = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: return@withTransaction null
         }
-        edit(head)
+        wallpaperQueueDao.removeQueueItem(albumId, screenType, specificId ?: queued.id)
+        if (specificId != null && specificId != queued.id) wallpaperQueueDao.skipInOrderedQueue(albumId, screenType, specificId)
+        queued
     }
 
-    private suspend fun fillQueue(albumId: String, screenType: ScreenType, shuffle: Boolean) {
-        val otherScreen = if (shuffle) when (screenType) {
-            ScreenType.HOME -> ScreenType.LOCK
-            ScreenType.LOCK -> ScreenType.HOME
-            else -> null
-        } else null
-        val otherQueue = otherScreen?.let { wallpaperQueueDao.getQueuedWallpaperIds(albumId, it) }.orEmpty()
-        val ordered = wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
-        val ids = if (shuffle) QueueBuilder.mergeWithExistingQueue(otherQueue, ordered) else ordered
-        wallpaperQueueDao.rebuildQueue(albumId, screenType, ids)
-        if (otherScreen != null && otherQueue.isEmpty()) {
-            wallpaperQueueDao.rebuildQueue(albumId, otherScreen, ids)
+    private suspend fun consumeOrdered(
+        albumId: String,
+        screenType: ScreenType,
+        remaining: WallpaperEntity?,
+        specificId: String?
+    ): WallpaperEntity? {
+        val next = remaining ?: wallpaperQueueDao.getFirstWallpaper(albumId) ?: return null
+        if (specificId != null && specificId != next.id) {
+            if (remaining == null) wallpaperQueueDao.startOrderedQueue(OrderedQueuePosition(albumId, screenType))
+            wallpaperQueueDao.skipInOrderedQueue(albumId, screenType, specificId)
+        } else if (remaining == null) {
+            wallpaperQueueDao.startOrderedQueue(next.position(screenType))
+        } else {
+            wallpaperQueueDao.advanceOrderedQueue(albumId, screenType, next.displayOrder, next.id)
+        }
+        return next
+    }
+
+    private fun WallpaperEntity.position(screen: ScreenType) = OrderedQueuePosition(albumId, screen, displayOrder.toLong(), id)
+
+    private suspend fun fillShuffledQueue(albumId: String, screenType: ScreenType) {
+        val other = screenType.otherScreen
+        wallpaperQueueDao.clearPosition(albumId, screenType)
+        if (other == null) {
+            wallpaperQueueDao.fillShuffledQueue(albumId, screenType)
+            return
+        }
+        wallpaperQueueDao.sharePendingQueue(albumId, other)
+        wallpaperQueueDao.shareOrderedTail(albumId, other)
+        wallpaperQueueDao.clearPosition(albumId, other)
+        if (wallpaperQueueDao.getFirstQueuePosition(albumId, other) == null) {
+            wallpaperQueueDao.fillShuffledQueue(albumId, ScreenType.BOTH)
+        } else {
+            wallpaperQueueDao.appendShuffledRemainder(albumId, screenType)
         }
     }
 
@@ -85,8 +110,16 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperId: String
     ) {
         database.withTransaction {
-            val ordered = wallpaperDao.getOrderedWallpaperIdsByAlbum(albumId)
-            wallpaperQueueDao.rebuildQueue(albumId, screenType, QueueBuilder.idsAfter(ordered, wallpaperId))
+            wallpaperQueueDao.clearQueue(albumId, screenType)
+            screenType.otherScreen?.let { wallpaperQueueDao.keepSharedQueueFor(albumId, it) }
+            val picked = wallpaperDao.getWallpaperById(wallpaperId)
+            if (picked?.albumId == albumId) {
+                wallpaperQueueDao.startOrderedQueue(picked.position(screenType))
+            } else if (wallpaperQueueDao.getFirstWallpaper(albumId) != null) {
+                wallpaperQueueDao.startOrderedQueue(OrderedQueuePosition(albumId, screenType))
+            } else {
+                wallpaperQueueDao.clearPosition(albumId, screenType)
+            }
         }
     }
 

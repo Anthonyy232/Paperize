@@ -16,7 +16,7 @@ class AndroidWallpaperActions @Inject constructor(
     override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) =
         WallpaperChangeService.applyWallpaper(context, wallpaperId, screen, startSequenceHere)
 
-    override fun reapplyEffects() = WallpaperChangeService.reapplyEffects(context)
+    override fun reapplyEffects(screen: ScreenType) = WallpaperChangeService.reapplyEffects(context, screen)
 
     override fun isLiveWallpaperActive(): Boolean = PaperizeLiveWallpaperService.isActive(context)
 }

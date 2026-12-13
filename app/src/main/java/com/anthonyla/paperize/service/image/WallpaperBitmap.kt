@@ -2,6 +2,7 @@ package com.anthonyla.paperize.service.image
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -24,22 +25,22 @@ import android.media.ImageReader
 import android.net.Uri
 import android.util.Log
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import kotlin.math.hypot
 
 private const val TAG = "WallpaperBitmap"
-const val MAX_BLUR_RADIUS = 25.0f
-
-private const val BACKDROP_MAX_SIZE = 64
-private const val BACKDROP_BLUR_PERCENT = 25
+private const val MAX_BLUR_RADIUS = 25.0f
+private const val SKIA_SIGMA_PER_RADIUS = 0.57735f
+private const val SKIA_SIGMA_OFFSET = 0.5f
 
 private const val VIGNETTE_DIVISOR = 150f
 private const val VIGNETTE_MIN_RADIUS = 1f
 private const val VIGNETTE_INNER_ALPHA = 0.1f
 private const val VIGNETTE_OUTER_ALPHA = 0.8f
 private val VIGNETTE_GRADIENT_POSITIONS = floatArrayOf(0f, 0.7f, 1f)
+
+internal fun blurSigma(percent: Int) = SKIA_SIGMA_PER_RADIUS * (percent / 100f * MAX_BLUR_RADIUS) + SKIA_SIGMA_OFFSET
 
 fun retrieveBitmap(
     context: Context,
@@ -50,20 +51,35 @@ fun retrieveBitmap(
     preserveSourceOverflow: Boolean,
     blurFitBackground: Boolean
 ): Bitmap? {
-    val bitmap = decodeBitmap(context.contentResolver, wallpaperUri, width, height, scaling) { decodedWidth, decodedHeight ->
+    var cropped = false
+    val bitmap = decodeBitmap(context.contentResolver, wallpaperUri, width, height, scaling, allowUpscaling = true) { decodedWidth, decodedHeight ->
         if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
             (decodedWidth > width || decodedHeight > height)
         ) {
             val cropX = (decodedWidth - width) / 2
             val cropY = (decodedHeight - height) / 2
             crop = Rect(cropX, cropY, cropX + width, cropY + height)
+        } else if (scaling == ScalingType.NONE) {
+            centeredCrop(decodedWidth, decodedHeight, width, height)?.let {
+                crop = it
+                cropped = true
+            }
         }
         isMutableRequired = true
     }
 
     // Exact canvas, or the launcher rescales FIT and NONE
     if (bitmap == null || scaling == ScalingType.FILL || scaling == ScalingType.STRETCH) return bitmap
+    if (cropped && bitmap.hasAlpha() && bitmap.width == width && bitmap.height == height) {
+        Canvas(bitmap).drawColor(Color.BLACK, PorterDuff.Mode.DST_OVER)
+    }
     return centerOnCanvas(bitmap, width, height, blurredBackdrop = scaling == ScalingType.FIT && blurFitBackground)
+}
+
+internal fun centeredCrop(width: Int, height: Int, targetWidth: Int, targetHeight: Int): Rect? {
+    val x = (width - targetWidth).coerceAtLeast(0) / 2
+    val y = (height - targetHeight).coerceAtLeast(0) / 2
+    return if (x > 0 || y > 0) Rect(x, y, width - x, height - y) else null
 }
 
 /** EXIF orientation already applied by ImageDecoder. */
@@ -73,10 +89,16 @@ internal fun decodeBitmap(
     targetWidth: Int,
     targetHeight: Int,
     scaling: ScalingType,
+    allowUpscaling: Boolean,
+    openedFile: AssetFileDescriptor? = null,
     configure: ImageDecoder.(decodedWidth: Int, decodedHeight: Int) -> Unit = { _, _ -> }
 ): Bitmap? = try {
-    ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
-        val (width, height) = calculateDecodeSize(info.size.width, info.size.height, targetWidth, targetHeight, scaling)
+    val source = if (openedFile == null) ImageDecoder.createSource(contentResolver, uri)
+        else ImageDecoder.createSource { openedFile }
+    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        val (scaledWidth, scaledHeight) = calculateDecodeSize(info.size.width, info.size.height, targetWidth, targetHeight, scaling)
+        val width = if (allowUpscaling) scaledWidth else minOf(info.size.width, scaledWidth)
+        val height = if (allowUpscaling) scaledHeight else minOf(info.size.height, scaledHeight)
         decoder.setTargetSize(width, height)
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         decoder.setOnPartialImageListener { true }
@@ -109,19 +131,6 @@ private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBa
     }
     source.recycle()
     return result
-}
-
-fun createBlurredBackdrop(source: Bitmap): Bitmap {
-    var small = source
-    while (maxOf(small.width, small.height) > BACKDROP_MAX_SIZE) {
-        val half = small.scale(maxOf(1, small.width / 2), maxOf(1, small.height / 2))
-        if (small !== source) small.recycle()
-        small = half
-    }
-    if (small === source) small = source.copy(Bitmap.Config.ARGB_8888, false)
-    val blurred = processBitmap(small, WallpaperEffects(enableBlur = true, blurPercentage = BACKDROP_BLUR_PERCENT))
-    if (blurred !== small) small.recycle()
-    return blurred
 }
 
 private fun drawVignette(canvas: Canvas, width: Int, height: Int, percent: Int) {
@@ -165,9 +174,8 @@ fun adaptiveBrightnessAdjustment(context: Context, source: Bitmap) {
 }
 
 fun processBitmap(source: Bitmap, effects: WallpaperEffects): Bitmap {
-    if (effects.activeDarken == 0 && effects.activeBlur == 0 && effects.activeVignette == 0 && effects.activeGrayscale == 0) {
-        return source
-    }
+    if (!effects.isActive) return source
+    if (effects.activeBlur == 0) return processBitmapCpu(source, effects)
 
     try {
         return processBitmapGpu(source, effects)
@@ -202,16 +210,14 @@ private fun processBitmapGpu(source: Bitmap, effects: WallpaperEffects): Bitmap 
                 val matrix = ColorMatrix().apply { setScale(factor, factor, factor, 1f) }
                 add(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)))
             }
-            if (effects.activeBlur > 0) {
-                val radius = (effects.activeBlur / 100f) * MAX_BLUR_RADIUS
-                add(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
-            }
+            val radius = (effects.activeBlur / 100f) * MAX_BLUR_RADIUS
+            add(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
             if (effects.activeGrayscale > 0) {
                 val matrix = ColorMatrix().apply { setSaturation(1 - effects.activeGrayscale / 100f) }
                 add(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)))
             }
         }
-        renderNode.setRenderEffect(chain.reduceOrNull { inner, outer -> RenderEffect.createChainEffect(outer, inner) })
+        renderNode.setRenderEffect(chain.reduce { inner, outer -> RenderEffect.createChainEffect(outer, inner) })
 
         val canvas = renderNode.beginRecording()
         canvas.drawBitmap(source, 0f, 0f, null)
@@ -243,7 +249,6 @@ private fun processBitmapGpu(source: Bitmap, effects: WallpaperEffects): Bitmap 
     }
 }
 
-/** Fallback for a failed GPU pipeline; no blur, which needs [RenderEffect]. */
 private fun processBitmapCpu(source: Bitmap, effects: WallpaperEffects): Bitmap {
     val result = if (source.isMutable) source else source.copy(source.config ?: Bitmap.Config.ARGB_8888, true)
     val canvas = Canvas(result)
