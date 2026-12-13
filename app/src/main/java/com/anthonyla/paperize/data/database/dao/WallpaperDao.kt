@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WallpaperDao {
@@ -24,6 +25,12 @@ interface WallpaperDao {
 
     @Query("SELECT * FROM wallpapers WHERE id = :wallpaperId")
     suspend fun getWallpaperById(wallpaperId: String): WallpaperEntity?
+
+    @Query("SELECT horizontalBias FROM wallpapers WHERE id = :wallpaperId")
+    fun getHorizontalBiasFlow(wallpaperId: String): Flow<Float?>
+
+    @Query("UPDATE wallpapers SET horizontalBias = :horizontalBias WHERE id = :wallpaperId")
+    suspend fun setHorizontalBias(wallpaperId: String, horizontalBias: Float)
 
     @Insert
     suspend fun insertWallpapers(wallpapers: List<WallpaperEntity>)

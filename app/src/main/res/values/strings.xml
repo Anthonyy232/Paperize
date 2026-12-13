@@ -4,6 +4,8 @@
   <string name="app_name" translatable="false">Paperize</string>
   <string name="continue_rotation_from_here">Continue rotation from here</string>
   <string name="continue_rotation_from_here_desc">Next changes follow album order after this wallpaper</string>
+  <string name="wallpaper_frame_hint">Drag to choose the part that shows. It is remembered for this wallpaper.</string>
+  <string name="wallpaper_frame_lock_only_hint">Drag to choose the part the lock screen shows. The home screen keeps the full width for Horizontal scrolling.</string>
   <string name="import_adding_folder">Adding folder…</string>
   <string name="import_adding_wallpapers">Adding wallpapers…</string>
   <plurals name="import_scanning">
@@ -114,7 +116,7 @@
   <string name="wallpaper_changer">Wallpaper changing</string>
   <string name="wallpaper_changer_description">Pause or resume scheduled changes without clearing your albums.</string>
   <string name="horizontal_wallpaper_scrolling">Horizontal scrolling</string>
-  <string name="horizontal_wallpaper_scrolling_description">Allow wide Fill wallpapers to move between home-screen pages. Lock-screen wallpapers remain centered.</string>
+  <string name="horizontal_wallpaper_scrolling_description">Allow wide Fill wallpapers to move between home-screen pages. Lock-screen wallpapers do not move.</string>
   <string name="blur_fit_background">Blurred background</string>
   <string name="blur_fit_background_description">Fill the space around Fit wallpapers with a blurred copy of the image instead of black.</string>
   <string name="lock_album_label">Lock Album</string>

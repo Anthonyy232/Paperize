@@ -3,7 +3,6 @@ package com.anthonyla.paperize.service.wallpaper
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.core.net.toUri
-import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
@@ -24,10 +23,9 @@ class WallpaperRenderer @Inject constructor(
         val home = screen == StaticScreen.HOME
         val effects = if (home) settings.homeEffects else settings.lockEffects
         val scaling = settings.scalingType
-        val keepOverflow = home && scaling == ScalingType.FILL && settings.homeScrollingEnabled
         val size = getDeviceScreenSize(context)
         var bitmap = retrieveBitmap(context, wallpaper.uri.toUri(), size.width, size.height, scaling,
-            keepOverflow, settings.blurFitBackground) ?: return@withContext null
+            settings.keepsOverflow(screen), settings.blurFitBackground, wallpaper.horizontalBias) ?: return@withContext null
         try {
             val processed = processBitmap(bitmap, effects)
             if (processed !== bitmap) bitmap.recycle()

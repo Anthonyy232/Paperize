@@ -13,8 +13,8 @@ class AndroidWallpaperActions @Inject constructor(
 ) : WallpaperActions {
     override fun change(screen: ScreenType?) = WallpaperChangeService.changeWallpaper(context, screen)
 
-    override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) =
-        WallpaperChangeService.applyWallpaper(context, wallpaperId, screen, startSequenceHere)
+    override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean, horizontalBias: Float) =
+        WallpaperChangeService.applyWallpaper(context, wallpaperId, screen, startSequenceHere, horizontalBias)
 
     override fun reapplyEffects() = WallpaperChangeService.reapplyEffects(context)
 

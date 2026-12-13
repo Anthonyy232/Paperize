@@ -18,7 +18,7 @@ class LibraryMigrationInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test fun everyLegacyVersionPreservesLibraryAndQueue() = runBlocking {
-        for (version in 1..5) {
+        for (version in 1..6) {
             val name = "migration-test-$version"
             context.deleteDatabase(name)
             try {
@@ -33,6 +33,7 @@ class LibraryMigrationInstrumentedTest {
                     assertEquals("photo.jpg", image.fileName)
                     assertEquals(7, image.displayOrder)
                     assertEquals(42L, image.addedAt)
+                    assertEquals(0.5f, image.horizontalBias)
                     assertEquals("content://image", db.folderDao().getFolderById("folder")?.coverUri)
                     assertEquals(listOf("image"), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
                     assertEquals(if (version >= 3) "image" else null, db.wallpaperCurrentDao().getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
@@ -70,13 +71,15 @@ class LibraryMigrationInstrumentedTest {
                     db.execSQL(indices.getJSONObject(i).getString("createSql").replace("\${TABLE_NAME}", table))
                 }
             }
-            db.execSQL("INSERT INTO albums VALUES ('album', 'My album', 'content://image', 1, 2)")
-            db.execSQL("INSERT INTO folders (id, albumId, name, uri, coverUri, dateModified, displayOrder, addedAt) VALUES ('folder', 'album', 'Photos', 'content://tree', 'content://image', 3, 0, 4)")
-            val mediaColumn = if (version > 1) ", mediaType" else ""
-            val mediaValue = if (version > 1) ", 'IMAGE'" else ""
-            db.execSQL("INSERT INTO wallpapers (id, albumId, folderId, uri, fileName, dateModified, displayOrder, sourceType, addedAt$mediaColumn) VALUES ('image', 'album', 'folder', 'content://image', 'photo.jpg', 5, 7, 'FOLDER', 42$mediaValue)")
-            db.execSQL("INSERT INTO wallpaper_queue VALUES (1, 'album', 'image', 'HOME', 2, 6)")
-            if (version >= 3) db.execSQL("INSERT INTO wallpaper_current VALUES ('album', 'HOME', 'image', 9)")
+            // Dropped in version 6
+            fun dropped(sql: String) = if (version < 6) sql else ""
+            db.execSQL("INSERT INTO albums VALUES ('album', 'My album', 'content://image', ${dropped("1, ")}2)")
+            db.execSQL("INSERT INTO folders (id, albumId, name, uri, coverUri, ${dropped("dateModified, displayOrder, ")}addedAt) VALUES ('folder', 'album', 'Photos', 'content://tree', 'content://image', ${dropped("3, 0, ")}4)")
+            val mediaColumn = if (version > 1) dropped(", mediaType") else ""
+            val mediaValue = if (version > 1) dropped(", 'IMAGE'") else ""
+            db.execSQL("INSERT INTO wallpapers (id, albumId, folderId, uri, fileName, dateModified, displayOrder, ${dropped("sourceType, ")}addedAt$mediaColumn) VALUES ('image', 'album', 'folder', 'content://image', 'photo.jpg', 5, 7, ${dropped("'FOLDER', ")}42$mediaValue)")
+            db.execSQL("INSERT INTO wallpaper_queue VALUES (1, 'album', 'image', 'HOME', 2${dropped(", 6")})")
+            if (version >= 3) db.execSQL("INSERT INTO wallpaper_current VALUES ('album', 'HOME', 'image'${dropped(", 9")})")
             if (version >= 5) db.execSQL("INSERT INTO excluded_wallpapers (folderId, uri, id, fileName, dateModified, displayOrder, addedAt) VALUES ('folder', 'content://removed', 'removed', 'removed.jpg', 5, 8, 43)")
             db.version = version
         }

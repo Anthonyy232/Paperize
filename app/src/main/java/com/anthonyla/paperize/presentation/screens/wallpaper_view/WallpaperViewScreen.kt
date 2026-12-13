@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -28,13 +30,16 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,9 +53,12 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.service.image.getDeviceScreenSize
 import net.engawapg.lib.zoomable.rememberZoomState
 import net.engawapg.lib.zoomable.zoomable
 
@@ -62,9 +70,15 @@ fun WallpaperViewScreen(
 ) {
     val zoomState = rememberZoomState()
     val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
-    val shuffleEnabled by viewModel.shuffleEnabled.collectAsStateWithLifecycle()
+    val scheduleSettings by viewModel.scheduleSettings.collectAsStateWithLifecycle()
     var showApplyDialog by rememberSaveable { mutableStateOf(false) }
     var continueFromHere by rememberSaveable { mutableStateOf(false) }
+    val storedBias by viewModel.horizontalBias.collectAsStateWithLifecycle()
+    var imageAspectRatio by rememberSaveable { mutableFloatStateOf(0f) }
+    val context = LocalContext.current
+    val screenAspectRatio = remember(context) {
+        getDeviceScreenSize(context).let { it.width.toFloat() / it.height }
+    }
 
     LightBarIconsWhileResumed(themeColors = MaterialTheme.colorScheme)
 
@@ -144,19 +158,44 @@ fun WallpaperViewScreen(
                     model = viewModel.wallpaperUri.toUri(),
                     contentDescription = viewModel.wallpaperName,
                     contentScale = ContentScale.Fit,
+                    onSuccess = { imageAspectRatio = it.result.image.width.toFloat() / it.result.image.height },
                     modifier = Modifier.fillMaxSize()
                 )
             }
         }
     }
 
-    if (showApplyDialog) {
+    val stored = storedBias
+    if (showApplyDialog && stored != null) {
+        // Lives only while the dialog is open, so cancelling drops a drag
+        var horizontalBias by rememberSaveable { mutableFloatStateOf(stored) }
         AlertDialog(
             onDismissRequest = { showApplyDialog = false },
             title = { Text(stringResource(R.string.set_wallpaper)) },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (shuffleEnabled == false) {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    if (scheduleSettings?.scalingType == ScalingType.FILL && imageAspectRatio > screenAspectRatio) {
+                        WallpaperFrame(
+                            wallpaperUri = viewModel.wallpaperUri,
+                            wallpaperName = viewModel.wallpaperName,
+                            imageAspectRatio = imageAspectRatio,
+                            screenAspectRatio = screenAspectRatio,
+                            horizontalBias = horizontalBias,
+                            onHorizontalBiasChange = { horizontalBias = it }
+                        )
+                        Text(
+                            text = stringResource(
+                                if (scheduleSettings?.keepsOverflow(StaticScreen.HOME) == true) {
+                                    R.string.wallpaper_frame_lock_only_hint
+                                } else {
+                                    R.string.wallpaper_frame_hint
+                                }
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(vertical = AppSpacing.small)
+                        )
+                    }
+                    if (scheduleSettings?.shuffleEnabled == false) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -190,7 +229,7 @@ fun WallpaperViewScreen(
                         TextButton(
                             onClick = {
                                 showApplyDialog = false
-                                viewModel.applyTo(screenType, startSequenceHere = continueFromHere)
+                                viewModel.applyTo(screenType, continueFromHere, horizontalBias)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {

@@ -259,6 +259,18 @@ class AlbumRepositoryInstrumentedTest {
         assertTrue(albums.getFolderByIdFlow("folder").first()!!.removedWallpapers.isEmpty())
     }
 
+    @Test fun framingSurvivesARescanAndARestore() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        val images = listOf(testWallpaper("image", "album", uri = "content://photo", folderId = "folder"))
+        addFolder(images)
+        wallpapers.setHorizontalBias("image", 0.25f)
+
+        albums.syncFolderToCompleteScan("folder", images)
+        albums.removeWallpaper("image")
+        albums.restoreWallpaper(albums.getFolderByIdFlow("folder").first()!!.removedWallpapers.single())
+        assertEquals(0.25f, wallpapers.getWallpaperById("image")?.horizontalBias)
+    }
+
     @Test fun rescanForgetsRemovedImagesWhoseFilesAreGone() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val images = (1..2).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") }
