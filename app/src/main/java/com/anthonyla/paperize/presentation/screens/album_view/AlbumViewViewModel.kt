@@ -120,8 +120,8 @@ class AlbumViewViewModel @Inject constructor(
 
     fun selectAll() {
         if (_isDeleting.value) return
-        _selectedWallpapers.value = album.value?.wallpapers.orEmpty().map { it.id }.toSet()
-        _selectedFolders.value = album.value?.folders.orEmpty().map { it.id }.toSet()
+        _selectedWallpapers.value = album.value?.wallpapers.orEmpty().mapTo(mutableSetOf()) { it.id }
+        _selectedFolders.value = album.value?.folders.orEmpty().mapTo(mutableSetOf()) { it.id }
     }
 
     fun clearSelection() {

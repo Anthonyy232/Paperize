@@ -98,10 +98,7 @@ fun FolderViewScreen(
                         WallpaperItem(
                             wallpaperUri = wallpaper.uri,
                             wallpaperName = wallpaper.displayFileName,
-                            isSelected = false,
-                            isSelectionMode = false,
                             onClick = { onNavigateToWallpaperView(wallpaper) },
-                            onLongClick = null,
                             modifier = Modifier.wallpaperGridItem(this)
                         )
                     }
@@ -120,10 +117,7 @@ fun FolderViewScreen(
                             WallpaperItem(
                                 wallpaperUri = wallpaper.uri,
                                 wallpaperName = wallpaper.displayFileName,
-                                isSelected = false,
-                                isSelectionMode = false,
                                 onClick = { viewModel.restore(wallpaper) },
-                                onLongClick = null,
                                 modifier = Modifier.wallpaperGridItem(this).alpha(REMOVED_ALPHA)
                             )
                         }

@@ -19,11 +19,11 @@ import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 fun WallpaperItem(
     wallpaperUri: String,
     wallpaperName: String,
-    isSelected: Boolean,
-    isSelectionMode: Boolean,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
+    isSelectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     SelectableGridCard(
         isSelected = isSelected,
