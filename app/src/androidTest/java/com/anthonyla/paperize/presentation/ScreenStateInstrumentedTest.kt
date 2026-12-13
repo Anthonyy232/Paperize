@@ -92,6 +92,22 @@ class ScreenStateInstrumentedTest {
         node(R.string.set_wallpaper).assertExists()
     }
 
+    @Test fun viewerOpenedFromCurrentWallpaperOffersNoApplyAction() {
+        mode.value = WallpaperMode.STATIC
+        val viewModel = WallpaperViewViewModel(
+            SavedStateHandle(
+                mapOf(
+                    "wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name",
+                    "showApply" to false
+                )
+            ),
+            settings, unused()
+        )
+        setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
+
+        node(R.string.set_wallpaper).assertDoesNotExist()
+    }
+
     @Test fun settingsDialogsSurviveRecreation() {
         mode.value = WallpaperMode.STATIC
         val viewModel = SettingsViewModel(settings, coordinator)

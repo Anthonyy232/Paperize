@@ -2,6 +2,7 @@ package com.anthonyla.paperize.presentation.screens.wallpaper.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ fun CurrentWallpaperPreview(
     homeWallpaper: Wallpaper?,
     lockWallpaper: Wallpaper?,
     animate: Boolean,
+    onOpen: (Wallpaper) -> Unit,
     onRemove: (Wallpaper) -> Unit
 ) {
     if (homeWallpaper == null && lockWallpaper == null) return
@@ -74,22 +76,24 @@ fun CurrentWallpaperPreview(
             ) {
                 if (lockWallpaper != null) {
                     WallpaperPreviewBox(
-                        wallpaperUri = lockWallpaper.uri,
+                        wallpaper = lockWallpaper,
                         aspectRatio = screenAspectRatio,
                         label = stringResource(R.string.lock),
                         contentDescription = stringResource(R.string.content_desc_current_lock_wallpaper),
                         removeDescription = stringResource(R.string.content_desc_remove_lock_wallpaper),
+                        onOpen = { onOpen(lockWallpaper) },
                         onRemove = { onRemove(lockWallpaper) },
                         animate = animate
                     )
                 }
                 if (homeWallpaper != null) {
                     WallpaperPreviewBox(
-                        wallpaperUri = homeWallpaper.uri,
+                        wallpaper = homeWallpaper,
                         aspectRatio = screenAspectRatio,
                         label = stringResource(R.string.home),
                         contentDescription = stringResource(R.string.content_desc_current_home_wallpaper),
                         removeDescription = stringResource(R.string.content_desc_remove_home_wallpaper),
+                        onOpen = { onOpen(homeWallpaper) },
                         onRemove = { onRemove(homeWallpaper) },
                         animate = animate
                     )
@@ -101,11 +105,12 @@ fun CurrentWallpaperPreview(
 
 @Composable
 private fun WallpaperPreviewBox(
-    wallpaperUri: String,
+    wallpaper: Wallpaper,
     aspectRatio: Float,
     label: String,
     contentDescription: String,
     removeDescription: String,
+    onOpen: () -> Unit,
     onRemove: () -> Unit,
     animate: Boolean
 ) {
@@ -122,10 +127,11 @@ private fun WallpaperPreviewBox(
                 .border(width = 3.dp, color = Color.Black, shape = MaterialTheme.shapes.medium)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clickable(onClick = onOpen)
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(context)
-                    .data(wallpaperUri)
+                    .data(wallpaper.uri)
                     .size(Size(PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT))
                     .crossfade(animate)
                     .build(),

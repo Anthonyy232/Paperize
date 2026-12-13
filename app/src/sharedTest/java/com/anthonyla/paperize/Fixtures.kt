@@ -19,8 +19,9 @@ fun testWallpaper(
     id: String = "",
     albumId: String = "",
     uri: String = "",
+    fileName: String = "",
     folderId: String? = null,
     displayOrder: Int = 0
 ) = Wallpaper(
-    id = id, albumId = albumId, folderId = folderId, uri = uri, fileName = "", dateModified = 0L, displayOrder = displayOrder
+    id = id, albumId = albumId, folderId = folderId, uri = uri, fileName = fileName, dateModified = 0L, displayOrder = displayOrder
 )
