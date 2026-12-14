@@ -121,8 +121,16 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.coil.compose)
-    implementation(libs.jxl.coder)
-    implementation(libs.jxl.coder.coil)
+    // The decoder library drags in appcompat and material for its sample app;
+    // excluding them also keeps lint from flagging unrelated drawable loading.
+    implementation(libs.jxl.coder) {
+        exclude(group = "androidx.appcompat")
+        exclude(group = "com.google.android.material")
+    }
+    implementation(libs.jxl.coder.coil) {
+        exclude(group = "androidx.appcompat")
+        exclude(group = "com.google.android.material")
+    }
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.material.icons.extended)
