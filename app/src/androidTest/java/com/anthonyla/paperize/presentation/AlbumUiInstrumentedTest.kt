@@ -34,6 +34,7 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.MIN_INTERVAL_MINUTES
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
@@ -43,6 +44,7 @@ import com.anthonyla.paperize.presentation.screens.wallpaper.components.DEBOUNCE
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.SLIDER_EFFECT_STEPS
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeIntervalPicker
 import com.anthonyla.paperize.testAlbumSummary
+import com.anthonyla.paperize.testWallpaper
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -57,14 +59,18 @@ class AlbumUiInstrumentedTest {
     private fun showWallpaperScreen(
         settings: () -> ScheduleSettings,
         onEdit: ((ScheduleSettings) -> ScheduleSettings) -> Unit,
-        mode: () -> WallpaperMode = { WallpaperMode.STATIC }
+        mode: () -> WallpaperMode = { WallpaperMode.STATIC },
+        homeWallpaper: Wallpaper? = null,
+        lockWallpaper: Wallpaper? = null,
+        onOpenWallpaper: (Wallpaper) -> Unit = {}
     ) = compose.setContent {
         PaperizeTheme(DarkMode.LIGHT, false) {
             WallpaperScreen(
                 albums = emptyList(), scheduleSettings = settings(),
                 animate = true, wallpaperMode = mode(),
                 onToggleChanger = {}, onSelectAlbum = { _, _ -> }, onUpdateScheduleSettings = onEdit,
-                onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null, onRemoveWallpaper = {}
+                onChangeWallpaperNow = {}, homeWallpaper = homeWallpaper, lockWallpaper = lockWallpaper,
+                onOpenWallpaper = onOpenWallpaper, onRemoveWallpaper = {}
             )
         }
     }
@@ -142,6 +148,23 @@ class AlbumUiInstrumentedTest {
             assertTrue(store.shuffleEnabled)
             assertTrue(store.enableChanger)
         }
+    }
+
+    @Test fun currentWallpaperPreviewOpensTheWallpaperItShows() {
+        val lock = testWallpaper(id = "lock", fileName = "lock.jpg")
+        val home = testWallpaper(id = "home", fileName = "home.jpg")
+        val opened = mutableListOf<String>()
+        showWallpaperScreen(
+            { ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock") },
+            {},
+            homeWallpaper = home,
+            lockWallpaper = lock,
+            onOpenWallpaper = { opened += it.id }
+        )
+
+        compose.onNodeWithContentDescription(context.getString(R.string.content_desc_current_lock_wallpaper)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.content_desc_current_home_wallpaper)).performClick()
+        compose.runOnIdle { assertEquals(listOf("lock", "home"), opened) }
     }
 
     @Test fun changerToggleShowsWhenOnlyOneOfTwoScreensHasAnAlbum() {

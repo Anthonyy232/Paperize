@@ -25,6 +25,7 @@ class WallpaperViewViewModel @Inject constructor(
 
     val wallpaperUri = route.wallpaperUri
     val wallpaperName = route.wallpaperName
+    val showApply = route.showApply
 
     val wallpaperMode: StateFlow<WallpaperMode?> =
         settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)

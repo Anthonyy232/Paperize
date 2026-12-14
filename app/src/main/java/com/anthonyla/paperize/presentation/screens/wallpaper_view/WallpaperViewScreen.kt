@@ -103,30 +103,32 @@ fun WallpaperViewScreen(
             )
         },
         bottomBar = {
-            BottomAppBar(
-                containerColor = Color.Transparent,
-                contentColor = Color.White,
-                actions = {
-                    when (wallpaperMode) {
-                        WallpaperMode.STATIC -> Button(
-                            onClick = { showApplyDialog = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = AppSpacing.large)
-                        ) {
-                            Text(stringResource(R.string.set_wallpaper))
+            if (viewModel.showApply) {
+                BottomAppBar(
+                    containerColor = Color.Transparent,
+                    contentColor = Color.White,
+                    actions = {
+                        when (wallpaperMode) {
+                            WallpaperMode.STATIC -> Button(
+                                onClick = { showApplyDialog = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = AppSpacing.large)
+                            ) {
+                                Text(stringResource(R.string.set_wallpaper))
+                            }
+                            WallpaperMode.LIVE -> Text(
+                                text = stringResource(R.string.individual_wallpaper_static_only),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = AppSpacing.large)
+                            )
+                            null -> {}
                         }
-                        WallpaperMode.LIVE -> Text(
-                            text = stringResource(R.string.individual_wallpaper_static_only),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = AppSpacing.large)
-                        )
-                        null -> {}
                     }
-                }
-            )
+                )
+            }
         }
     ) { padding ->
         Surface(

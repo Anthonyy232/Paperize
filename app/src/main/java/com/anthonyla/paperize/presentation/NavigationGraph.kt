@@ -56,6 +56,11 @@ fun NavigationGraph(
             WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName)
         )
     }
+    val viewCurrentWallpaper: (Wallpaper) -> Unit = { wallpaper ->
+        navController.navigate(
+            WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName, showApply = false)
+        )
+    }
 
     val finishOnboarding: () -> Unit = {
         if (firstLaunch) {
@@ -117,7 +122,8 @@ fun NavigationGraph(
                 },
                 onNavigateToAlbum = { albumId ->
                     navController.navigate(AlbumRoute(albumId))
-                }
+                },
+                onNavigateToWallpaperView = viewCurrentWallpaper
             )
         }
 
