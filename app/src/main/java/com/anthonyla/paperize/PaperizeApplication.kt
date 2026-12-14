@@ -3,18 +3,28 @@ package com.anthonyla.paperize
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
+import com.awxkee.jxlcoder.coil.JxlDecoder
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecycleObserver {
+class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecycleObserver,
+    SingletonImageLoader.Factory {
+
+    override fun newImageLoader(context: Context): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(JxlDecoder.Factory()) }
+            .build()
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory

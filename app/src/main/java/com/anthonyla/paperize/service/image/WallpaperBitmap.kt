@@ -9,6 +9,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.HardwareRenderer
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
@@ -25,8 +26,13 @@ import android.net.Uri
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import androidx.exifinterface.media.ExifInterface
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.awxkee.jxlcoder.JxlCoder
+import com.awxkee.jxlcoder.PreferredColorConfig
+import com.awxkee.jxlcoder.ScaleMode
+import java.io.ByteArrayInputStream
 import kotlin.math.hypot
 
 private const val TAG = "WallpaperBitmap"
@@ -50,14 +56,10 @@ fun retrieveBitmap(
     preserveSourceOverflow: Boolean,
     blurFitBackground: Boolean
 ): Bitmap? {
-    val bitmap = decodeBitmap(context.contentResolver, wallpaperUri, width, height, scaling) { decodedWidth, decodedHeight ->
-        if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
-            (decodedWidth > width || decodedHeight > height)
-        ) {
-            val cropX = (decodedWidth - width) / 2
-            val cropY = (decodedHeight - height) / 2
-            crop = Rect(cropX, cropY, cropX + width, cropY + height)
-        }
+    val bitmap = decodeBitmap(
+        context.contentResolver, wallpaperUri, width, height, scaling,
+        preserveSourceOverflow = preserveSourceOverflow, requireMutable = true
+    ) { _, _ ->
         isMutableRequired = true
     }
 
@@ -73,6 +75,8 @@ internal fun decodeBitmap(
     targetWidth: Int,
     targetHeight: Int,
     scaling: ScalingType,
+    preserveSourceOverflow: Boolean = false,
+    requireMutable: Boolean = false,
     configure: ImageDecoder.(decodedWidth: Int, decodedHeight: Int) -> Unit = { _, _ -> }
 ): Bitmap? = try {
     ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
@@ -80,14 +84,109 @@ internal fun decodeBitmap(
         decoder.setTargetSize(width, height)
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         decoder.setOnPartialImageListener { true }
+        if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
+            (width > targetWidth || height > targetHeight)
+        ) {
+            val cropX = (width - targetWidth) / 2
+            val cropY = (height - targetHeight) / 2
+            decoder.crop = Rect(cropX, cropY, cropX + targetWidth, cropY + targetHeight)
+        }
         decoder.configure(width, height)
     }
 } catch (e: Exception) {
-    Log.w(TAG, "Could not decode $uri", e)
-    null
+    // ImageDecoder has no JPEG XL decoder; fall back before giving up, so both
+    // the static and live paths share the one decode this function owns.
+    decodeJxlBitmap(contentResolver, uri, targetWidth, targetHeight, scaling, preserveSourceOverflow, requireMutable)
+        ?: run {
+            Log.w(TAG, "Could not decode $uri", e)
+            null
+        }
 } catch (e: OutOfMemoryError) {
     Log.e(TAG, "OOM decoding $uri", e)
     null
+}
+
+/** JPEG XL has no platform decoder on Android, so decode through libjxl instead. */
+private fun decodeJxlBitmap(
+    contentResolver: ContentResolver,
+    uri: Uri,
+    targetWidth: Int,
+    targetHeight: Int,
+    scaling: ScalingType,
+    preserveSourceOverflow: Boolean,
+    requireMutable: Boolean
+): Bitmap? = try {
+    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    if (!JxlCoder.isJXL(bytes)) return null
+    val size = JxlCoder.getSize(bytes) ?: return null
+    val orientation = try {
+        ExifInterface(ByteArrayInputStream(bytes))
+            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    } catch (e: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+    val swapsAxes = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
+        orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
+        orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
+        orientation == ExifInterface.ORIENTATION_TRANSVERSE
+    val (orientedWidth, orientedHeight) = calculateDecodeSize(
+        if (swapsAxes) size.height else size.width,
+        if (swapsAxes) size.width else size.height,
+        targetWidth, targetHeight, scaling
+    )
+    val decodeWidth = if (swapsAxes) orientedHeight else orientedWidth
+    val decodeHeight = if (swapsAxes) orientedWidth else orientedHeight
+    val scaleMode = if (scaling == ScalingType.STRETCH) ScaleMode.RESIZE else ScaleMode.FIT
+    var bitmap = JxlCoder.decodeSampled(
+        bytes, decodeWidth, decodeHeight, PreferredColorConfig.RGBA_8888, scaleMode
+    )
+    bitmap = applyOrientation(bitmap, orientation)
+    if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
+        bitmap.width >= targetWidth && bitmap.height >= targetHeight &&
+        (bitmap.width > targetWidth || bitmap.height > targetHeight)
+    ) {
+        val cropX = (bitmap.width - targetWidth) / 2
+        val cropY = (bitmap.height - targetHeight) / 2
+        val cropped = Bitmap.createBitmap(bitmap, cropX, cropY, targetWidth, targetHeight)
+        if (cropped !== bitmap) bitmap.recycle()
+        bitmap = cropped
+    }
+    if (requireMutable && !bitmap.isMutable) {
+        val mutable = checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, true))
+        bitmap.recycle()
+        bitmap = mutable
+    }
+    bitmap
+} catch (e: Exception) {
+    Log.w(TAG, "Could not decode JPEG XL $uri", e)
+    null
+} catch (e: OutOfMemoryError) {
+    Log.e(TAG, "OOM decoding JPEG XL $uri", e)
+    null
+}
+
+/** The same rotation ImageDecoder applies from EXIF, for the JPEG XL path. */
+private fun applyOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.postRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.postRotate(270f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        else -> return bitmap
+    }
+    val transformed = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    if (transformed !== bitmap) bitmap.recycle()
+    return transformed
 }
 
 private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBackdrop: Boolean): Bitmap {
