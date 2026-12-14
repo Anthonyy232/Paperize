@@ -10,7 +10,7 @@ Live wallpaper mode: instead of ordinary static wallpapers, Paperize can run as 
 
 Change now: skip to the next wallpaper from the app, a Quick Settings tile or the app icon shortcut.
 
-Formats: JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF and TIFF.
+Formats: JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF, TIFF and JXL.
 
 Privacy: albums and settings stay on your device. There are no ads, analytics or accounts.
 

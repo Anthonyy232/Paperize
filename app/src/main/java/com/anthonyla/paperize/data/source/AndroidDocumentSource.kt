@@ -139,5 +139,5 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
 
 private const val PROGRESS_REPORT_INTERVAL = 512
 private val SUPPORTED_IMAGE_EXTENSIONS = setOf(
-    "jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "bmp", "gif", "tiff", "tif"
+    "jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "bmp", "gif", "tiff", "tif", "jxl"
 )
