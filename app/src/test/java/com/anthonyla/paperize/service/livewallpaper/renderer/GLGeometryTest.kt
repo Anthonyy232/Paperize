@@ -2,6 +2,8 @@ package com.anthonyla.paperize.service.livewallpaper.renderer
 
 import com.anthonyla.paperize.core.ScalingType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GLGeometryTest {
@@ -55,4 +57,76 @@ class GLGeometryTest {
             parallaxIntensity = intensity,
             normalizedOffsetX = offset
         )
+
+    @Test
+    fun `fit landscape leaves margins on a portrait viewport`() {
+        assertFalse(covers(ScalingType.FIT, offset = 0.5f, enabled = false))
+        assertFalse(covers(ScalingType.FIT, offset = 0.5f))
+    }
+
+    @Test
+    fun `fill covers the viewport at both parallax extremes`() {
+        assertTrue(covers(ScalingType.FILL, offset = 0f))
+        assertTrue(covers(ScalingType.FILL, offset = 0.5f))
+        assertTrue(covers(ScalingType.FILL, offset = 1f))
+    }
+
+    @Test
+    fun `fit covers the viewport only when its scaled height reaches it`() {
+        assertTrue(
+            GLGeometry.coversViewport(
+                viewWidth = 200f,
+                viewHeight = 200f,
+                imageWidth = 400f,
+                imageHeight = 400f,
+                scalingType = ScalingType.FIT,
+                parallaxEnabled = false,
+                parallaxIntensity = 0,
+                normalizedOffsetX = 0.5f
+            )
+        )
+        assertTrue(
+            GLGeometry.coversViewport(
+                viewWidth = 100f,
+                viewHeight = 200f,
+                imageWidth = 400f,
+                imageHeight = 800f,
+                scalingType = ScalingType.FIT,
+                parallaxEnabled = true,
+                parallaxIntensity = 100,
+                normalizedOffsetX = 0f
+            )
+        )
+    }
+
+    @Test
+    fun `none leaves margins when the picture is smaller than the viewport`() {
+        assertFalse(
+            GLGeometry.coversViewport(
+                viewWidth = 100f,
+                viewHeight = 200f,
+                imageWidth = 40f,
+                imageHeight = 80f,
+                scalingType = ScalingType.NONE,
+                parallaxEnabled = false,
+                parallaxIntensity = 0,
+                normalizedOffsetX = 0f
+            )
+        )
+    }
+
+    private fun covers(
+        scalingType: ScalingType,
+        offset: Float,
+        enabled: Boolean = true
+    ): Boolean = GLGeometry.coversViewport(
+        viewWidth = 100f,
+        viewHeight = 200f,
+        imageWidth = 400f,
+        imageHeight = 200f,
+        scalingType = scalingType,
+        parallaxEnabled = enabled,
+        parallaxIntensity = 100,
+        normalizedOffsetX = offset
+    )
 }
