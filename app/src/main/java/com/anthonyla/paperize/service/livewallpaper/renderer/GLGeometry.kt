@@ -58,6 +58,34 @@ object GLGeometry {
         )
     }
 
+    fun coversViewport(
+        viewWidth: Float,
+        viewHeight: Float,
+        imageWidth: Float,
+        imageHeight: Float,
+        scalingType: ScalingType,
+        parallaxEnabled: Boolean,
+        parallaxIntensity: Int,
+        normalizedOffsetX: Float
+    ): Boolean {
+        val transform = calculateWallpaperTransform(
+            viewWidth = viewWidth,
+            viewHeight = viewHeight,
+            imageWidth = imageWidth,
+            imageHeight = imageHeight,
+            scalingType = scalingType,
+            parallaxEnabled = parallaxEnabled,
+            parallaxIntensity = parallaxIntensity,
+            normalizedOffsetX = normalizedOffsetX
+        )
+        val left = (viewWidth - transform.scaledWidth) / 2f + transform.horizontalOffset
+        val top = (viewHeight - transform.scaledHeight) / 2f
+        return left <= 0f &&
+            left + transform.scaledWidth >= viewWidth &&
+            top <= 0f &&
+            top + transform.scaledHeight >= viewHeight
+    }
+
     val VERTICES = floatArrayOf(
         -1.0f, -1.0f,
          1.0f, -1.0f,

@@ -151,28 +151,47 @@ class PaperizeWallpaperRenderer(
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
         val blurRadius = liveBlurRadius(currentEffects.activeBlur)
-
-        currentLayer?.let { layer ->
-            drawPictureWithEffects(layer, 1f, blurRadius)
+        val incoming = nextLayer
+        if (incoming == null) {
+            currentLayer?.let { drawPictureWithEffects(it, 1f, blurRadius) }
+            return
         }
 
-        nextLayer?.let { layer ->
-            val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
-            val crossfadeProgress = (elapsedMs / CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
-            drawPictureWithEffects(layer, crossfadeProgress, blurRadius)
-
-            if (crossfadeProgress >= 1.0f) {
-                currentLayer?.recycle()
-                currentLayer = layer
-                nextLayer = null
-            } else {
-                callbacks.requestRender()
-            }
+        val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
+        val crossfadeProgress = (elapsedMs / CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
+        if (crossfadeProgress >= 1f) {
+            currentLayer?.recycle()
+            currentLayer = incoming
+            nextLayer = null
+            drawPictureWithEffects(incoming, 1f, blurRadius)
+            return
         }
+
+        currentLayer?.let { drawPictureWithEffects(it, 1f, blurRadius) }
+        // A picture with margins leaves the old layer visible around it unless its
+        // whole frame, margins included, fades over the old one.
+        drawPictureWithEffects(
+            incoming,
+            crossfadeProgress,
+            blurRadius,
+            fullScreenFrame = !coversViewport(incoming.picture)
+        )
+        callbacks.requestRender()
     }
 
-    private fun drawPictureWithEffects(layer: Layer, alpha: Float, blurRadius: Float) {
-        if (blurRadius > BLUR_MIN_THRESHOLD || showsBackdrop()) {
+    private fun coversViewport(picture: GLPicture): Boolean = GLGeometry.coversViewport(
+        viewWidth = surfaceWidth.toFloat(),
+        viewHeight = surfaceHeight.toFloat(),
+        imageWidth = picture.width.toFloat(),
+        imageHeight = picture.height.toFloat(),
+        scalingType = currentScalingType,
+        parallaxEnabled = parallaxEnabled,
+        parallaxIntensity = parallaxIntensity,
+        normalizedOffsetX = normalOffsetX
+    )
+
+    private fun drawPictureWithEffects(layer: Layer, alpha: Float, blurRadius: Float, fullScreenFrame: Boolean = false) {
+        if (fullScreenFrame || blurRadius > BLUR_MIN_THRESHOLD || showsBackdrop()) {
             drawComposited(layer, alpha, blurRadius)
         } else {
             setEffectUniforms(layer.picture, alpha)
@@ -208,9 +227,11 @@ class PaperizeWallpaperRenderer(
             it.draw(blurPositionHandle, blurTexCoordHandle, mvpMatrix, blurMvpMatrixHandle)
         }
 
-        GLES20.glUniform1f(blurRadiusHandle, blurRadius)
-        drawBlurPass(target = blurFbo2, source = blurTexture1, directionX = 1f, directionY = 0f)
-        drawBlurPass(target = blurFbo1, source = blurTexture2, directionX = 0f, directionY = 1f)
+        if (blurRadius > BLUR_MIN_THRESHOLD) {
+            GLES20.glUniform1f(blurRadiusHandle, blurRadius)
+            drawBlurPass(target = blurFbo2, source = blurTexture1, directionX = 1f, directionY = 0f)
+            drawBlurPass(target = blurFbo1, source = blurTexture2, directionX = 0f, directionY = 1f)
+        }
 
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         setEffectUniforms(layer.picture, alpha)
