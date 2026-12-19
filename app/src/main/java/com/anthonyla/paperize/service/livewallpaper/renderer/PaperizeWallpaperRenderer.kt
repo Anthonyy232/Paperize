@@ -30,15 +30,17 @@ import kotlinx.coroutines.launch
 
 internal const val CROSSFADE_DURATION_MS = 750f
 
-class PaperizeWallpaperRenderer(
+class PaperizeWallpaperRenderer internal constructor(
     private val context: Context,
     private val callbacks: Callbacks,
-    private val nanoTime: () -> Long = System::nanoTime
+    private val nanoTime: () -> Long = System::nanoTime,
+    private val createBuffer: (Int, Int) -> GLFrameBuffer? = GLFrameBuffer.Companion::create
 ) : GLSurfaceView.Renderer {
 
     interface Callbacks {
         fun queueEventOnGlThread(event: () -> Unit): Boolean
         fun requestRender()
+        fun onDecodeResult(loader: ImageLoader, success: Boolean) {}
     }
 
     private var surfaceWidth = 0
@@ -60,6 +62,7 @@ class PaperizeWallpaperRenderer(
 
     private lateinit var vertexBuffer: FloatBuffer
 
+    private var compositeUnavailable = false
     private var blurScratch: GLFrameBuffer? = null
     private var downsample: GLFrameBuffer? = null
 
@@ -122,13 +125,18 @@ class PaperizeWallpaperRenderer(
         surfaceWidth = width
         surfaceHeight = height
         GLES20.glViewport(0, 0, width, height)
+        compositeUnavailable = false
+        clearBuffers()
+        latestRequest?.let { queueWallpaper(it, skipCrossfade = true) }
+    }
+
+    private fun clearBuffers() {
         currentLayer?.clearComposite()
         nextLayer?.clearComposite()
         blurScratch?.recycle()
         blurScratch = null
         downsample?.recycle()
         downsample = null
-        latestRequest?.let { queueWallpaper(it, skipCrossfade = true) }
     }
 
     override fun onDrawFrame(gl: GL10) {
@@ -165,25 +173,37 @@ class PaperizeWallpaperRenderer(
     }
 
     private fun drawPictureWithEffects(layer: Layer, alpha: Float, composition: Composition) {
-        if (composition.blurRadius == 0f && !composition.backdrop) {
+        val needsComposite = composition.blurRadius > 0f || composition.backdrop
+        if (needsComposite && !compositeUnavailable && layer.composition != composition) {
+            try {
+                if (renderComposite(layer, composition)) {
+                    layer.composition = composition
+                } else {
+                    compositeUnavailable = true
+                    clearBuffers()
+                    Log.w(TAG, "Offscreen rendering unavailable, GL error: ${GLES20.glGetError()}")
+                }
+            } finally {
+                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+                GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight)
+            }
+        }
+        setEffectUniforms(layer.picture, alpha)
+        if (!needsComposite || compositeUnavailable) {
             layer.clearComposite()
-            setEffectUniforms(layer.picture, alpha)
             calculateMvpMatrix(layer.picture, composition, composition.scaling, flipY = false)
             layer.picture.draw(effectsProgram, mvpMatrix)
             return
         }
-        if (layer.composition != composition) {
-            renderComposite(layer, composition)
-            layer.composition = composition
-        }
-        setEffectUniforms(layer.picture, alpha)
         checkNotNull(layer.composite).bindTexture()
         effectsProgram.draw(vertexBuffer, identityMatrix)
     }
 
-    private fun renderComposite(layer: Layer, composition: Composition) {
-        val target = buffer(layer.composite, composition.scale).also { layer.composite = it }
-        val source = if (composition.scale == 4) buffer(downsample, 2).also { downsample = it } else target
+    private fun renderComposite(layer: Layer, composition: Composition): Boolean {
+        val target = buffer(layer.composite, composition.scale).also { layer.composite = it } ?: return false
+        val source = if (composition.scale == 4) {
+            buffer(downsample, 2).also { downsample = it } ?: return false
+        } else target
         source.bindTarget()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         val copy = copyProgram ?: TextureProgram(GLShaders.COPY_FRAGMENT_SHADER).also { copyProgram = it }
@@ -196,7 +216,7 @@ class PaperizeWallpaperRenderer(
         draw(layer.picture, composition.scaling)
 
         if (composition.blurRadius > 0f) {
-            val scratch = buffer(blurScratch, composition.scale).also { blurScratch = it }
+            val scratch = buffer(blurScratch, composition.scale).also { blurScratch = it } ?: return false
             if (source !== target) drawPass(copy, target, source)
             val blur = blurProgram ?: compileBlur().also { blurProgram = it }
             blur.use()
@@ -208,16 +228,15 @@ class PaperizeWallpaperRenderer(
             drawPass(blur, target, scratch)
         }
 
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
-        GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight)
+        return true
     }
 
-    private fun buffer(previous: GLFrameBuffer?, scale: Int): GLFrameBuffer {
+    private fun buffer(previous: GLFrameBuffer?, scale: Int): GLFrameBuffer? {
         val width = (surfaceWidth + scale - 1) / scale
         val height = (surfaceHeight + scale - 1) / scale
         if (previous?.width == width && previous.height == height) return previous
         previous?.recycle()
-        return GLFrameBuffer(width, height)
+        return createBuffer(width, height)
     }
 
     private fun drawPass(program: TextureProgram, target: GLFrameBuffer, source: GLFrameBuffer) {
@@ -300,7 +319,11 @@ class PaperizeWallpaperRenderer(
 
         currentLoadJob = loadingScope.launch {
             runCatchingCancellable {
-                val bitmap = imageLoader.load(width, height, scaling, crop) ?: return@launch
+                val bitmap = imageLoader.load(width, height, scaling, crop)
+                launch(Dispatchers.Main) {
+                    if (loadGeneration.get() == generation) callbacks.onDecodeResult(imageLoader, bitmap != null)
+                }
+                if (bitmap == null) return@launch
                 if (!isActive) {
                     bitmap.recycle()
                     return@launch

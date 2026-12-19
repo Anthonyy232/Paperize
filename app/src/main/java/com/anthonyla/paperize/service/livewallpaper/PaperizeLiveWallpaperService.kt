@@ -183,6 +183,9 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             super.onDestroy()
         }
 
+        override fun onDecodeResult(loader: ImageLoader, success: Boolean) =
+            renderController.onDecodeResult(loader, success)
+
         override fun queueEventOnGlThread(event: () -> Unit): Boolean = queueEvent(event)
 
         private fun handleScreenOff() = engineScope.launch {

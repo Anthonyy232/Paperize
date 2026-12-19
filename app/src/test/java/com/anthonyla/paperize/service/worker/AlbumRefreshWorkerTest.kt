@@ -9,15 +9,50 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlbumRefreshWorkerTest {
     private val albums = mockk<AlbumRepository>(relaxed = true)
     private val documents = mockk<DocumentSource>()
-    private val worker = AlbumRefreshWorker(mockk(), mockk(relaxed = true), albums, RefreshFolderUseCase(albums, documents))
+    private val refresh = RefreshFolderUseCase(albums, documents)
+    private val worker = AlbumRefreshWorker(mockk(), mockk(relaxed = true), albums, refresh)
     private val kept = FolderSummary("kept", "album", "Kept", "content://kept")
+
+    @Test fun `manual refresh waits for the shared scan and all reconciliations`() = runTest {
+        val other = kept.copy(id = "other", albumId = "second")
+        val finishScan = CompletableDeferred<Unit>()
+        val finishSync = CompletableDeferred<Unit>()
+        val syncing = CompletableDeferred<Unit>()
+        var scans = 0
+        coEvery { albums.getAllFolders() } returns listOf(kept, other)
+        coEvery { albums.getFolderSummary(kept.id) } returns kept
+        coEvery { documents.scanFolder(kept.uri) } coAnswers {
+            scans++
+            finishScan.await()
+            emptyList()
+        }
+        coEvery { albums.syncFolderToCompleteScan(other.id, any()) } coAnswers {
+            syncing.complete(Unit)
+            finishSync.await()
+        }
+
+        val background = launch(start = CoroutineStart.UNDISPATCHED) { worker.doWork() }
+        val manual = launch(start = CoroutineStart.UNDISPATCHED) { refresh(kept.id) }
+        assertEquals(1, scans)
+        finishScan.complete(Unit)
+        syncing.await()
+        assertEquals(1, scans)
+        finishSync.complete(Unit)
+        background.join()
+        manual.join()
+        assertEquals(2, scans)
+    }
 
     @Test fun `only folders that survive pruning are rescanned`() = runTest {
         var folders = listOf(FolderSummary("gone", "album", "Gone", "content://gone"), kept)

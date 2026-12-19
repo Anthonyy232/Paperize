@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
+import com.anthonyla.paperize.service.wallpaper.MAX_WALLPAPER_LOAD_RETRIES
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -103,6 +104,37 @@ class PaperizeRenderControllerTest {
         controller.visible = true
         runCurrent()
         assertEquals(listOf(loader to false), uploads)
+    }
+
+    @Test fun `corrupt files retry with backoff and stop at the load budget`() = runTest {
+        val controller = createController { mockk<ContentUriImageLoader>() }
+        controller.visible = true
+        controller.reloadCurrentArtwork()
+        runCurrent()
+        repeat(MAX_WALLPAPER_LOAD_RETRIES) { attempt ->
+            assertEquals(attempt + 1, uploads.size)
+            controller.onDecodeResult(uploads.last().first, false)
+            advanceTimeBy(minOf(1_000L shl attempt, 60_000))
+            assertEquals(attempt + 1, uploads.size)
+            runCurrent()
+        }
+        advanceTimeBy(120_000)
+        assertEquals(MAX_WALLPAPER_LOAD_RETRIES, uploads.size)
+    }
+
+    @Test fun `new selection supersedes failed decodes and empty loaders never retry`() = runTest {
+        val first = mockk<ContentUriImageLoader>()
+        val controller = createController { if (uploads.isEmpty()) first else EmptyImageLoader }
+        controller.visible = true
+        controller.reloadCurrentArtwork()
+        runCurrent()
+        controller.onDecodeResult(first, false)
+        controller.reloadCurrentArtwork()
+        runCurrent()
+        controller.onDecodeResult(first, false)
+        controller.onDecodeResult(EmptyImageLoader, false)
+        advanceTimeBy(120_000)
+        assertEquals(listOf(first, EmptyImageLoader), uploads.map { it.first })
     }
 
     private fun TestScope.createController(openCurrentArtwork: suspend () -> ImageLoader?) =

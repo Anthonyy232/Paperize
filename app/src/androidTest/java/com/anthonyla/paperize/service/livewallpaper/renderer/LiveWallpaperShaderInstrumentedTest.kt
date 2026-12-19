@@ -23,6 +23,7 @@ import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.logPeakMemory
 import com.anthonyla.paperize.measureWork
 import com.anthonyla.paperize.service.image.processBitmap
+import com.anthonyla.paperize.service.livewallpaper.gl.GLFrameBuffer
 import com.anthonyla.paperize.service.livewallpaper.gl.GLUtil
 import com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser
 import java.io.File
@@ -52,12 +53,20 @@ class LiveWallpaperShaderInstrumentedTest {
     private val renderWidth = InstrumentationRegistry.getArguments().getString("renderWidth")?.toInt()
     private val files = mutableListOf<File>()
     private val uploads = LinkedBlockingQueue<() -> Unit>()
+    private val decodes = LinkedBlockingQueue<Pair<ImageLoader, Boolean>>()
+    private var allocations = 0
+    private var failAllocation = 0
     private var renderRequests = 0
     private var nowNanos = TimeUnit.SECONDS.toNanos(10)
     private val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
         override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
         override fun requestRender() { renderRequests++ }
-    }, nanoTime = { nowNanos })
+        override fun onDecodeResult(loader: ImageLoader, success: Boolean) {
+            decodes.offer(loader to success)
+        }
+    }, nanoTime = { nowNanos }, createBuffer = { width, height ->
+        GLFrameBuffer.create(if (++allocations == failAllocation) 0 else width, height)
+    })
 
     @Before
     fun createGlContext() {
@@ -233,6 +242,47 @@ class LiveWallpaperShaderInstrumentedTest {
         renderer.setNormalOffsetX(1f)
         renderer.onDrawFrame(gl)
         assertEquals(Color.BLUE, readPixel(SIZE / 2, SIZE / 2))
+    }
+
+    @Test
+    fun corruptJpegReportsDecodeFailureAndNextWallpaperUploads() {
+        createRendererSurface()
+        val file = File.createTempFile("corrupt", ".jpg", app.cacheDir).also(files::add)
+        file.writeBytes(byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0))
+        val corrupt = ContentUriImageLoader(app.contentResolver, Uri.fromFile(file))
+        renderer.queueWallpaper(corrupt, skipCrossfade = true)
+        assertEquals(corrupt to false, decodes.poll(5, TimeUnit.SECONDS))
+        val valid = pngLoader(solidBitmap(Color.RED))
+        renderer.queueWallpaper(valid, skipCrossfade = true)
+        assertEquals(valid to true, decodes.poll(5, TimeUnit.SECONDS))
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 250)
+    }
+
+    @Test
+    fun incompleteFramebufferFallsBackUntilResize() {
+        createRendererSurface()
+        renderer.updateScalingType(ScalingType.FIT)
+        renderer.updateBlurFitBackground(true)
+        renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = 60))
+        renderer.queueWallpaper(pngLoader(solidBitmap(Color.GREEN)), skipCrossfade = true)
+        nextUpload().invoke()
+        failAllocation = 2
+        repeat(3) {
+            renderer.onDrawFrame(gl)
+            assertEquals(2, allocations)
+            val viewport = IntArray(4)
+            GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, viewport, 0)
+            assertEquals(listOf(0, 0, SIZE, SIZE), viewport.toList())
+            assertTrue(Color.green(readPixel(SIZE / 2, SIZE / 2)) >= 250)
+            GLUtil.checkGLError("fallback")
+        }
+        renderer.onSurfaceChanged(gl, SIZE - 1, SIZE)
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertTrue(allocations > 2)
+        GLUtil.checkGLError("resize")
     }
 
     @Test
