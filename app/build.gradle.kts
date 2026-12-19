@@ -111,6 +111,9 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        add("ksp", libs.kotlin.metadata.jvm)
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.activity.compose)
