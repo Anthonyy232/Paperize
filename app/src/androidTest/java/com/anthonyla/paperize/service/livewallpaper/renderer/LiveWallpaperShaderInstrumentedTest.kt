@@ -347,6 +347,24 @@ class LiveWallpaperShaderInstrumentedTest {
     }
 
     @Test
+    fun completedFadeClearsTheOldWallpaperFromFitMargins() {
+        createRendererSurface()
+        renderer.updateScalingType(ScalingType.FIT)
+        renderer.queueWallpaper(pngLoader(solidBitmap(Color.RED)), skipCrossfade = true)
+        nextUpload().invoke()
+        val wide = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        renderer.queueWallpaper(pngLoader(wide))
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.RED, readPixel(SIZE / 2, SIZE - 2))
+
+        nowNanos += TimeUnit.MILLISECONDS.toNanos(CROSSFADE_DURATION_MS.toLong())
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.BLACK, readPixel(SIZE / 2, SIZE - 2))
+        assertEquals(Color.BLUE, readPixel(SIZE / 2, SIZE / 2))
+    }
+
+    @Test
     fun blurredFitBackgroundFillsTheBarsTheRightWayUpWithAndWithoutBlur() {
         val bitmap = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.BLUE)

@@ -140,22 +140,19 @@ class PaperizeWallpaperRenderer(
             scaling, blurFitBackground && scaling == ScalingType.FIT,
             intensity, if (intensity > 0) normalOffsetX else 0.5f, liveBlurRadius(currentEffects.activeBlur)
         )
-        currentLayer?.let { layer ->
-            drawPictureWithEffects(layer, 1f, composition)
-        }
-
-        nextLayer?.let { layer ->
+        val progress = nextLayer?.let {
             val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
-            val crossfadeProgress = (elapsedMs / CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
-            drawPictureWithEffects(layer, crossfadeProgress, composition)
-
-            if (crossfadeProgress >= 1.0f) {
-                currentLayer?.recycle()
-                currentLayer = layer
-                nextLayer = null
-            } else {
-                callbacks.requestRender()
-            }
+            (elapsedMs / CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
+        } ?: 0f
+        if (progress == 1f) {
+            currentLayer?.recycle()
+            currentLayer = nextLayer
+            nextLayer = null
+        }
+        currentLayer?.let { drawPictureWithEffects(it, 1f, composition) }
+        nextLayer?.let {
+            drawPictureWithEffects(it, progress, composition)
+            callbacks.requestRender()
         }
         if (blurScratch != null && (composition.blurRadius == 0f || intensity == 0)) {
             blurScratch?.recycle()
@@ -252,7 +249,6 @@ class PaperizeWallpaperRenderer(
             imageWidth = imageWidth,
             imageHeight = imageHeight,
             scalingType = scalingType,
-            parallaxEnabled = composition.parallaxIntensity > 0,
             parallaxIntensity = composition.parallaxIntensity,
             normalizedOffsetX = composition.offset
         )

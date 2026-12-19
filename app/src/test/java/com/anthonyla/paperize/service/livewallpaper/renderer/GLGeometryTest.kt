@@ -33,7 +33,7 @@ class GLGeometryTest {
         val result = transform(
             scalingType = ScalingType.FILL,
             offset = 0f,
-            enabled = false
+            intensity = 0
         )
 
         assertEquals(0f, result.horizontalOffset, 0.001f)
@@ -42,7 +42,6 @@ class GLGeometryTest {
     private fun transform(
         scalingType: ScalingType,
         offset: Float,
-        enabled: Boolean = true,
         intensity: Int = 100
     ): GLGeometry.WallpaperTransform =
         GLGeometry.calculateWallpaperTransform(
@@ -51,7 +50,6 @@ class GLGeometryTest {
             imageWidth = 400f,
             imageHeight = 200f,
             scalingType = scalingType,
-            parallaxEnabled = enabled,
             parallaxIntensity = intensity,
             normalizedOffsetX = offset
         )
