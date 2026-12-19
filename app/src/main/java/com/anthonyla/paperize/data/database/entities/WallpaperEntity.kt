@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.data.database.entities
 
-import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -42,6 +41,5 @@ data class WallpaperEntity(
     val displayOrder: Int,
     val addedAt: Long
 ) {
-    @ColumnInfo(defaultValue = "0")
     var uriHash: Int = uri.hashCode()
 }

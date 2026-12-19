@@ -7,11 +7,15 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.work.Configuration
+import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecycleObserver {
@@ -22,12 +26,23 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
     @Inject
     lateinit var wallpaperScheduler: WallpaperScheduler
 
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     override fun onCreate() {
         super<Application>.onCreate()
 
         createNotificationChannel()
 
-        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        val process = ProcessLifecycleOwner.get()
+        process.lifecycleScope.launch {
+            val settings = settingsRepository.getAppSettingsFlow()
+            if (settings.first().firstLaunch) {
+                wallpaperScheduler.cancelAll()
+                settings.first { !it.firstLaunch }
+            }
+            process.lifecycle.addObserver(this@PaperizeApplication)
+        }
     }
 
     override val workManagerConfiguration: Configuration

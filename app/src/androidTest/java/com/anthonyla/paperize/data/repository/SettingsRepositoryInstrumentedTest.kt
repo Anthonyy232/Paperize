@@ -1,9 +1,8 @@
 package com.anthonyla.paperize.data.repository
 
 import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
@@ -17,6 +16,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsRepositoryInstrumentedTest {
@@ -77,59 +78,17 @@ class SettingsRepositoryInstrumentedTest {
         }
     }
 
-    @Test fun storeWrittenByEarlierReleasesLoadsTheSameSettings() = runBlocking {
-        withRawStore(context, {
-            this[booleanPreferencesKey("enable_changer")] = true
-            this[booleanPreferencesKey("separate_schedules")] = true
-            this[booleanPreferencesKey("shuffle_enabled")] = true
-            this[booleanPreferencesKey("home_enabled")] = true
-            this[booleanPreferencesKey("lock_enabled")] = true
-            this[stringPreferencesKey("home_album_id")] = "home"
-            this[stringPreferencesKey("lock_album_id")] = "lock"
-            this[stringPreferencesKey("live_album_id")] = "live"
-            this[intPreferencesKey("home_interval_minutes")] = 25
-            this[intPreferencesKey("lock_interval_minutes")] = 35
-            this[intPreferencesKey("live_interval_minutes")] = 5
-            this[stringPreferencesKey("home_scaling_type")] = "FIT"
-            this[stringPreferencesKey("lock_scaling_type")] = "FIT"
-            this[stringPreferencesKey("live_scaling_type")] = "NONE"
-            this[booleanPreferencesKey("home_scrolling_enabled")] = true
-            this[booleanPreferencesKey("blur_fit_background")] = true
-            this[booleanPreferencesKey("adaptive_brightness")] = true
-            listOf("home" to 10, "lock" to 20, "live" to 30).forEach { (screen, base) ->
-                this[booleanPreferencesKey("${screen}_enable_blur")] = true
-                this[intPreferencesKey("${screen}_blur")] = base + 1
-                this[booleanPreferencesKey("${screen}_enable_darken")] = true
-                this[intPreferencesKey("${screen}_darken")] = base + 2
-                this[booleanPreferencesKey("${screen}_enable_vignette")] = screen != "lock"
-                this[intPreferencesKey("${screen}_vignette")] = base + 3
-                this[booleanPreferencesKey("${screen}_enable_grayscale")] = screen != "home"
-                this[intPreferencesKey("${screen}_grayscale")] = base + 4
-                val live = screen == "live"
-                this[booleanPreferencesKey("${screen}_enable_double_tap")] = live
-                this[booleanPreferencesKey("${screen}_enable_change_on_screen_off")] = !live
-                this[booleanPreferencesKey("${screen}_enable_parallax")] = live
-                this[intPreferencesKey("${screen}_parallax_intensity")] = base + 5
-            }
-        }) {
-            fun effects(base: Int, vignette: Boolean = true, grayscale: Boolean = true) = WallpaperEffects(
-                enableBlur = true, blurPercentage = base + 1, enableDarken = true, darkenPercentage = base + 2,
-                enableVignette = vignette, vignettePercentage = base + 3,
-                enableGrayscale = grayscale, grayscalePercentage = base + 4
-            )
-            assertEquals(
-                ScheduleSettings(
-                    enableChanger = true, separateSchedules = true, shuffleEnabled = true,
-                    homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock", liveAlbumId = "live",
-                    homeIntervalMinutes = 25, lockIntervalMinutes = 35, liveIntervalMinutes = 5,
-                    scalingType = ScalingType.FIT, liveScalingType = ScalingType.NONE,
-                    homeScrollingEnabled = true, blurFitBackground = true, adaptiveBrightness = true,
-                    homeEffects = effects(10, grayscale = false), lockEffects = effects(20, vignette = false),
-                    liveEffects = effects(30),
-                    liveDoubleTap = true, liveChangeOnScreenOff = false, liveParallax = true, liveParallaxIntensity = 35
-                ),
-                preferences.getScheduleSettings()
-            )
+    @Test fun freshSettingsStartOnboardingAndSaveCompletionInTheV5Store() = runBlocking {
+        withRawStore(context) {
+            assertTrue(preferences.getAppSettingsFlow().first().firstLaunch)
+            assertEquals(WallpaperMode.STATIC, preferences.getWallpaperMode())
+            val schedule = preferences.getScheduleSettings()
+            assertFalse(schedule.enableChanger)
+            for (mode in WallpaperMode.entries) assertTrue(schedule.activeScreens(mode).isEmpty())
+
+            preferences.completeFirstLaunch()
+            assertFalse(preferences.getAppSettingsFlow().first().firstLaunch)
+            assertTrue(context.preferencesDataStoreFile("paperize_v5").isFile)
         }
     }
 

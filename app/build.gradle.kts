@@ -28,7 +28,6 @@ android {
         }
     }
 
-    sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
     listOf("test", "androidTest").forEach {
         sourceSets.getByName(it).kotlin.directories.add("$projectDir/src/sharedTest/java")
     }
@@ -37,8 +36,8 @@ android {
         applicationId = "com.anthonyla.paperize"
         minSdk = 31
         targetSdk = 37
-        versionCode = 61
-        versionName = "4.3.1"
+        versionCode = 62
+        versionName = "5.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

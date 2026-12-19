@@ -10,6 +10,7 @@ import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
+import com.anthonyla.paperize.di.AppModule
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
@@ -48,6 +49,15 @@ class AlbumRepositoryInstrumentedTest {
     private val albums = AlbumRepositoryImpl(documents, db)
 
     @After fun close() = db.close()
+
+    @Test fun theLibraryOpensInItsOwnV5File() {
+        val library = AppModule.providePaperizeDatabase(context)
+        try {
+            assertEquals("paperize_v5.db", library.openHelper.databaseName)
+        } finally {
+            library.close()
+        }
+    }
 
     @Test fun existingImagesOnlyMatchDirectItemsInTheSelectedAlbum() = runBlocking {
         for (id in listOf("album", "other")) db.albumDao().insertAlbum(AlbumEntity(id, id, null))

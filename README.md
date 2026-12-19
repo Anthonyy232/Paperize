@@ -62,6 +62,8 @@ Switching modes in Settings resets your albums, wallpapers and settings.
 
 Paperize needs Android 12 or newer. Get it from [F-Droid](https://f-droid.org/en/packages/com.anthonyla.paperize/) or [IzzyOnDroid](https://apt.izzysoft.de/fdroid/index/apk/com.anthonyla.paperize), or download the APK from the [latest release](https://github.com/Anthonyy232/Paperize/releases/latest).
 
+**Before updating from Paperize 4 to 5**, note your albums, schedules and effects. Paperize 5 starts with an empty library and default settings. It leaves your photos and v4 data untouched but can’t import your old setup. Choose a mode, add your images or folders again and turn on **Wallpaper changing**. If Paperize is your live wallpaper, it may appear blank until you select an album again.
+
 ## Translations
 
 Paperize ships in more than 35 languages. To add or improve a language, translate it on [Crowdin](https://crowdin.com/project/paperize). Translations are reviewed there before they reach the app, and a new language is added once 90% of it has been reviewed.
