@@ -237,6 +237,27 @@ class DocumentAccessInstrumentedTest {
         assertTrue(cursor.isClosed)
     }
 
+    @Test fun scanKeepsImagesWithoutAModificationTime() = runBlocking {
+        provider.answer = {
+            directoryCursor().apply { addRow(arrayOf<Any?>("image", "photo.png", "image/png", null)) }
+        }
+        val image = documents.scanFolder(treeUri.toString()).single()
+        assertEquals("photo.png", image.name)
+        assertEquals(0L, image.modifiedAt)
+    }
+
+    @Test fun incompleteRowsCannotTurnAPartialScanIntoDeletions() = runBlocking {
+        for (missing in listOf(0, 1, 2)) {
+            val cursor = directoryCursor().apply {
+                addRow(arrayOf<Any>("valid", "valid.png", "image/png", 1L))
+                addRow(arrayOf<Any?>("other", "other.png", "image/png", 2L).apply { this[missing] = null })
+            }
+            provider.answer = { cursor }
+            assertTrue(runCatching { documents.scanFolder(treeUri.toString()) }.exceptionOrNull() is IOException)
+            assertTrue(cursor.isClosed)
+        }
+    }
+
     @Test fun scanDetectsCyclesAndKeepsMetadata() = runBlocking {
         provider.answer = { uri ->
             when (DocumentsContract.getDocumentId(uri)) {

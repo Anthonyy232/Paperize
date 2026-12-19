@@ -87,6 +87,9 @@ private val Cursor.isComplete: Boolean
     get() = !extras.getBoolean(DocumentsContract.EXTRA_LOADING) &&
         extras.getString(DocumentsContract.EXTRA_ERROR) == null
 
+private fun Cursor.requiredString(column: Int): String =
+    getString(column) ?: throw IOException("Document provider omitted ${getColumnName(column)}")
+
 private fun StringBuilder.documentUri(suffix: String): String {
     val prefixLength = length
     val uri = append(Uri.encode(suffix)).toString()
@@ -137,15 +140,15 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
 
             while (cursor.moveToNext()) {
                 currentCoroutineContext().ensureActive()
-                val documentId = cursor.getString(idColumn) ?: continue
+                val documentId = cursor.requiredString(idColumn)
                 if (!visitedDocuments.add(documentId)) continue
-                val name = cursor.getString(nameColumn) ?: continue
+                val name = cursor.requiredString(nameColumn)
                 // Galleries rename deleted files in place (.trashed-…, .Trash-…); id too, as HyperOS keeps the old display name
                 val fileStart = maxOf(documentId.lastIndexOf('/'), documentId.lastIndexOf(':')) + 1
                 if (name.startsWith(".trash", ignoreCase = true) ||
                     documentId.startsWith(".trash", fileStart, ignoreCase = true)
                 ) continue
-                if (cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                if (cursor.requiredString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
                     pendingDirs.addLast(documentId)
                 } else if (SUPPORTED_IMAGE_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }) {
                     val uri = if (documentId.length == childPrefix.length + name.length &&
