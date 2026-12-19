@@ -144,6 +144,10 @@ class ScreenStateInstrumentedTest {
         node(R.string.continue_button).assertIsEnabled()
     }
 
+    private fun awaitImage(name: String) = compose.waitUntil(10_000) {
+        compose.onAllNodes(hasContentDescription(name)).fetchSemanticsNodes().isNotEmpty()
+    }
+
     @Test fun folderGridLoadsDistantPagesAndRestoresRemovedImages() {
         val database = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
         val albums = AlbumRepositoryImpl(unused(), database)
@@ -157,30 +161,29 @@ class ScreenStateInstrumentedTest {
             }
             runBlocking {
                 database.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-                albums.addFolderToAlbum("album", testFolder("folder", "album").copy(wallpapers = images)) { _, _ -> }
+                albums.addFolderToAlbum(testFolder("folder", "album").copy(wallpapers = images)) { _, _ -> }
                 albums.removeWallpaper("image-0")
             }
             var selected: String? = null
             setContent {
                 FolderViewScreen(onNavigateBack = {}, onNavigateToWallpaperView = { selected = it.id }, viewModel = viewModel)
             }
-            fun awaitImage(index: Int) = compose.waitUntil(10_000) {
-                compose.onAllNodes(hasContentDescription("Image $index")).fetchSemanticsNodes().isNotEmpty()
-            }
-            awaitImage(519)
+            awaitImage(images.last().fileName)
             val grid = compose.onNode(hasScrollToIndexAction())
-            grid.performScrollToIndex(350)
-            awaitImage(169)
-            compose.onNodeWithContentDescription("Image 169").performClick()
-            assertEquals("image-169", selected)
-            grid.performScrollToIndex(520)
-            awaitImage(0)
-            compose.onNodeWithContentDescription("Image 0").performClick()
+            val index = 350
+            val target = images.asReversed()[index]
+            grid.performScrollToIndex(index)
+            awaitImage(target.fileName)
+            compose.onNodeWithContentDescription(target.fileName).performClick()
+            assertEquals(target.id, selected)
+            grid.performScrollToIndex(images.size)
+            awaitImage(images.first().fileName)
+            compose.onNodeWithContentDescription(images.first().fileName).performClick()
             compose.waitUntil(10_000) {
                 compose.onAllNodes(hasText(context.getString(R.string.removed_wallpapers))).fetchSemanticsNodes().isEmpty()
             }
-            awaitImage(0)
-            compose.onNodeWithContentDescription("Image 0").performClick()
+            awaitImage(images.first().fileName)
+            compose.onNodeWithContentDescription(images.first().fileName).performClick()
             assertEquals("image-0", selected)
         } finally {
             viewModel.viewModelScope.cancel()
@@ -221,24 +224,24 @@ class ScreenStateInstrumentedTest {
         }
         runBlocking {
             val nested = images[0].copy(id = "nested", folderId = "folder")
-            albums.addFolderToAlbum("album", testFolder("folder", "album").copy(wallpapers = listOf(nested))) { _, _ -> }
+            albums.addFolderToAlbum(testFolder("folder", "album").copy(wallpapers = listOf(nested))) { _, _ -> }
             albums.addWallpapersToAlbum("album", images) { _, _ -> }
         }
-        fun awaitImage(index: Int) = compose.waitUntil(10_000) {
-            compose.onAllNodes(hasContentDescription("Image $index")).fetchSemanticsNodes().isNotEmpty()
-        }
-        awaitImage(519)
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(351)
-        awaitImage(169)
-        compose.runOnIdle { viewModel.toggleWallpaperSelection("image-169") }
+        awaitImage(images.last().fileName)
+        val index = 350
+        val target = images.asReversed()[index]
+        val folderCount = 1
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(folderCount + index)
+        awaitImage(target.fileName)
+        compose.runOnIdle { viewModel.toggleWallpaperSelection(target.id) }
         compose.onNodeWithContentDescription(context.getString(R.string.content_desc_select_all)).performClick()
         compose.waitUntil(10_000) { viewModel.selectedWallpapers.value.size == images.size }
         val all = viewModel.selectedWallpapers.value
         assertEquals(images.map { it.id }.toSet(), all)
         assertEquals(setOf("folder"), viewModel.selectedFolders.value)
-        compose.onNodeWithContentDescription("Image 169").performClick()
+        compose.onNodeWithContentDescription(target.fileName).performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.content_desc_select_all)).assertExists()
-        assertEquals(all - "image-169", viewModel.selectedWallpapers.value)
+        assertEquals(all - target.id, viewModel.selectedWallpapers.value)
         assertEquals(images.size, all.size)
     }
 

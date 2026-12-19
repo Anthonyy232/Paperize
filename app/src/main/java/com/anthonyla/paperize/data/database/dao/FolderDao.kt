@@ -14,13 +14,15 @@ data class FolderWithCounts(
     val removedCount: Int
 )
 
+data class FolderLocation(val id: String, val uri: String)
+
 @Dao
 interface FolderDao {
     @Query("SELECT * FROM folders")
     suspend fun getAllFolders(): List<FolderSummary>
 
-    @Query("SELECT * FROM folders WHERE albumId = :albumId ORDER BY addedAt, id")
-    suspend fun getFoldersByAlbum(albumId: String): List<FolderSummary>
+    @Query("SELECT id, uri FROM folders WHERE albumId = :albumId")
+    suspend fun getFolderLocations(albumId: String): List<FolderLocation>
 
     @Query("DELETE FROM folders WHERE albumId = :albumId AND id IN (:folderIds)")
     suspend fun deleteAlbumFolders(albumId: String, folderIds: List<String>): Int

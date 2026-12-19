@@ -31,10 +31,10 @@ class ImportWallpapersUseCaseTest {
         coEvery { documents.retainReadPermission("tree") } just Runs
         coEvery { repository.containsFolder("album", "tree") } returns false
         coEvery { documents.readFolder("tree", any()) } returns SourceFolder("Photos", listOf(SourceImage("image", "photo.png", 42L)))
-        coEvery { repository.addFolderToAlbum(any(), any(), any()) } returns true
+        coEvery { repository.addFolderToAlbum(any(), any()) } returns true
         assertTrue(useCase.addFolder("album", "tree", {}, { _, _ -> }))
-        coVerify { repository.addFolderToAlbum("album", match { folder ->
-            folder.name == "Photos" && folder.wallpapers.single().let {
+        coVerify { repository.addFolderToAlbum(match { folder ->
+            folder.albumId == "album" && folder.name == "Photos" && folder.wallpapers.single().let {
                 it.folderId == folder.id && it.albumId == "album" &&
                     it.dateModified == 42L && it.fileName == "photo.png"
             }

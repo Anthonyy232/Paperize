@@ -65,7 +65,7 @@ class AlbumRepositoryInstrumentedTest {
         addImages(listOf(testWallpaper("direct", "album", selection.last())))
         albums.addWallpapersToAlbum("other", listOf(testWallpaper("other", "other", selection[500]))) { _, _ -> }
         val image = testWallpaper("nested", "album", selection.first(), "folder")
-        albums.addFolderToAlbum("album", testFolder("folder", "album").copy(wallpapers = listOf(image))) { _, _ -> }
+        albums.addFolderToAlbum(testFolder("folder", "album").copy(wallpapers = listOf(image))) { _, _ -> }
         assertEquals(selection.dropLast(1).toSet(), albums.newDirectUris("album", selection))
     }
 
@@ -117,7 +117,10 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals(537, albums.addWallpapersToAlbum("album", images + images.first()) { saved, total ->
             progress.add(saved to total)
         })
-        assertEquals(listOf(500 to 537, 537 to 537), progress)
+        assertTrue(progress.size > 1)
+        assertTrue(progress.all { (saved, total) -> saved in 1..images.size && total == images.size })
+        assertTrue(progress.zipWithNext().all { (a, b) -> a.first < b.first })
+        assertEquals(images.size, progress.last().first)
         for (index in listOf(0, 99, 100, 499, 500, 536)) {
             val image = images[index]
             assertEquals(image.toEntity(index + 1), db.wallpaperDao().getWallpaperById(image.id))
@@ -131,8 +134,8 @@ class AlbumRepositoryInstrumentedTest {
             wallpapers = (0..599).map { testWallpaper("image-$it", "album", uri = "content://image-$it", folderId = "folder") }
         )
         val failure = runCatching {
-            albums.addFolderToAlbum("album", folder) { saved, _ ->
-                if (saved >= 500) throw CancellationException("User cancelled")
+            albums.addFolderToAlbum(folder) { saved, total ->
+                if (saved < total) throw CancellationException("User cancelled")
             }
         }.exceptionOrNull()
         assertTrue(failure is CancellationException)
@@ -225,7 +228,7 @@ class AlbumRepositoryInstrumentedTest {
         val first = testWallpaper("first", "album", "content://first", "folder")
         val second = first.copy(id = "second", uri = "content://second")
         addFolder(listOf(first, second))
-        albums.addFolderToAlbum("album", testFolder("other", "album").copy(
+        albums.addFolderToAlbum(testFolder("other", "album").copy(
             uri = "content://other", wallpapers = listOf(first.copy(id = "other", folderId = "other"))
         )) { _, _ -> }
         db.openHelper.writableDatabase.execSQL("""
@@ -521,11 +524,11 @@ class AlbumRepositoryInstrumentedTest {
         """)
         val selected = ids + "untouched"
         assertTrue(runCatching { albums.removeFoldersFromAlbum("album", selected) }.isFailure)
-        assertEquals(ids.size, db.folderDao().getFoldersByAlbum("album").size)
+        assertEquals(ids.size, db.folderDao().getFolderLocations("album").size)
         assertNotNull(db.wallpaperDao().getWallpaperById("first"))
         sql.execSQL("DROP TRIGGER reject_last")
         albums.removeFoldersFromAlbum("album", selected)
-        assertTrue(db.folderDao().getFoldersByAlbum("album").isEmpty())
+        assertTrue(db.folderDao().getFolderLocations("album").isEmpty())
         assertNull(db.wallpaperDao().getWallpaperById("first"))
         assertNull(db.albumDao().getAlbumById("album")?.coverUri)
         assertNotNull(db.folderDao().getFolderById("untouched"))
@@ -627,5 +630,5 @@ class AlbumRepositoryInstrumentedTest {
     private suspend fun addImages(images: List<Wallpaper>) = albums.addWallpapersToAlbum("album", images) { _, _ -> }
 
     private suspend fun addFolder(images: List<Wallpaper>) =
-        albums.addFolderToAlbum("album", testFolder("folder", "album").copy(wallpapers = images)) { _, _ -> }
+        albums.addFolderToAlbum(testFolder("folder", "album").copy(wallpapers = images)) { _, _ -> }
 }

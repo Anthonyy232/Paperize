@@ -38,6 +38,6 @@ class ImportWallpapersUseCase @Inject constructor(
             id = folderId, albumId = albumId, uri = uri, name = source.name, coverUri = null,
             wallpapers = source.images.map { it.toWallpaper(albumId, folderId) }
         )
-        albumRepository.addFolderToAlbum(albumId, folder, onSaving)
+        albumRepository.addFolderToAlbum(folder, onSaving)
     }
 }

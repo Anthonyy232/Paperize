@@ -133,7 +133,7 @@ class LibraryBenchmark {
                     logPeakMemory()
                     return@runBlocking
                 }
-                albums.addFolderToAlbum(albumId, testFolder(folderId, albumId).copy(uri = uri, wallpapers = images)) { _, _ -> }
+                albums.addFolderToAlbum(testFolder(folderId, albumId).copy(uri = uri, wallpapers = images)) { _, _ -> }
                 if (arguments.getString("skewOnly") == "true") {
                     measureWork("shuffle-lapping-lock", beforeEach = {
                         rotation.clearAllQueues()

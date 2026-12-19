@@ -198,10 +198,10 @@ class AlbumRepositoryImpl @Inject constructor(
     }
 
     override suspend fun addFolderToAlbum(
-        albumId: String,
         folder: Folder,
         onProgress: (saved: Int, total: Int) -> Unit
     ): Boolean = database.withTransaction {
+        val albumId = folder.albumId
         checkNotNull(albumDao.getAlbumById(albumId))
         if (containsFolder(albumId, folder.uri)) return@withTransaction false
         folderDao.insertFolder(folder.toEntity())
@@ -222,7 +222,7 @@ class AlbumRepositoryImpl @Inject constructor(
             val scan = FolderScan(completeScan)
             val stale = scan.findMissing(wallpaperDao, albumId, folderId)
             val forgotten = excludedDao.getExcludedUris(folderId).filterNot(scan::match)
-            forgotten.chunked(QUERY_BATCH_SIZE).forEach { excludedDao.deleteExcludedUris(folderId, it) }
+            forgotten.queryBatches().forEach { excludedDao.deleteExcludedUris(folderId, it) }
             val removed = deleteImages(albumId, folderId, stale)
             val additions = scan.additions(albumId, folderId)
             if (additions.isNotEmpty()) appendWallpapers(albumId, additions) { _, _ -> }
@@ -253,7 +253,7 @@ class AlbumRepositoryImpl @Inject constructor(
         wallpaperIds: Collection<String>
     ) {
         database.withTransaction {
-            val removed = wallpaperIds.chunked(QUERY_BATCH_SIZE)
+            val removed = wallpaperIds.queryBatches()
                 .sumOf { wallpaperDao.deleteAlbumWallpapers(albumId, it) }
             if (removed > 0) refreshAlbum(albumId)
         }
@@ -283,19 +283,21 @@ class AlbumRepositoryImpl @Inject constructor(
     }
 
     private suspend fun deleteFolders(albumId: String, ids: Collection<String>): Int =
-        ids.chunked(QUERY_BATCH_SIZE).sumOf { folderDao.deleteAlbumFolders(albumId, it) }
+        ids.queryBatches().sumOf { folderDao.deleteAlbumFolders(albumId, it) }
 
     override suspend fun deleteAllAlbums() {
         albumDao.deleteAllAlbums()
     }
 
     override suspend fun pruneMissingEntries(albumId: String) {
-        val missingFolders = folderDao.getFoldersByAlbum(albumId)
-            .filter { documents.isMissing(it.uri, isTree = true) }
+        val missingFolders = folderDao.getFolderLocations(albumId).mapNotNull { folder ->
+            currentCoroutineContext().ensureActive()
+            folder.id.takeIf { documents.isMissing(folder.uri, isTree = true) }
+        }
         val missingImages = getMissingImages(albumId, null)
         if (missingFolders.isEmpty() && missingImages.isEmpty()) return
         database.withTransaction {
-            val removed = deleteFolders(albumId, missingFolders.map { it.id }) +
+            val removed = deleteFolders(albumId, missingFolders) +
                 deleteImages(albumId, null, missingImages)
             if (removed > 0) refreshAlbum(albumId)
         }
@@ -310,12 +312,14 @@ class AlbumRepositoryImpl @Inject constructor(
         }
 
     private suspend fun deleteImages(albumId: String, folderId: String?, uris: List<String>): Int =
-        uris.chunked(QUERY_BATCH_SIZE).sumOf { wallpaperDao.deleteUrisInCollection(albumId, folderId, it) }
+        uris.queryBatches().sumOf { wallpaperDao.deleteUrisInCollection(albumId, folderId, it) }
 
     private suspend fun refreshAlbum(albumId: String, reorderedFolderId: String? = null) {
         folderDao.refreshFolderCovers(albumId, reorderedFolderId)
         albumDao.updateAlbumCover(albumId, wallpaperDao.getAlbumCoverUri(albumId), System.currentTimeMillis())
     }
+
+    private fun Collection<String>.queryBatches() = asSequence().chunked(QUERY_BATCH_SIZE)
 
     private companion object {
         const val QUERY_BATCH_SIZE = 480

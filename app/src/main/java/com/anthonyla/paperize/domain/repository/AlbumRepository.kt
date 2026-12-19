@@ -45,7 +45,6 @@ interface AlbumRepository {
     ): Int
 
     suspend fun addFolderToAlbum(
-        albumId: String,
         folder: Folder,
         onProgress: (saved: Int, total: Int) -> Unit
     ): Boolean
