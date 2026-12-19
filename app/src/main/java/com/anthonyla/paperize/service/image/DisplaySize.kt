@@ -2,17 +2,18 @@ package com.anthonyla.paperize.service.image
 
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.util.Size
 import android.view.Display
 import android.view.WindowManager
 
-private const val BUILT_IN_DISPLAY_CATEGORY = "android.hardware.display.category.BUILT_IN_DISPLAYS"
-
 fun getDeviceScreenSize(context: Context): Size {
     val window = context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
     val displayManager = context.getSystemService(DisplayManager::class.java)
-    val displays = displayManager.getDisplays(BUILT_IN_DISPLAY_CATEGORY).asList().ifEmpty {
-        // Before Android 17
+    val builtIn = if (Build.VERSION.SDK_INT >= 37) {
+        displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS).asList()
+    } else emptyList()
+    val displays = builtIn.ifEmpty {
         displayManager.displays.filter { it.flags and (Display.FLAG_PRESENTATION or Display.FLAG_PRIVATE) == 0 }
     }
     val modes = displays.flatMap { display -> display.supportedModes.map { it.physicalWidth to it.physicalHeight } }

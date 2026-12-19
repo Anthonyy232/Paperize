@@ -2,10 +2,9 @@ package com.anthonyla.paperize.service.image
 
 import android.graphics.Bitmap
 
-// ITU-R BT.709
-const val LUMINANCE_RED = 0.2126
-const val LUMINANCE_GREEN = 0.7152
-const val LUMINANCE_BLUE = 0.0722
+const val BT709_RED = 0.2126
+const val BT709_GREEN = 0.7152
+const val BT709_BLUE = 0.0722
 
 object BrightnessCalculator {
     private const val BRIGHTNESS_SAMPLE_SIZE = 10
@@ -36,7 +35,7 @@ object BrightnessCalculator {
             }
         }
 
-        val total = LUMINANCE_RED * red + LUMINANCE_GREEN * green + LUMINANCE_BLUE * blue
+        val total = BT709_RED * red + BT709_GREEN * green + BT709_BLUE * blue
         return (total / (255.0 * pixelCount)).toFloat()
     }
 

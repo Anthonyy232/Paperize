@@ -50,7 +50,6 @@ class WallpaperScheduler @Inject constructor(
             }
             .build()
 
-        // UPDATE, not REPLACE: replaced periodic work starts a new first period.
         workManager.enqueueUniquePeriodicWork(workName(screenType), update.policy, workRequest)
     }
 

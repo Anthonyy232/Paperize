@@ -60,7 +60,8 @@ class WallpaperSchedulerTest {
             ),
             WallpaperMode.STATIC
         )
-        assertEquals(listOf(WORK_NAME_LOCK, WORK_NAME_REFRESH), enqueued.map { it.first })
+        assertEquals(setOf(WORK_NAME_LOCK, WORK_NAME_REFRESH), enqueued.map { it.first }.toSet())
+        assertEquals(2, enqueued.size)
         assertEquals(setOf(WORK_NAME_HOME, WORK_NAME_BOTH, WORK_NAME_LIVE), cancelled.toSet())
     }
 

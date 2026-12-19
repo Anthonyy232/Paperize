@@ -51,9 +51,9 @@ class HomeViewModel @Inject constructor(
         settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
     /** Last applied source image: reading the wallpaper back needs a storage permission. */
-    val currentHomeWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.HOME) { it.homeAlbumId }
+    val currentHomeWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.HOME)
 
-    val currentLockWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.LOCK) { it.lockAlbumId }
+    val currentLockWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.LOCK)
 
     private val _removedWallpaper = MutableStateFlow<Wallpaper?>(null)
     val removedWallpaper: StateFlow<Wallpaper?> = _removedWallpaper.asStateFlow()
@@ -120,9 +120,9 @@ class HomeViewModel @Inject constructor(
     fun dismissMessage() { _message.value = null }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun currentWallpaper(screen: ScreenType, albumId: (ScheduleSettings) -> String?): StateFlow<Wallpaper?> =
+    private fun currentWallpaper(screen: ScreenType): StateFlow<Wallpaper?> =
         scheduleSettings
-            .map(albumId)
+            .map { it.albumId(screen) }
             .distinctUntilChanged()
             .flatMapLatest { id -> if (id == null) flowOf(null) else currentWallpaperFlow(id, screen) }
             .stateWhileSubscribed(viewModelScope, null)
