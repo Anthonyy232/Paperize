@@ -74,7 +74,7 @@ interface WallpaperQueueDao {
 
     @Query("""
         INSERT INTO wallpaper_queue (albumId, wallpaperId, screenType, queuePosition)
-        SELECT albumId, id, 'BOTH', ROW_NUMBER() OVER (ORDER BY displayOrder, id) - 1
+        SELECT :albumId, id, 'BOTH', ROW_NUMBER() OVER (ORDER BY displayOrder, id) - 1
         FROM ($ORDERED_TAIL)
     """)
     suspend fun shareOrderedTail(albumId: String, screenType: ScreenType)
@@ -84,14 +84,14 @@ interface WallpaperQueueDao {
 
     @Query("""
         INSERT INTO wallpaper_queue (albumId, wallpaperId, screenType, queuePosition)
-        SELECT albumId, id, :screenType, ROW_NUMBER() OVER (ORDER BY RANDOM()) - 1
+        SELECT :albumId, id, :screenType, ROW_NUMBER() OVER (ORDER BY RANDOM()) - 1
         FROM wallpapers WHERE albumId = :albumId
     """)
     suspend fun fillShuffledQueue(albumId: String, screenType: ScreenType)
 
     @Query("""
         INSERT INTO wallpaper_queue (albumId, wallpaperId, screenType, queuePosition)
-        SELECT w.albumId, w.id, :screenType, ROW_NUMBER() OVER (ORDER BY RANDOM()) + (
+        SELECT :albumId, w.id, :screenType, ROW_NUMBER() OVER (ORDER BY RANDOM()) + (
             SELECT MAX(queuePosition) FROM wallpaper_queue WHERE albumId = :albumId AND screenType = 'BOTH'
         )
         FROM wallpapers w
