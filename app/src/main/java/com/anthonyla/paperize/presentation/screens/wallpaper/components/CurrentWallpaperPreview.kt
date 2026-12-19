@@ -24,14 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import coil3.size.Size
+import com.anthonyla.paperize.presentation.common.components.rememberThumbnailRequest
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
@@ -109,7 +106,6 @@ private fun WallpaperPreviewBox(
     onRemove: () -> Unit,
     animate: Boolean
 ) {
-    val context = LocalContext.current
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -124,11 +120,7 @@ private fun WallpaperPreviewBox(
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         ) {
             AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(wallpaperUri)
-                    .size(Size(PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT))
-                    .crossfade(animate)
-                    .build(),
+                model = rememberThumbnailRequest(wallpaperUri, PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT, animate),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()

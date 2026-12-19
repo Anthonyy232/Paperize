@@ -13,11 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
-import coil3.request.ImageRequest
-import coil3.size.Size
 import com.anthonyla.paperize.domain.model.AlbumSummary
 
 @Composable
@@ -29,10 +26,7 @@ fun AlbumCover(
     placeholderModifier: Modifier = Modifier
 ) {
     val cover = rememberAsyncImagePainter(
-        ImageRequest.Builder(LocalContext.current)
-            .data(album.coverUri)
-            .size(Size(thumbnailSize, thumbnailSize))
-            .build(),
+        rememberThumbnailRequest(album.coverUri, thumbnailSize),
         contentScale = ContentScale.Crop
     )
     val coverState by cover.state.collectAsState()

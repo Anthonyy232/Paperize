@@ -73,7 +73,7 @@ class AlbumUiInstrumentedTest {
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[index].performScrollTo()
 
     private fun slide(index: Int, percentage: Float) {
-        slider(index).performSemanticsAction(SemanticsActions.SetProgress) { it(percentage) }
+        slider(index).performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(percentage)) }
     }
 
     @Test fun effectSlidersRouteReleasedValuesToEnabledScreensAndLiveMode() {

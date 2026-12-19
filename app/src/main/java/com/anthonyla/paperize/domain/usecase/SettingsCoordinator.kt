@@ -72,8 +72,8 @@ class SettingsCoordinator @Inject constructor(
             val changedIntervals = ScreenType.entries.filterTo(mutableSetOf()) { updated.intervalMinutes(it) != previous.intervalMinutes(it) }
             scheduler.updateSchedules(updated, mode, ScheduleUpdate.Edit(changedIntervals))
         }
-        if (updated.hasDisplayChanges(previous) && updated.isRotating(mode) && mode == WallpaperMode.STATIC) {
-            actions.reapplyEffects()
+        if (mode == WallpaperMode.STATIC && updated.enableChanger) {
+            updated.changedStaticTarget(previous)?.let(actions::reapplyEffects)
         }
     }
 

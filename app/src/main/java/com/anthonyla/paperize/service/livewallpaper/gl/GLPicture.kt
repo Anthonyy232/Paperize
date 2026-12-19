@@ -8,7 +8,7 @@ import java.nio.FloatBuffer
 import kotlin.math.ceil
 import kotlin.math.min
 
-class GLPicture(
+internal class GLPicture(
     bitmap: Bitmap,
     val sourceBrightness: Float
 ) {
@@ -48,20 +48,16 @@ class GLPicture(
                 )
 
                 val vertexBuffer = GLGeometry.createFloatBuffer(vertices)
-                val texCoordBuffer = GLGeometry.createFloatBuffer(GLGeometry.TEX_COORDS)
 
-                val tileBitmap = Bitmap.createBitmap(bitmap, tileX, tileY, tileWidth, tileHeight)
+                val tileBitmap = if (cols == 1 && rows == 1) bitmap
+                    else Bitmap.createBitmap(bitmap, tileX, tileY, tileWidth, tileHeight)
                 val textureId = try {
                     loadTexture(tileBitmap)
                 } finally {
                     if (tileBitmap !== bitmap) tileBitmap.recycle()
                 }
 
-                partialTiles.add(Tile(
-                    textureId = textureId,
-                    vertexBuffer = vertexBuffer,
-                    texCoordBuffer = texCoordBuffer
-                ))
+                partialTiles.add(Tile(textureId, vertexBuffer))
             }
         } catch (e: Throwable) {
             for (tile in partialTiles) {
@@ -72,33 +68,12 @@ class GLPicture(
         tiles = partialTiles.toTypedArray()
     }
 
-    fun draw(
-        aPositionHandle: Int,
-        aTexCoordHandle: Int,
-        mvpMatrix: FloatArray,
-        uMvpMatrixHandle: Int
-    ) {
-        GLES20.glEnableVertexAttribArray(aPositionHandle)
-        GLES20.glEnableVertexAttribArray(aTexCoordHandle)
-
-        GLES20.glUniformMatrix4fv(uMvpMatrixHandle, 1, false, mvpMatrix, 0)
-
+    fun draw(program: TextureProgram, mvpMatrix: FloatArray) {
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         for (tile in tiles) {
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tile.textureId)
-
-            GLES20.glVertexAttribPointer(
-                aPositionHandle, 2, GLES20.GL_FLOAT, false, 0, tile.vertexBuffer
-            )
-            GLES20.glVertexAttribPointer(
-                aTexCoordHandle, 2, GLES20.GL_FLOAT, false, 0, tile.texCoordBuffer
-            )
-
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            program.draw(tile.vertexBuffer, mvpMatrix)
         }
-
-        GLES20.glDisableVertexAttribArray(aPositionHandle)
-        GLES20.glDisableVertexAttribArray(aTexCoordHandle)
     }
 
     fun recycle() {
@@ -128,8 +103,7 @@ class GLPicture(
 
     private data class Tile(
         val textureId: Int,
-        val vertexBuffer: FloatBuffer,
-        val texCoordBuffer: FloatBuffer
+        val vertexBuffer: FloatBuffer
     )
 
     private companion object {

@@ -22,9 +22,9 @@ import androidx.room.PrimaryKey
         )
     ],
     indices = [
-        Index(value = ["albumId"]),
-        Index(value = ["folderId"]),
-        Index(value = ["uri"])
+        Index(value = ["albumId", "displayOrder", "id"]),
+        Index(value = ["folderId", "addedAt", "displayOrder"]),
+        Index(value = ["uriHash"])
     ]
 )
 data class WallpaperEntity(
@@ -40,4 +40,6 @@ data class WallpaperEntity(
     val dateModified: Long,
     val displayOrder: Int,
     val addedAt: Long
-)
+) {
+    var uriHash: Int = uri.hashCode()
+}

@@ -6,7 +6,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- From WorkManager; no work here needs a network -->
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
@@ -21,7 +20,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Paperize">
 
-        <!-- WorkManager starts from PaperizeApplication's Configuration.Provider -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

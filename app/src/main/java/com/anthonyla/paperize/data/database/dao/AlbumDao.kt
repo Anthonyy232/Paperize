@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AlbumDao {
+    @Query("SELECT id FROM albums")
+    suspend fun getAlbumIds(): List<String>
+
     @Query("""
         SELECT a.id, a.name, a.coverUri, (SELECT COUNT(*) FROM wallpapers w WHERE w.albumId = a.id) AS wallpaperCount
         FROM albums a
@@ -19,7 +22,14 @@ interface AlbumDao {
     fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>>
 
     @Transaction
-    @Query("SELECT * FROM albums WHERE id = :albumId")
+    @Query("""
+        SELECT a.*, CASE WHEN EXISTS(SELECT 1 FROM folders WHERE albumId = :albumId)
+            THEN (SELECT COUNT(*) FROM wallpapers INDEXED BY index_wallpapers_folderId_addedAt_displayOrder
+                  WHERE albumId = :albumId AND folderId IS NULL)
+            ELSE (SELECT COUNT(*) FROM wallpapers WHERE albumId = :albumId)
+        END AS directCount
+        FROM albums a WHERE a.id = :albumId
+    """)
     fun getAlbumWithDetailsFlow(albumId: String): Flow<AlbumWithDetails?>
 
     @Query("SELECT * FROM albums WHERE id = :albumId")

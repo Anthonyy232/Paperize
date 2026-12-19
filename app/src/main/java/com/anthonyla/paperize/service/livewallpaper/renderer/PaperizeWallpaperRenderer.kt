@@ -10,11 +10,12 @@ import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.service.image.BrightnessCalculator
-import com.anthonyla.paperize.service.image.MAX_BLUR_RADIUS
+import com.anthonyla.paperize.service.image.blurSigma
 import com.anthonyla.paperize.service.image.createBlurredBackdrop
 import com.anthonyla.paperize.service.image.getAdaptiveBrightnessMultiplier
+import com.anthonyla.paperize.service.livewallpaper.gl.GLFrameBuffer
 import com.anthonyla.paperize.service.livewallpaper.gl.GLPicture
-import com.anthonyla.paperize.service.livewallpaper.gl.GLUtil
+import com.anthonyla.paperize.service.livewallpaper.gl.TextureProgram
 import java.nio.FloatBuffer
 import java.util.concurrent.atomic.AtomicLong
 import javax.microedition.khronos.egl.EGLConfig
@@ -24,9 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -43,38 +41,27 @@ class PaperizeWallpaperRenderer(
         fun requestRender()
     }
 
-    private val surfaceSize = MutableStateFlow<Pair<Int, Int>?>(null)
-    private val surfaceWidth get() = surfaceSize.value?.first ?: 0
-    private val surfaceHeight get() = surfaceSize.value?.second ?: 0
+    private var surfaceWidth = 0
+    private var surfaceHeight = 0
 
-    private var blurProgram = 0
-    private var effectsProgram = 0
+    private var copyProgram: TextureProgram? = null
+    private var blurProgram: TextureProgram? = null
+    private lateinit var effectsProgram: TextureProgram
 
-    private var aPositionHandle = 0
-    private var aTexCoordHandle = 0
-    private var uTextureHandle = 0
-    private var uMvpMatrixHandle = 0
     private var uAlphaHandle = 0
     private var uDarkenFactorHandle = 0
     private var uVignetteFactorHandle = 0
     private var uGrayscaleFactorHandle = 0
     private var uAdaptiveBrightnessFactorHandle = 0
 
-    private var blurPositionHandle = 0
-    private var blurTexCoordHandle = 0
-    private var blurMvpMatrixHandle = 0
-    private var blurTextureHandle = 0
     private var blurResolutionHandle = 0
     private var blurRadiusHandle = 0
     private var blurDirectionHandle = 0
 
     private lateinit var vertexBuffer: FloatBuffer
-    private lateinit var texCoordBuffer: FloatBuffer
 
-    private var blurFbo1 = 0
-    private var blurTexture1 = 0
-    private var blurFbo2 = 0
-    private var blurTexture2 = 0
+    private var blurScratch: GLFrameBuffer? = null
+    private var downsample: GLFrameBuffer? = null
 
     private var currentLayer: Layer? = null
 
@@ -82,8 +69,6 @@ class PaperizeWallpaperRenderer(
     private var crossfadeStartTimeNanos = 0L
 
     @Volatile private var currentEffects = WallpaperEffects()
-
-    @Volatile private var parallaxEnabled = false
 
     @Volatile private var parallaxIntensity = 0
 
@@ -96,6 +81,7 @@ class PaperizeWallpaperRenderer(
     @Volatile private var blurFitBackground = false
 
     private var latestRequest: ImageLoader? = null
+    private var croppedToViewport = false
 
     private val mvpMatrix = FloatArray(16)
     private val identityMatrix = FloatArray(16)
@@ -104,62 +90,64 @@ class PaperizeWallpaperRenderer(
     private var currentLoadJob: Job? = null
     private val loadGeneration = AtomicLong()
 
+    @Synchronized
     override fun onSurfaceCreated(gl: GL10, config: EGLConfig) {
         // New EGL context: old handles are invalid
-        surfaceSize.value = null
+        currentLoadJob?.cancel()
+        loadGeneration.incrementAndGet()
+        surfaceWidth = 0
+        surfaceHeight = 0
         currentLayer = null
         nextLayer = null
-        blurFbo1 = 0
-        blurFbo2 = 0
-        blurTexture1 = 0
-        blurTexture2 = 0
+        blurScratch = null
+        downsample = null
 
         GLES20.glClearColor(0.0f, 0.0f, 0.0f, 1.0f)
 
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
 
-        compileShaders()
+        copyProgram = null
+        blurProgram = null
+        compileEffects()
 
         vertexBuffer = GLGeometry.createFloatBuffer(GLGeometry.VERTICES)
-        texCoordBuffer = GLGeometry.createFloatBuffer(GLGeometry.TEX_COORDS)
 
         Matrix.setIdentityM(identityMatrix, 0)
     }
 
+    @Synchronized
     override fun onSurfaceChanged(gl: GL10, width: Int, height: Int) {
-        val sizeChanged =
-            surfaceWidth > 0 &&
-                surfaceHeight > 0 &&
-                (surfaceWidth != width || surfaceHeight != height)
-        surfaceSize.value = width to height
-
+        if (width == surfaceWidth && height == surfaceHeight) return
+        surfaceWidth = width
+        surfaceHeight = height
         GLES20.glViewport(0, 0, width, height)
-
-        deleteBlurResources()
-
-        if (sizeChanged || currentLayer == null) {
-            synchronized(this) {
-                latestRequest?.let { loader ->
-                    queueWallpaper(loader, skipCrossfade = true)
-                }
-            }
-        }
+        currentLayer?.clearComposite()
+        nextLayer?.clearComposite()
+        blurScratch?.recycle()
+        blurScratch = null
+        downsample?.recycle()
+        downsample = null
+        latestRequest?.let { queueWallpaper(it, skipCrossfade = true) }
     }
 
     override fun onDrawFrame(gl: GL10) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-        val blurRadius = liveBlurRadius(currentEffects.activeBlur)
-
+        val intensity = parallaxIntensity
+        val scaling = currentScalingType
+        val composition = Composition(
+            scaling, blurFitBackground && scaling == ScalingType.FIT,
+            intensity, if (intensity > 0) normalOffsetX else 0.5f, liveBlurRadius(currentEffects.activeBlur)
+        )
         currentLayer?.let { layer ->
-            drawPictureWithEffects(layer, 1f, blurRadius)
+            drawPictureWithEffects(layer, 1f, composition)
         }
 
         nextLayer?.let { layer ->
             val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
             val crossfadeProgress = (elapsedMs / CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
-            drawPictureWithEffects(layer, crossfadeProgress, blurRadius)
+            drawPictureWithEffects(layer, crossfadeProgress, composition)
 
             if (crossfadeProgress >= 1.0f) {
                 currentLayer?.recycle()
@@ -169,70 +157,82 @@ class PaperizeWallpaperRenderer(
                 callbacks.requestRender()
             }
         }
+        if (blurScratch != null && (composition.blurRadius == 0f || intensity == 0)) {
+            blurScratch?.recycle()
+            blurScratch = null
+        }
+        if (downsample != null && (composition.scale < 4 || intensity == 0)) {
+            downsample?.recycle()
+            downsample = null
+        }
     }
 
-    private fun drawPictureWithEffects(layer: Layer, alpha: Float, blurRadius: Float) {
-        if (blurRadius > BLUR_MIN_THRESHOLD || showsBackdrop()) {
-            drawComposited(layer, alpha, blurRadius)
-        } else {
+    private fun drawPictureWithEffects(layer: Layer, alpha: Float, composition: Composition) {
+        if (composition.blurRadius == 0f && !composition.backdrop) {
+            layer.clearComposite()
             setEffectUniforms(layer.picture, alpha)
-            drawLayer(layer, flipY = false) {
-                it.draw(aPositionHandle, aTexCoordHandle, mvpMatrix, uMvpMatrixHandle)
-            }
+            calculateMvpMatrix(layer.picture, composition, composition.scaling, flipY = false)
+            layer.picture.draw(effectsProgram, mvpMatrix)
+            return
         }
+        if (layer.composition != composition) {
+            renderComposite(layer, composition)
+            layer.composition = composition
+        }
+        setEffectUniforms(layer.picture, alpha)
+        checkNotNull(layer.composite).bindTexture()
+        effectsProgram.draw(vertexBuffer, identityMatrix)
     }
 
-    private fun showsBackdrop() = blurFitBackground && currentScalingType == ScalingType.FIT
-
-    private fun drawLayer(layer: Layer, flipY: Boolean, draw: (GLPicture) -> Unit) {
-        if (showsBackdrop()) {
-            calculateMvpMatrix(layer.backdrop, mvpMatrix, ScalingType.FILL, flipY)
-            draw(layer.backdrop)
-        }
-        calculateMvpMatrix(layer.picture, mvpMatrix, currentScalingType, flipY)
-        draw(layer.picture)
-    }
-
-    private fun drawComposited(layer: Layer, alpha: Float, blurRadius: Float) {
-        if (blurFbo1 == 0) createBlurFramebuffers(surfaceWidth, surfaceHeight)
-
-        GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight)
-        GLES20.glUseProgram(blurProgram)
-        GLES20.glUniform2f(blurResolutionHandle, surfaceWidth.toFloat(), surfaceHeight.toFloat())
-        GLES20.glUniform1i(blurTextureHandle, 0)
-
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, blurFbo1)
+    private fun renderComposite(layer: Layer, composition: Composition) {
+        val target = buffer(layer.composite, composition.scale).also { layer.composite = it }
+        val source = if (composition.scale == 4) buffer(downsample, 2).also { downsample = it } else target
+        source.bindTarget()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        GLES20.glUniform1f(blurRadiusHandle, 0f)
-        drawLayer(layer, flipY = true) {
-            it.draw(blurPositionHandle, blurTexCoordHandle, mvpMatrix, blurMvpMatrixHandle)
+        val copy = copyProgram ?: TextureProgram(GLShaders.COPY_FRAGMENT_SHADER).also { copyProgram = it }
+        copy.use()
+        fun draw(picture: GLPicture, scaling: ScalingType) {
+            calculateMvpMatrix(picture, composition, scaling, flipY = true)
+            picture.draw(copy, mvpMatrix)
         }
+        if (composition.backdrop && layer.backdrop != null) draw(layer.backdrop, ScalingType.FILL)
+        draw(layer.picture, composition.scaling)
 
-        GLES20.glUniform1f(blurRadiusHandle, blurRadius)
-        drawBlurPass(target = blurFbo2, source = blurTexture1, directionX = 1f, directionY = 0f)
-        drawBlurPass(target = blurFbo1, source = blurTexture2, directionX = 0f, directionY = 1f)
+        if (composition.blurRadius > 0f) {
+            val scratch = buffer(blurScratch, composition.scale).also { blurScratch = it }
+            if (source !== target) drawPass(copy, target, source)
+            val blur = blurProgram ?: compileBlur().also { blurProgram = it }
+            blur.use()
+            GLES20.glUniform2f(blurResolutionHandle, surfaceWidth.toFloat(), surfaceHeight.toFloat())
+            GLES20.glUniform1f(blurRadiusHandle, composition.blurRadius)
+            GLES20.glUniform2f(blurDirectionHandle, 1f, 0f)
+            drawPass(blur, scratch, target)
+            GLES20.glUniform2f(blurDirectionHandle, 0f, 1f)
+            drawPass(blur, target, scratch)
+        }
 
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
-        setEffectUniforms(layer.picture, alpha)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, blurTexture1)
-        GLES20.glUniform1i(uTextureHandle, 0)
-        drawQuad(aPositionHandle, aTexCoordHandle, uMvpMatrixHandle)
+        GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight)
     }
 
-    private fun drawBlurPass(target: Int, source: Int, directionX: Float, directionY: Float) {
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, target)
+    private fun buffer(previous: GLFrameBuffer?, scale: Int): GLFrameBuffer {
+        val width = (surfaceWidth + scale - 1) / scale
+        val height = (surfaceHeight + scale - 1) / scale
+        if (previous?.width == width && previous.height == height) return previous
+        previous?.recycle()
+        return GLFrameBuffer(width, height)
+    }
+
+    private fun drawPass(program: TextureProgram, target: GLFrameBuffer, source: GLFrameBuffer) {
+        target.bindTarget()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, source)
-        GLES20.glUniform2f(blurDirectionHandle, directionX, directionY)
-        drawQuad(blurPositionHandle, blurTexCoordHandle, blurMvpMatrixHandle)
+        source.bindTexture()
+        program.draw(vertexBuffer, identityMatrix)
     }
 
     private fun setEffectUniforms(picture: GLPicture, alpha: Float) {
         val effects = currentEffects
-        GLES20.glUseProgram(effectsProgram)
-
+        effectsProgram.use()
         GLES20.glUniform1f(uAlphaHandle, alpha)
         GLES20.glUniform1f(uDarkenFactorHandle, effects.activeDarken / 100f)
         GLES20.glUniform1f(uVignetteFactorHandle, effects.activeVignette / 100f)
@@ -240,7 +240,7 @@ class PaperizeWallpaperRenderer(
         GLES20.glUniform1f(uAdaptiveBrightnessFactorHandle, adaptiveBrightnessFactor(picture))
     }
 
-    private fun calculateMvpMatrix(picture: GLPicture, matrix: FloatArray, scalingType: ScalingType, flipY: Boolean) {
+    private fun calculateMvpMatrix(picture: GLPicture, composition: Composition, scalingType: ScalingType, flipY: Boolean) {
         val viewWidth = surfaceWidth.toFloat()
         val viewHeight = surfaceHeight.toFloat()
         val imageWidth = picture.width.toFloat()
@@ -252,16 +252,16 @@ class PaperizeWallpaperRenderer(
             imageWidth = imageWidth,
             imageHeight = imageHeight,
             scalingType = scalingType,
-            parallaxEnabled = parallaxEnabled,
-            parallaxIntensity = parallaxIntensity,
-            normalizedOffsetX = normalOffsetX
+            parallaxEnabled = composition.parallaxIntensity > 0,
+            parallaxIntensity = composition.parallaxIntensity,
+            normalizedOffsetX = composition.offset
         )
 
         val halfHeight = if (flipY) -viewHeight / 2f else viewHeight / 2f
-        Matrix.orthoM(matrix, 0, -viewWidth / 2f, viewWidth / 2f, -halfHeight, halfHeight, -1f, 1f)
-        Matrix.translateM(matrix, 0, transform.horizontalOffset, 0f, 0f)
+        Matrix.orthoM(mvpMatrix, 0, -viewWidth / 2f, viewWidth / 2f, -halfHeight, halfHeight, -1f, 1f)
+        Matrix.translateM(mvpMatrix, 0, transform.horizontalOffset, 0f, 0f)
         Matrix.scaleM(
-            matrix,
+            mvpMatrix,
             0,
             transform.scaledWidth / 2f,
             transform.scaledHeight / 2f,
@@ -269,112 +269,52 @@ class PaperizeWallpaperRenderer(
         )
     }
 
-    private fun drawQuad(aPositionHandle: Int, aTexCoordHandle: Int, uMvpMatrixHandle: Int) {
-        GLES20.glEnableVertexAttribArray(aPositionHandle)
-        GLES20.glEnableVertexAttribArray(aTexCoordHandle)
-
-        GLES20.glUniformMatrix4fv(uMvpMatrixHandle, 1, false, identityMatrix, 0)
-
-        GLES20.glVertexAttribPointer(aPositionHandle, 2, GLES20.GL_FLOAT, false, 0, vertexBuffer)
-        GLES20.glVertexAttribPointer(aTexCoordHandle, 2, GLES20.GL_FLOAT, false, 0, texCoordBuffer)
-
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-
-        GLES20.glDisableVertexAttribArray(aPositionHandle)
-        GLES20.glDisableVertexAttribArray(aTexCoordHandle)
+    private fun compileEffects() {
+        effectsProgram = TextureProgram(GLShaders.EFFECTS_FRAGMENT_SHADER)
+        uAlphaHandle = effectsProgram.uniform("u_alpha")
+        uDarkenFactorHandle = effectsProgram.uniform("u_darkenFactor")
+        uVignetteFactorHandle = effectsProgram.uniform("u_vignetteFactor")
+        uGrayscaleFactorHandle = effectsProgram.uniform("u_grayscaleFactor")
+        uAdaptiveBrightnessFactorHandle = effectsProgram.uniform("u_adaptiveBrightnessFactor")
     }
 
-    private fun compileShaders() {
-        blurProgram = GLUtil.createProgram(GLShaders.VERTEX_SHADER, GLShaders.BLUR_FRAGMENT_SHADER)
-
-        effectsProgram = GLUtil.createProgram(GLShaders.VERTEX_SHADER, GLShaders.EFFECTS_FRAGMENT_SHADER)
-
-        aPositionHandle = GLES20.glGetAttribLocation(effectsProgram, "a_position")
-        aTexCoordHandle = GLES20.glGetAttribLocation(effectsProgram, "a_texCoord")
-        uTextureHandle = GLES20.glGetUniformLocation(effectsProgram, "u_texture")
-        uMvpMatrixHandle = GLES20.glGetUniformLocation(effectsProgram, "u_mvpMatrix")
-        uAlphaHandle = GLES20.glGetUniformLocation(effectsProgram, "u_alpha")
-        uDarkenFactorHandle = GLES20.glGetUniformLocation(effectsProgram, "u_darkenFactor")
-        uVignetteFactorHandle = GLES20.glGetUniformLocation(effectsProgram, "u_vignetteFactor")
-        uGrayscaleFactorHandle = GLES20.glGetUniformLocation(effectsProgram, "u_grayscaleFactor")
-        uAdaptiveBrightnessFactorHandle = GLES20.glGetUniformLocation(effectsProgram, "u_adaptiveBrightnessFactor")
-
-        blurPositionHandle = GLES20.glGetAttribLocation(blurProgram, "a_position")
-        blurTexCoordHandle = GLES20.glGetAttribLocation(blurProgram, "a_texCoord")
-        blurTextureHandle = GLES20.glGetUniformLocation(blurProgram, "u_texture")
-        blurMvpMatrixHandle = GLES20.glGetUniformLocation(blurProgram, "u_mvpMatrix")
-        blurResolutionHandle = GLES20.glGetUniformLocation(blurProgram, "u_resolution")
-        blurRadiusHandle = GLES20.glGetUniformLocation(blurProgram, "u_blurRadius")
-        blurDirectionHandle = GLES20.glGetUniformLocation(blurProgram, "u_direction")
-    }
-
-    private fun createBlurFramebuffers(width: Int, height: Int) {
-        val (fbo1, tex1) = createFboWithTexture(width, height)
-        blurFbo1 = fbo1
-        blurTexture1 = tex1
-
-        val (fbo2, tex2) = createFboWithTexture(width, height)
-        blurFbo2 = fbo2
-        blurTexture2 = tex2
-    }
-
-    private fun createFboWithTexture(width: Int, height: Int): Pair<Int, Int> {
-        val textureIds = IntArray(1)
-        GLES20.glGenTextures(1, textureIds, 0)
-        val textureId = textureIds[0]
-
-        GLUtil.bindLinearClampedTexture(textureId)
-        GLES20.glTexImage2D(
-            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
-            width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null
-        )
-
-        val fboIds = IntArray(1)
-        GLES20.glGenFramebuffers(1, fboIds, 0)
-        val fboId = fboIds[0]
-
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboId)
-        GLES20.glFramebufferTexture2D(
-            GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
-            GLES20.GL_TEXTURE_2D, textureId, 0
-        )
-
-        val status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)
-        check(status == GLES20.GL_FRAMEBUFFER_COMPLETE) { "Framebuffer not complete: $status" }
-
-        return Pair(fboId, textureId)
-    }
-
-    private fun deleteBlurResources() {
-        GLES20.glDeleteFramebuffers(2, intArrayOf(blurFbo1, blurFbo2), 0)
-        GLES20.glDeleteTextures(2, intArrayOf(blurTexture1, blurTexture2), 0)
-
-        blurFbo1 = 0
-        blurFbo2 = 0
-        blurTexture1 = 0
-        blurTexture2 = 0
+    private fun compileBlur() = TextureProgram(GLShaders.BLUR_FRAGMENT_SHADER).apply {
+        blurResolutionHandle = uniform("u_resolution")
+        blurRadiusHandle = uniform("u_blurRadius")
+        blurDirectionHandle = uniform("u_direction")
     }
 
     @Synchronized
     fun queueWallpaper(imageLoader: ImageLoader, skipCrossfade: Boolean = false) {
+        if (!loadingScope.isActive) {
+            imageLoader.releasePendingFile()
+            return
+        }
+        if (latestRequest !== imageLoader) latestRequest?.releasePendingFile()
         latestRequest = imageLoader
         val generation = loadGeneration.incrementAndGet()
         currentLoadJob?.cancel()
+        val width = surfaceWidth
+        val height = surfaceHeight
+        if (width <= 0 || height <= 0) return
+        val scaling = currentScalingType
+        val crop = (scaling == ScalingType.FILL || scaling == ScalingType.NONE) &&
+            parallaxIntensity == 0 && !adaptiveBrightnessEnabled && currentEffects.activeVignette == 0
+        croppedToViewport = crop
 
         currentLoadJob = loadingScope.launch {
             runCatchingCancellable {
-                val (width, height) = surfaceSize.filterNotNull().first()
-                val bitmap = imageLoader.load(width, height, currentScalingType) ?: return@launch
+                val bitmap = imageLoader.load(width, height, scaling, crop) ?: return@launch
                 if (!isActive) {
                     bitmap.recycle()
                     return@launch
                 }
 
                 val sourceBrightness: Float
-                val backdrop: Bitmap
+                val backdrop: Bitmap?
                 try {
-                    sourceBrightness = BrightnessCalculator.calculateBitmapBrightness(bitmap)
-                    backdrop = createBlurredBackdrop(bitmap)
+                    sourceBrightness = if (crop) 0f else BrightnessCalculator.calculateBitmapBrightness(bitmap)
+                    backdrop = if (scaling == ScalingType.FIT) createBlurredBackdrop(bitmap) else null
                 } catch (e: Throwable) {
                     bitmap.recycle()
                     throw e
@@ -385,12 +325,12 @@ class PaperizeWallpaperRenderer(
                         uploadBitmap(bitmap, backdrop, sourceBrightness, skipCrossfade)
                     } else {
                         bitmap.recycle()
-                        backdrop.recycle()
+                        backdrop?.recycle()
                     }
                 }
                 if (!queued) {
                     bitmap.recycle()
-                    backdrop.recycle()
+                    backdrop?.recycle()
                 }
             }.onFailure { Log.e(TAG, "Error loading wallpaper", it) }
         }
@@ -398,14 +338,14 @@ class PaperizeWallpaperRenderer(
 
     private fun uploadBitmap(
         bitmap: Bitmap,
-        backdrop: Bitmap,
+        backdrop: Bitmap?,
         sourceBrightness: Float,
         skipCrossfade: Boolean
     ) {
         try {
             val picture = GLPicture(bitmap, sourceBrightness)
             val layer = try {
-                Layer(picture, GLPicture(backdrop, sourceBrightness))
+                Layer(picture, backdrop?.let { GLPicture(it, sourceBrightness) })
             } catch (e: Throwable) {
                 picture.recycle()
                 throw e
@@ -428,19 +368,27 @@ class PaperizeWallpaperRenderer(
             Log.e(TAG, "Failed to upload bitmap to GPU", e)
         } finally {
             bitmap.recycle()
-            backdrop.recycle()
+            backdrop?.recycle()
         }
     }
 
+    @Synchronized
+    private fun restoreOverflow() {
+        if (croppedToViewport) latestRequest?.let { queueWallpaper(it, skipCrossfade = true) }
+    }
+
     fun updateEffects(effects: WallpaperEffects) {
-        this.currentEffects = effects
+        if (currentEffects.hasSameEffects(effects)) return
+        currentEffects = effects
+        if (effects.activeVignette > 0) restoreOverflow()
         callbacks.requestRender()
     }
 
     fun updateParallax(enabled: Boolean, intensity: Int) {
-        if (parallaxEnabled != enabled || parallaxIntensity != intensity) {
-            parallaxEnabled = enabled
-            parallaxIntensity = intensity
+        val activeIntensity = if (enabled) intensity else 0
+        if (parallaxIntensity != activeIntensity) {
+            parallaxIntensity = activeIntensity
+            if (activeIntensity > 0) restoreOverflow()
             callbacks.requestRender()
         }
     }
@@ -449,13 +397,14 @@ class PaperizeWallpaperRenderer(
         val clampedOffset = offset.coerceIn(0f, 1f)
         if (normalOffsetX != clampedOffset) {
             normalOffsetX = clampedOffset
-            callbacks.requestRender()
+            if (parallaxIntensity > 0) callbacks.requestRender()
         }
     }
 
     fun updateAdaptiveBrightness(enabled: Boolean) {
         if (adaptiveBrightnessEnabled != enabled) {
             adaptiveBrightnessEnabled = enabled
+            if (enabled) restoreOverflow()
             callbacks.requestRender()
         }
     }
@@ -473,7 +422,7 @@ class PaperizeWallpaperRenderer(
     fun updateBlurFitBackground(enabled: Boolean) {
         if (blurFitBackground != enabled) {
             blurFitBackground = enabled
-            callbacks.requestRender()
+            if (currentScalingType == ScalingType.FIT) callbacks.requestRender()
         }
     }
 
@@ -490,28 +439,49 @@ class PaperizeWallpaperRenderer(
     fun cancelLoading() {
         loadGeneration.incrementAndGet()
         loadingScope.cancel()
+        latestRequest?.releasePendingFile()
         latestRequest = null
     }
 
-    private class Layer(val picture: GLPicture, val backdrop: GLPicture) {
+    private data class Composition(
+        val scaling: ScalingType,
+        val backdrop: Boolean,
+        val parallaxIntensity: Int,
+        val offset: Float,
+        val blurRadius: Float
+    ) {
+        val scale: Int get() = when {
+            blurRadius >= 4f -> 4
+            blurRadius >= 2f -> 2
+            else -> 1
+        }
+    }
+
+    private class Layer(val picture: GLPicture, val backdrop: GLPicture?) {
+        var composite: GLFrameBuffer? = null
+        var composition: Composition? = null
+
+        fun clearComposite() {
+            composite?.recycle()
+            composite = null
+            composition = null
+        }
+
         fun recycle() {
+            clearComposite()
             picture.recycle()
-            backdrop.recycle()
+            backdrop?.recycle()
         }
     }
 
     private companion object {
         const val TAG = "PaperizeWallpaperRenderer"
-        const val BLUR_MIN_THRESHOLD = 0.01f
 
-        const val SKIA_SIGMA_PER_RADIUS = 0.57735f
-        const val SKIA_SIGMA_OFFSET = 0.5f
         const val SHADER_SIGMA_PER_RADIUS = 1.815f
 
         fun liveBlurRadius(percent: Int): Float {
             if (percent == 0) return 0f
-            val staticRadius = percent / 100f * MAX_BLUR_RADIUS
-            return (SKIA_SIGMA_PER_RADIUS * staticRadius + SKIA_SIGMA_OFFSET) / SHADER_SIGMA_PER_RADIUS
+            return blurSigma(percent) / SHADER_SIGMA_PER_RADIUS
         }
     }
 }

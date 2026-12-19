@@ -1,0 +1,3 @@
+Before updating from Paperize 4, note your albums, schedules and effects. Paperize 5 starts fresh. Your photos and v4 data stay on your device, but you’ll need to set up albums and schedules again. A live wallpaper may appear blank until you select an album.
+
+Large albums open faster, and importing photos and starting a rotation take less time. Home and lock screens can now share the work of loading the same image.

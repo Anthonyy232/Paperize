@@ -35,12 +35,21 @@ data class ScheduleSettings(
 ) {
     fun activeScreens(mode: WallpaperMode): Set<ScreenType> {
         if (mode == WallpaperMode.LIVE) return if (liveAlbumId != null) setOf(ScreenType.LIVE) else emptySet()
-        val home = homeEnabled && homeAlbumId != null
-        val lock = lockEnabled && lockAlbumId != null
-        if (home && lock && homeAlbumId == lockAlbumId && !separateSchedules) return setOf(ScreenType.BOTH)
-        return buildSet {
-            if (home) add(ScreenType.HOME)
-            if (lock) add(ScreenType.LOCK)
+        val target = activeStaticTarget() ?: return emptySet()
+        if (target == ScreenType.BOTH && (homeAlbumId != lockAlbumId || separateSchedules)) {
+            return setOf(ScreenType.HOME, ScreenType.LOCK)
+        }
+        return setOf(target)
+    }
+
+    fun activeStaticTarget(home: Boolean = true, lock: Boolean = true): ScreenType? {
+        val applyHome = home && homeEnabled && homeAlbumId != null
+        val applyLock = lock && lockEnabled && lockAlbumId != null
+        return when {
+            applyHome && applyLock -> ScreenType.BOTH
+            applyHome -> ScreenType.HOME
+            applyLock -> ScreenType.LOCK
+            else -> null
         }
     }
 
@@ -99,13 +108,15 @@ data class ScheduleSettings(
                liveIntervalMinutes != other.liveIntervalMinutes
     }
 
-    fun hasDisplayChanges(other: ScheduleSettings): Boolean {
-        return scalingType != other.scalingType ||
-               homeScrollingEnabled != other.homeScrollingEnabled ||
-               blurFitBackground != other.blurFitBackground ||
-               homeEffects != other.homeEffects ||
-               lockEffects != other.lockEffects ||
-               adaptiveBrightness != other.adaptiveBrightness
+    val scrollsHome: Boolean get() = scalingType == ScalingType.FILL && homeScrollingEnabled
+
+    fun changedStaticTarget(previous: ScheduleSettings): ScreenType? {
+        val shared = scalingType != previous.scalingType || adaptiveBrightness != previous.adaptiveBrightness ||
+            (scalingType == ScalingType.FIT && blurFitBackground != previous.blurFitBackground)
+        return activeStaticTarget(
+            home = shared || scrollsHome != previous.scrollsHome || !homeEffects.hasSameEffects(previous.homeEffects),
+            lock = shared || !lockEffects.hasSameEffects(previous.lockEffects)
+        )
     }
 
     /** Below WorkManager's 15-minute minimum: timed by the engine while visible. */

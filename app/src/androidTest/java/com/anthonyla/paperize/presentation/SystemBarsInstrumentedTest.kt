@@ -19,8 +19,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import com.anthonyla.paperize.data.AppData
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
@@ -37,7 +37,7 @@ import org.junit.Test
 class SystemBarsInstrumentedTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val settings = SettingsRepositoryImpl(AppData.open(context).settings)
+    private val settings = SettingsRepositoryImpl(context.settingsStore)
     private val systemDark =
         context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 

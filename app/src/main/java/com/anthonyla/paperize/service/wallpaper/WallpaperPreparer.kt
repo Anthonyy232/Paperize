@@ -33,9 +33,8 @@ class WallpaperPreparer @Inject constructor(
             .onFailure { Log.e(TAG, "Failed to render ${wallpaper.uri}", it) }
             .getOrNull()
 
-    suspend fun renderCurrent(albumId: String, screen: StaticScreen, settings: ScheduleSettings): Bitmap? =
+    suspend fun current(albumId: String, screen: StaticScreen): Wallpaper? =
         wallpaperRepository.getCurrentWallpaperFlow(albumId, screen.screenType).first()
-            ?.let { render(it, screen, settings) }
 
     suspend fun <T : Any> dequeueReadable(
         albumId: String,

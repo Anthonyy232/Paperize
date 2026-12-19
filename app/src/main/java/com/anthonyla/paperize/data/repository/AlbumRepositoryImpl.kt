@@ -1,24 +1,38 @@
 package com.anthonyla.paperize.data.repository
 
+import androidx.collection.MutableIntObjectMap
+import androidx.collection.MutableScatterSet
+import androidx.room.RoomRawQuery
+import androidx.room.useReaderConnection
 import androidx.room.withTransaction
 import com.anthonyla.paperize.data.database.PaperizeDatabase
+import com.anthonyla.paperize.data.database.dao.insertBatches
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.mapper.toExcludedEntity
-import com.anthonyla.paperize.data.mapper.toSummary
-import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.FolderSummary
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.model.newLibraryId
+import com.anthonyla.paperize.domain.repository.AlbumContents
 import com.anthonyla.paperize.domain.repository.AlbumRepository
+import com.anthonyla.paperize.domain.repository.FolderContents
+import com.anthonyla.paperize.domain.repository.WallpaperPages
 import com.anthonyla.paperize.domain.source.DocumentSource
-import java.util.UUID
+import com.anthonyla.paperize.domain.source.SourceImage
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @Singleton
 class AlbumRepositoryImpl @Inject constructor(
@@ -31,23 +45,138 @@ class AlbumRepositoryImpl @Inject constructor(
     private val queueDao = database.wallpaperQueueDao()
     private val excludedDao = database.excludedWallpaperDao()
 
+    override suspend fun getAlbumIds() = albumDao.getAlbumIds()
+
     override fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>> =
         albumDao.getAlbumSummariesFlow()
 
-    override fun getAlbumByIdFlow(albumId: String): Flow<Album?> =
-        albumDao.getAlbumWithDetailsFlow(albumId).map { it?.toDomainModel() }
+    override fun albumContents(albumId: String, sort: SortOption) =
+        albumDao.getAlbumWithDetailsFlow(albumId).map { row ->
+            AlbumContents(
+                row?.toDomainModel(sort),
+                pages(albumId, row?.directCount ?: 0, sort, "w.albumId = ? AND w.folderId IS NULL")
+            )
+        }
 
-    override fun getFolderByIdFlow(folderId: String): Flow<Folder?> =
-        folderDao.getFolderWithWallpapersFlow(folderId).map { it?.toDomainModel() }
+    override suspend fun getDirectWallpaperIds(albumId: String) = withContext(Dispatchers.IO) {
+        wallpaperDao.getDirectWallpaperIds(albumId).use { cursor ->
+            val ids = MutableScatterSet<String>(cursor.count)
+            while (cursor.moveToNext()) {
+                ensureActive()
+                ids.add(cursor.getString(0))
+            }
+            ids.asSet()
+        }
+    }
 
-    override suspend fun getFolderSummaries(albumId: String): List<FolderSummary> =
-        folderDao.getFoldersByAlbum(albumId).map { it.toSummary() }
+    override fun folderContents(folderId: String, sort: SortOption) =
+        folderDao.getFolderWithCounts(folderId).map { row ->
+            FolderContents(
+                row?.folder,
+                pages(folderId, row?.wallpaperCount ?: 0, sort, "w.folderId = ?"),
+                pages(folderId, row?.removedCount ?: 0, sort, "w.folderId = ?", removed = true)
+            )
+        }
+
+    private fun pages(
+        id: String,
+        count: Int,
+        sort: SortOption,
+        where: String,
+        removed: Boolean = false
+    ): WallpaperPages {
+        val column = when (sort) {
+            SortOption.NAME_ASC -> "w.fileName COLLATE LOCALIZED"
+            SortOption.NAME_DESC -> "w.fileName COLLATE LOCALIZED DESC"
+            SortOption.DATE_ADDED_ASC -> "w.addedAt"
+            SortOption.DATE_ADDED_DESC -> "w.addedAt DESC"
+            SortOption.DATE_MODIFIED_ASC -> "w.dateModified"
+            SortOption.DATE_MODIFIED_DESC -> "w.dateModified DESC"
+        }
+        val order = "ORDER BY $column, w.displayOrder, w.id"
+        val table = if (removed) "excluded_wallpapers" else "wallpapers"
+        val columns = if (removed) "w.*, (SELECT albumId FROM folders WHERE id = w.folderId) AS albumId" else "w.*"
+        val select = "SELECT $columns FROM $table w"
+        val rowIdQuery = "SELECT w.rowid FROM $table w WHERE $where $order"
+        val mutex = Mutex()
+        var rowIds: LongArray? = null
+        return WallpaperPages(count) { offset, limit ->
+            val rows = mutex.withLock {
+                if (offset > 0 && rowIds == null) rowIds = sortedRowIds(rowIdQuery, id, count)
+                rowIds
+            }
+            if (rows == null) {
+                wallpaperDao.getWallpapers(RoomRawQuery("$select WHERE $where $order LIMIT ?") {
+                    it.bindText(1, id)
+                    it.bindLong(2, limit.toLong())
+                })
+            } else {
+                val size = minOf(limit, rows.size - offset)
+                if (size <= 0) return@WallpaperPages emptyList()
+                val binds = "?,".repeat(size - 1) + "?"
+                wallpaperDao.getWallpapers(RoomRawQuery("$select NOT INDEXED WHERE $where AND w.rowid IN ($binds) $order") {
+                    it.bindText(1, id)
+                    for (i in size - 1 downTo 0) it.bindLong(i + 2, rows[offset + i])
+                })
+            }
+        }
+    }
+
+    private suspend fun sortedRowIds(query: String, id: String, count: Int): LongArray =
+        database.useReaderConnection { connection ->
+            connection.usePrepared(query) { statement ->
+                statement.bindText(1, id)
+                val rows = LongArray(count)
+                var i = 0
+                while (i < count && statement.step()) rows[i++] = statement.getLong(0)
+                if (i == count && !statement.step()) rows else LongArray(0)
+            }
+        }
+
+    override suspend fun getAllFolders() = folderDao.getAllFolders()
 
     override suspend fun getFolderSummary(folderId: String): FolderSummary? =
-        folderDao.getFolderById(folderId)?.toSummary()
+        folderDao.getFolderById(folderId)
+
+    override suspend fun containsFolder(albumId: String, uri: String): Boolean =
+        folderDao.containsUri(albumId, uri)
+
+    override suspend fun newDirectUris(albumId: String, uris: List<String>) = withContext(Dispatchers.IO) {
+        pendingDirectUris(albumId, uris).asSet()
+    }
+
+    private suspend fun pendingDirectUris(albumId: String, uris: List<String>): MutableScatterSet<String> {
+        val pending = MutableScatterSet<String>(uris.size)
+        pending.addAll(uris)
+        if (uris.size > QUERY_BATCH_SIZE) {
+            wallpaperDao.getDirectUris(albumId, uris.size + 1).use { cursor ->
+                if (cursor.count == 0) return pending
+                if (cursor.count <= uris.size) {
+                    val context = currentCoroutineContext()
+                    val candidates = MutableIntObjectMap<String>(uris.size)
+                    for (uri in uris) candidates[uri.hashCode()] = uri
+                    val comparison = UriComparison()
+                    while (cursor.moveToNext()) {
+                        context.ensureActive()
+                        val candidate = candidates[cursor.getInt(1)] ?: continue
+                        pending.remove(if (comparison.matches(cursor, candidate)) candidate else cursor.getString(0))
+                    }
+                    return pending
+                }
+            }
+        }
+        for (start in uris.indices step QUERY_BATCH_SIZE) {
+            currentCoroutineContext().ensureActive()
+            val batch = uris.subList(start, minOf(start + QUERY_BATCH_SIZE, uris.size))
+            wallpaperDao.getExistingDirectUris(albumId, batch).use { cursor ->
+                while (cursor.moveToNext()) pending.remove(cursor.getString(0))
+            }
+        }
+        return pending
+    }
 
     override suspend fun createAlbum(name: String) {
-        albumDao.insertAlbum(AlbumEntity(id = UUID.randomUUID().toString(), name = name, coverUri = null))
+        albumDao.insertAlbum(AlbumEntity(id = newLibraryId(), name = name, coverUri = null))
     }
 
     override suspend fun deleteAlbum(albumId: String) {
@@ -60,36 +189,44 @@ class AlbumRepositoryImpl @Inject constructor(
         onProgress: (saved: Int, total: Int) -> Unit
     ): Int = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
-        insertNewWallpapers(albumId, null, wallpapers, onProgress).also { if (it > 0) refreshAlbum(albumId) }
+        val pending = pendingDirectUris(albumId, wallpapers.map { it.uri })
+        if (pending.isEmpty()) return@withTransaction 0
+        val additions = if (pending.size == wallpapers.size) wallpapers else wallpapers.filter { pending.remove(it.uri) }
+        appendWallpapers(albumId, additions, onProgress)
+        refreshAlbum(albumId)
+        additions.size
     }
 
     override suspend fun addFolderToAlbum(
-        albumId: String,
         folder: Folder,
         onProgress: (saved: Int, total: Int) -> Unit
     ): Boolean = database.withTransaction {
+        val albumId = folder.albumId
         checkNotNull(albumDao.getAlbumById(albumId))
-        if (folderDao.containsUri(albumId, folder.uri)) return@withTransaction false
+        if (containsFolder(albumId, folder.uri)) return@withTransaction false
         folderDao.insertFolder(folder.toEntity())
-        insertNewWallpapers(albumId, folder.id, folder.wallpapers, onProgress)
-        refreshAlbum(albumId)
+        val images = folder.wallpapers
+        if (images.isNotEmpty()) {
+            val unique = if (images.hasSortedUniqueUris { it.uri }) images else images.distinctBy { it.uri }
+            appendWallpapers(albumId, unique, onProgress)
+        }
+        refreshAlbum(albumId, folder.id)
         true
     }
 
-    override suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<Wallpaper>) {
+    override suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<SourceImage>) {
         // Empty can also mean an unavailable provider: check each image
         if (completeScan.isEmpty()) return pruneMissingFolderImages(folderId)
         database.withTransaction {
             val albumId = folderDao.getFolderById(folderId)?.albumId ?: return@withTransaction
-            val scanned = completeScan.mapTo(HashSet()) { it.uri }
-            val stale = wallpaperDao.getUrisInCollection(albumId, folderId).filterNot { it in scanned }
-            val excluded = excludedDao.getExcludedUris(folderId).toHashSet()
-            excluded.filterNot { it in scanned }.chunked(WALLPAPER_BATCH_SIZE).forEach {
-                excludedDao.deleteExcludedUris(folderId, it)
-            }
+            val scan = FolderScan(completeScan)
+            val stale = scan.findMissing(wallpaperDao, albumId, folderId)
+            val forgotten = excludedDao.getExcludedUris(folderId).filterNot(scan::match)
+            forgotten.queryBatches().forEach { excludedDao.deleteExcludedUris(folderId, it) }
             val removed = deleteImages(albumId, folderId, stale)
-            val added = insertNewWallpapers(albumId, folderId, completeScan.filterNot { it.uri in excluded }) { _, _ -> }
-            if (removed > 0 || added > 0) refreshAlbum(albumId)
+            val additions = scan.additions(albumId, folderId)
+            if (additions.isNotEmpty()) appendWallpapers(albumId, additions) { _, _ -> }
+            if (removed > 0 || additions.isNotEmpty()) refreshAlbum(albumId)
         }
     }
 
@@ -101,41 +238,22 @@ class AlbumRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun insertNewWallpapers(
+    private suspend fun appendWallpapers(
         albumId: String,
-        folderId: String?,
-        wallpapers: List<Wallpaper>,
-        onProgress: (Int, Int) -> Unit
-    ): Int {
-        val existing = wallpaperDao.getUrisInCollection(albumId, folderId).toHashSet()
-        val firstOrder = wallpaperDao.getMaxOrder(albumId) + 1
-        val additions = wallpapers.filter { existing.add(it.uri) }
-            .mapIndexed { index, wallpaper -> wallpaper.copy(displayOrder = firstOrder + index) }
-        if (additions.isEmpty()) return 0
-        insertWallpapersChunked(additions, onProgress)
-        queueDao.clearAlbumQueues(albumId)
-        return additions.size
-    }
-
-    private suspend fun insertWallpapersChunked(
         wallpapers: List<Wallpaper>,
         onProgress: (saved: Int, total: Int) -> Unit
     ) {
-        val total = wallpapers.size
-        var saved = 0
-        wallpapers.chunked(WALLPAPER_BATCH_SIZE).forEach { chunk ->
-            wallpaperDao.insertWallpapers(chunk.map { it.toEntity() })
-            saved += chunk.size
-            onProgress(saved, total)
-        }
+        val firstOrder = wallpaperDao.getMaxOrder(albumId) + 1
+        database.openHelper.writableDatabase.insertBatches(wallpapers, firstOrder, onProgress)
+        queueDao.clearAlbumQueues(albumId)
     }
 
     override suspend fun removeWallpapersFromAlbum(
         albumId: String,
-        wallpaperIds: List<String>
+        wallpaperIds: Collection<String>
     ) {
         database.withTransaction {
-            val removed = wallpaperIds.chunked(WALLPAPER_BATCH_SIZE)
+            val removed = wallpaperIds.queryBatches()
                 .sumOf { wallpaperDao.deleteAlbumWallpapers(albumId, it) }
             if (removed > 0) refreshAlbum(albumId)
         }
@@ -152,45 +270,58 @@ class AlbumRepositoryImpl @Inject constructor(
         val albumId = wallpaper.albumId
         val folderId = wallpaper.folderId
         if (folderId != null) excludedDao.deleteExcludedUris(folderId, listOf(wallpaper.uri))
-        if (wallpaper.uri in wallpaperDao.getUrisInCollection(albumId, folderId)) return@withTransaction
+        if (wallpaperDao.containsUri(albumId, folderId, wallpaper.uri)) return@withTransaction
         wallpaperDao.insertWallpapers(listOf(wallpaper.toEntity()))
         queueDao.clearAlbumQueues(albumId)
-        refreshAlbum(albumId)
+        refreshAlbum(albumId, folderId)
     }
 
-    override suspend fun removeFolderFromAlbum(albumId: String, folderId: String) {
+    override suspend fun removeFoldersFromAlbum(albumId: String, folderIds: Collection<String>) {
         database.withTransaction {
-            if (folderDao.deleteAlbumFolder(albumId, folderId) > 0) refreshAlbum(albumId)
+            if (deleteFolders(albumId, folderIds) > 0) refreshAlbum(albumId)
         }
     }
+
+    private suspend fun deleteFolders(albumId: String, ids: Collection<String>): Int =
+        ids.queryBatches().sumOf { folderDao.deleteAlbumFolders(albumId, it) }
 
     override suspend fun deleteAllAlbums() {
         albumDao.deleteAllAlbums()
     }
 
     override suspend fun pruneMissingEntries(albumId: String) {
-        val missingFolders = folderDao.getFoldersByAlbum(albumId)
-            .filter { documents.isMissing(it.uri, isTree = true) }
+        val missingFolders = folderDao.getFolderLocations(albumId).mapNotNull { folder ->
+            currentCoroutineContext().ensureActive()
+            folder.id.takeIf { documents.isMissing(folder.uri, isTree = true) }
+        }
         val missingImages = getMissingImages(albumId, null)
+        if (missingFolders.isEmpty() && missingImages.isEmpty()) return
         database.withTransaction {
-            val removed = missingFolders.sumOf { folderDao.deleteAlbumFolder(albumId, it.id) } +
+            val removed = deleteFolders(albumId, missingFolders) +
                 deleteImages(albumId, null, missingImages)
             if (removed > 0) refreshAlbum(albumId)
         }
     }
 
     private suspend fun getMissingImages(albumId: String, folderId: String?): List<String> =
-        wallpaperDao.getUrisInCollection(albumId, folderId).filter { documents.isMissing(it) }
+        withContext(Dispatchers.IO) {
+            wallpaperDao.getUrisInCollection(albumId, folderId).filter {
+                currentCoroutineContext().ensureActive()
+                documents.isMissing(it)
+            }
+        }
 
     private suspend fun deleteImages(albumId: String, folderId: String?, uris: List<String>): Int =
-        uris.chunked(WALLPAPER_BATCH_SIZE).sumOf { wallpaperDao.deleteUrisInCollection(albumId, folderId, it) }
+        uris.queryBatches().sumOf { wallpaperDao.deleteUrisInCollection(albumId, folderId, it) }
 
-    private suspend fun refreshAlbum(albumId: String) {
-        folderDao.refreshFolderCovers(albumId)
+    private suspend fun refreshAlbum(albumId: String, reorderedFolderId: String? = null) {
+        folderDao.refreshFolderCovers(albumId, reorderedFolderId)
         albumDao.updateAlbumCover(albumId, wallpaperDao.getAlbumCoverUri(albumId), System.currentTimeMillis())
     }
 
+    private fun Collection<String>.queryBatches() = asSequence().chunked(QUERY_BATCH_SIZE)
+
     private companion object {
-        const val WALLPAPER_BATCH_SIZE = 500
+        const val QUERY_BATCH_SIZE = 480
     }
 }

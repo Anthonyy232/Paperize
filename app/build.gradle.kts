@@ -28,7 +28,6 @@ android {
         }
     }
 
-    sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
     listOf("test", "androidTest").forEach {
         sourceSets.getByName(it).kotlin.directories.add("$projectDir/src/sharedTest/java")
     }
@@ -37,8 +36,8 @@ android {
         applicationId = "com.anthonyla.paperize"
         minSdk = 31
         targetSdk = 37
-        versionCode = 61
-        versionName = "4.3.1"
+        versionCode = 62
+        versionName = "5.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -75,7 +74,6 @@ android {
     }
 
     lint {
-        baseline = file("lint-baseline.xml")
         // Crowdin exports no "many" form for Romance languages; Android falls back to "other".
         disable += "MissingQuantity"
         disable += "ComposeModifierMissing"
@@ -97,10 +95,10 @@ val checkCommits = tasks.register<Exec>("checkCommits") {
 
 tasks.withType<Test>().configureEach {
     dependsOn(checkCommits)
-    inputs.files(rootProject.fileTree(rootDir) {
-        include("settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/lint-baseline.xml")
-        exclude("**/build/**", "**/.*/**")
-    })
+    inputs.files(rootProject.files(
+        "settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/src/main/AndroidManifest.xml"
+    ))
+    inputs.files(fileTree("src/main") { include("**/*.kt") })
     inputs.dir(rootProject.file(".github/workflows"))
     inputs.dir(rootProject.file(".github/actions"))
 }
@@ -112,6 +110,9 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        add("ksp", libs.kotlin.metadata.jvm)
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.activity.compose)
@@ -146,6 +147,7 @@ dependencies {
     ksp(libs.hilt.android.compiler)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.paging.compose)
     ksp(libs.androidx.room.compiler)
     implementation(libs.kotlinx.serialization.core)
 }

@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.domain.usecase
 
+import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -49,6 +50,21 @@ class SettingsCoordinatorTest {
             history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
             stored
         }
+    }
+
+    @Test fun `only visible changes reapply the affected screens`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "a")
+        coordinator.updateScheduleSettings { it.copy(blurFitBackground = true) }
+        coordinator.updateScheduleSettings { it.copy(lockEffects = it.lockEffects.copy(blurPercentage = 20)) }
+        verify(exactly = 0) { actions.reapplyEffects(any()) }
+        coordinator.updateScheduleSettings { it.copy(lockEffects = it.lockEffects.copy(enableBlur = true)) }
+        coordinator.updateScheduleSettings { it.copy(homeScrollingEnabled = true) }
+        coordinator.updateScheduleSettings { it.copy(scalingType = ScalingType.FIT) }
+        coordinator.updateScheduleSettings { it.copy(homeScrollingEnabled = false) }
+        coordinator.updateScheduleSettings { it.copy(blurFitBackground = false) }
+        verify(exactly = 1) { actions.reapplyEffects(ScreenType.LOCK) }
+        verify(exactly = 1) { actions.reapplyEffects(ScreenType.HOME) }
+        verify(exactly = 2) { actions.reapplyEffects(ScreenType.BOTH) }
     }
 
     @Test fun `deselecting the last album stops rotation in the same edit`() = runTest {

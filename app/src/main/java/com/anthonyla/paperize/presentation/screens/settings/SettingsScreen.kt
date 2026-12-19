@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.presentation.screens.settings
 
-import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
@@ -36,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -187,7 +185,7 @@ fun SettingsScreen(
                         if (!isIgnoringBatteryOptimizations) {
                             Button(
                                 onClick = {
-                                    requestIgnoreBatteryOptimizations(context)
+                                    context.startFirstAvailable(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                                 }
                             ) {
                                 Text(stringResource(R.string.check_status))
@@ -249,13 +247,6 @@ fun SettingsScreen(
             )
         }
     }
-}
-
-private fun requestIgnoreBatteryOptimizations(context: Context) {
-    context.startFirstAvailable(
-        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri()),
-        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    )
 }
 
 @Composable
