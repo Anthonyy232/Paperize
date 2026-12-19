@@ -74,7 +74,6 @@ android {
     }
 
     lint {
-        baseline = file("lint-baseline.xml")
         // Crowdin exports no "many" form for Romance languages; Android falls back to "other".
         disable += "MissingQuantity"
         disable += "ComposeModifierMissing"
@@ -96,10 +95,10 @@ val checkCommits = tasks.register<Exec>("checkCommits") {
 
 tasks.withType<Test>().configureEach {
     dependsOn(checkCommits)
-    inputs.files(rootProject.fileTree(rootDir) {
-        include("settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/lint-baseline.xml")
-        exclude("**/build/**", "**/.*/**")
-    })
+    inputs.files(rootProject.files(
+        "settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/src/main/AndroidManifest.xml"
+    ))
+    inputs.files(fileTree("src/main") { include("**/*.kt") })
     inputs.dir(rootProject.file(".github/workflows"))
     inputs.dir(rootProject.file(".github/actions"))
 }
