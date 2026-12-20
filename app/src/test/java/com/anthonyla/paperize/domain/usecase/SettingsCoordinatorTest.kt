@@ -53,6 +53,15 @@ class SettingsCoordinatorTest {
         }
     }
 
+    @Test fun rotationTogglePreservesConfiguredAlbumsAndIntervals() = runTest {
+        val initial = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        history += initial
+        coordinator.toggleChanger()
+        assertEquals(initial.copy(enableChanger = false), stored)
+        coordinator.toggleChanger()
+        assertEquals(initial, stored)
+    }
+
     @Test fun `only visible changes reapply the affected screens`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "a")
         coordinator.updateScheduleSettings { it.copy(blurFitBackground = true) }

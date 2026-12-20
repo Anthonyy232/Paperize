@@ -46,9 +46,15 @@ class SettingsCoordinator @Inject constructor(
         editAlbums(settingsRepository.getWallpaperMode()) { albumIds.fold(it, ScheduleSettings::withoutAlbum) }
     }
 
-    suspend fun setChangerEnabled(enabled: Boolean): Boolean = runEditUncancellable {
+    suspend fun setChangerEnabled(enabled: Boolean): Boolean = editChanger { enabled }
+
+    suspend fun toggleChanger() = editChanger { !it }
+
+    private suspend fun editChanger(enabled: (Boolean) -> Boolean): Boolean = runEditUncancellable {
         val mode = settingsRepository.getWallpaperMode()
-        val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled).stoppedIfIdle(mode) }
+        val settings = settingsRepository.updateScheduleSettings {
+            it.copy(enableChanger = enabled(it.enableChanger)).stoppedIfIdle(mode)
+        }
         scheduler.updateSchedules(settings, mode, ScheduleUpdate.ChangerToggled)
         settings.isRotating(mode) && mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive()
     }

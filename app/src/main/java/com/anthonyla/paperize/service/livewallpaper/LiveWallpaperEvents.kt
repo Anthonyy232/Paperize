@@ -30,7 +30,7 @@ internal class LiveWallpaperEvents(
     fun update(settings: ScheduleSettings, mode: WallpaperMode) {
         val active = mode == WallpaperMode.LIVE && settings.liveAlbumId != null
         enableDoubleTap(active && settings.liveDoubleTap)
-        enableScreenOffChanges(active && settings.liveChangeOnScreenOff)
+        enableScreenOffChanges(active && settings.enableChanger && settings.liveChangeOnScreenOff)
         enableParallax(active && settings.liveParallax && settings.liveParallaxIntensity > 0)
     }
 

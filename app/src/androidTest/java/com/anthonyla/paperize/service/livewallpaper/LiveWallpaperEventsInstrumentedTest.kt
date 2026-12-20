@@ -26,7 +26,7 @@ class LiveWallpaperEventsInstrumentedTest {
         val changes = mutableListOf<Job>()
         var taps = 0
         val enabled = ScheduleSettings(
-            liveAlbumId = "album", liveDoubleTap = true, liveChangeOnScreenOff = true, liveParallax = true
+            enableChanger = true, liveAlbumId = "album", liveDoubleTap = true, liveChangeOnScreenOff = true, liveParallax = true
         )
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val events = LiveWallpaperEvents(context, touch::add, offsets::add, { taps++ }) { Job().also(changes::add) }
@@ -49,7 +49,11 @@ class LiveWallpaperEventsInstrumentedTest {
             assertTrue(changes.first().isCancelled)
             assertTrue(changes.last().isActive)
 
-            events.update(enabled.copy(liveParallaxIntensity = 0), WallpaperMode.LIVE)
+            events.update(enabled.copy(enableChanger = false), WallpaperMode.LIVE)
+            assertNull(context.receiver)
+            assertTrue(changes.last().isCancelled)
+            assertEquals(listOf(true), touch)
+            events.update(enabled.copy(enableChanger = false, liveParallaxIntensity = 0), WallpaperMode.LIVE)
             events.update(enabled, WallpaperMode.STATIC)
             doubleTap(events)
             assertEquals(1, taps)
