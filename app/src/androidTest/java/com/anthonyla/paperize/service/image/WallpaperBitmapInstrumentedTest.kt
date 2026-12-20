@@ -185,34 +185,25 @@ class WallpaperBitmapInstrumentedTest {
     }
 
     @Test
-    fun staticFillRetainsWideSourceOverflow() {
-        val image = createJpeg(width = 400, height = 200)
+    fun staticFillCentersTheCropUnlessHomeScrollingKeepsTheFullWidth() {
+        val source = mutableBitmap(400, 200, Color.RED)
+        source.setPixel(150, 100, Color.GREEN)
+        source.setPixel(249, 100, Color.BLUE)
+        val uri = Uri.fromFile(createPng(source))
+        source.recycle()
 
-        val scrolling = retrieveBitmap(
-            context = context,
-            wallpaperUri = Uri.fromFile(image),
-            width = 100,
-            height = 200,
-            scaling = ScalingType.FILL,
-            preserveSourceOverflow = true,
-            blurFitBackground = false
-        )
-        val exactCanvas = retrieveBitmap(
-            context = context,
-            wallpaperUri = Uri.fromFile(image),
-            width = 100,
-            height = 200,
-            scaling = ScalingType.FILL,
-            preserveSourceOverflow = false,
-            blurFitBackground = false
-        )
+        val centered = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false))
+        assertEquals(100, centered.width)
+        assertEquals(200, centered.height)
+        assertEquals(Color.GREEN, centered.getPixel(0, 100))
+        assertEquals(Color.BLUE, centered.getPixel(99, 100))
+        centered.recycle()
 
-        assertEquals(400, scrolling?.width)
-        assertEquals(200, scrolling?.height)
-        assertEquals(100, exactCanvas?.width)
-        assertEquals(200, exactCanvas?.height)
-        scrolling?.recycle()
-        exactCanvas?.recycle()
+        val scrolling = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, true, false))
+        assertEquals(400, scrolling.width)
+        assertEquals(200, scrolling.height)
+        assertEquals(Color.GREEN, scrolling.getPixel(150, 100))
+        scrolling.recycle()
     }
 
     @Test
