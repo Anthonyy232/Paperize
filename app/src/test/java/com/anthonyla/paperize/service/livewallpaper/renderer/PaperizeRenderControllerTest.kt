@@ -169,6 +169,80 @@ class PaperizeRenderControllerTest {
         assertTrue(applied.isEmpty())
     }
 
+    @Test fun hiddenEngineAdvancesInsteadOfRestoringUnlessPaused() = runTest {
+        for (pause in listOf(false, true)) {
+            val calls = mutableListOf<Reason>()
+            val controller = createController {
+                calls += it
+                mockk<ContentUriImageLoader>()
+            }
+            controller.reload(Reason.RESTORE)
+            controller.reload(Reason.AUTOMATIC)
+            if (pause) controller.rotationEnabled = false
+            controller.visible = true
+            runCurrent()
+            assertEquals(listOf(if (pause) Reason.RESTORE else Reason.AUTOMATIC), calls)
+        }
+    }
+
+    @Test fun pauseAfterScheduledChangeInterruptedTheInitialDecodeRestartsRestoration() = runTest {
+        val calls = mutableListOf<Reason>()
+        val controller = createController {
+            calls += it
+            mockk<ContentUriImageLoader>()
+        }
+        controller.visible = true
+        controller.reload(Reason.RESTORE)
+        runCurrent()
+        controller.reload(Reason.AUTOMATIC)
+        runCurrent()
+        controller.rotationEnabled = false
+        runCurrent()
+        assertEquals(listOf(Reason.RESTORE, Reason.AUTOMATIC, Reason.RESTORE), calls)
+        controller.onDecodeResult(uploads.last().first, true)
+        runCurrent()
+        assertEquals(listOf("2"), applied)
+    }
+
+    @Test fun pauseDuringScreenOffDecodeRestoresWhenVisible() = runTest {
+        val calls = mutableListOf<Reason>()
+        val controller = createController {
+            calls += it
+            mockk<ContentUriImageLoader>()
+        }
+        controller.reload(Reason.RESTORE)
+        controller.reload(Reason.AUTOMATIC, skipCrossfade = true)
+        runCurrent()
+        controller.rotationEnabled = false
+        controller.visible = true
+        runCurrent()
+        assertEquals(listOf(Reason.AUTOMATIC, Reason.RESTORE), calls)
+        assertEquals(listOf("0"), restored)
+    }
+
+    @Test fun pauseAfterFailedScreenOffAdvanceRestoresTheSavedImageBeforeTryingSamples() = runTest {
+        val calls = mutableListOf<Pair<Reason, Int?>>()
+        val loader = mockk<ContentUriImageLoader>()
+        val controller = PaperizeRenderController(
+            queueWallpaper = { _, _ -> },
+            controllerScope = backgroundScope,
+            openWallpaper = { reason, index ->
+                calls += reason to index
+                LiveSelection(loader)
+            },
+            cancelPending = {}
+        )
+        controller.rotationEnabled = true
+        controller.reload(Reason.RESTORE)
+        controller.reload(Reason.AUTOMATIC, skipCrossfade = true)
+        runCurrent()
+        controller.onDecodeResult(loader, false)
+        controller.rotationEnabled = false
+        controller.visible = true
+        runCurrent()
+        assertEquals(listOf(Reason.AUTOMATIC to null, Reason.RESTORE to null), calls)
+    }
+
     @Test fun pausingCancelsAutomaticRetryAfterFailedRestoreEvenWhenResumedImmediately() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         val controller = createController { loader }

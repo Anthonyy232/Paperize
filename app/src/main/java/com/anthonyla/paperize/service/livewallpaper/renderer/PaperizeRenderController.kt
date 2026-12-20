@@ -39,8 +39,9 @@ internal class PaperizeRenderController(
             field = value
             if (value) return
             if (pending == Reason.AUTOMATIC) pending = null
+            if (restoreOnPause && pending == null && !restoring) pending = Reason.RESTORE
             if (currentReason == Reason.AUTOMATIC) {
-                retryJob?.cancel()
+                resetRetries()
                 selectionJob?.cancel()
                 queued?.let {
                     cancelPending(it.loader)
@@ -52,7 +53,10 @@ internal class PaperizeRenderController(
         }
 
     private var pending: Reason? = null
+    private var restoreOnPause = false
     private var currentReason = Reason.RESTORE
+    private val restoring: Boolean
+        get() = currentReason == Reason.RESTORE && (selectionJob?.isActive == true || queued != null)
     private var selectionJob: Job? = null
     private var queued: LiveSelection? = null
     private var decodeFailures = 0
@@ -65,6 +69,7 @@ internal class PaperizeRenderController(
         if (selection.loader !== loader || loader === EmptyImageLoader) return
         queued = null
         if (success) {
+            restoreOnPause = false
             resetRetries()
             selection.applied?.let(::finish)
         } else {
@@ -83,13 +88,14 @@ internal class PaperizeRenderController(
     }
 
     fun reload(reason: Reason, skipCrossfade: Boolean = false) {
-        if (reason == Reason.AUTOMATIC && (!rotationEnabled || pending != null)) return
+        if (reason == Reason.AUTOMATIC && (!rotationEnabled || pending == Reason.MANUAL)) return
         resetRetries()
         requestReload(reason, skipCrossfade)
     }
 
     private fun requestReload(reason: Reason, skipCrossfade: Boolean = false) {
         if (reason == Reason.AUTOMATIC && !rotationEnabled) return
+        restoreOnPause = reason == Reason.AUTOMATIC && (pending == Reason.RESTORE || restoring || restoreOnPause)
         if (selectionJob?.isActive == true || (!visible && !skipCrossfade)) {
             pending = reason
             return
