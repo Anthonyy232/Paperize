@@ -4,12 +4,14 @@ import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
+import com.anthonyla.paperize.testWallpaper
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -21,6 +23,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -51,6 +54,21 @@ class SettingsCoordinatorTest {
             history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
             stored
         }
+    }
+
+    @Test fun changingOrderResumesEachScreenAndLeavesShuffleAlone() = runTest {
+        history += ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "a")
+        every { wallpapers.getCurrentWallpaperFlow("a", ScreenType.HOME) } returns flowOf(testWallpaper("first", "a"))
+        every { wallpapers.getCurrentWallpaperFlow("a", ScreenType.LOCK) } returns flowOf(testWallpaper("other", "a"))
+        coordinator.updateScheduleSettings { it.copy(rotationOrder = SortOption.NAME_DESC) }
+        coVerifyOrder {
+            wallpapers.clearAllQueues()
+            wallpapers.startSequenceAfter("a", ScreenType.HOME, "first", SortOption.NAME_DESC)
+            wallpapers.startSequenceAfter("a", ScreenType.LOCK, "other", SortOption.NAME_DESC)
+        }
+        coordinator.updateScheduleSettings { it.copy(shuffleEnabled = true) }
+        coordinator.updateScheduleSettings { it.copy(rotationOrder = SortOption.DATE_MODIFIED_DESC) }
+        coVerify(exactly = 2) { wallpapers.clearAllQueues() }
     }
 
     @Test fun rotationTogglePreservesConfiguredAlbumsAndIntervals() = runTest {

@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.service.wallpaper
 
-import com.anthonyla.paperize.core.ScalingType
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,6 +13,7 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable

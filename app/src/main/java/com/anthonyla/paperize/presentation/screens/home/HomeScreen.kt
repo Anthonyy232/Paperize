@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.presentation.screens.home
 
-import com.anthonyla.paperize.presentation.screens.album_view.components.ImportProgressDialog
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
@@ -12,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -34,8 +35,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +53,8 @@ import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.presentation.common.components.SnackbarMessageEffect
 import com.anthonyla.paperize.presentation.common.startFirstAvailable
+import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.presentation.screens.album_view.components.ImportProgressDialog
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
 import com.anthonyla.paperize.service.livewallpaper.PaperizeLiveWallpaperService
@@ -173,12 +176,33 @@ fun HomeScreen(
                                 onNavigateToAlbum(albumId, viewModel.singleFolderId(albumId))
                             }
                         },
-                        onAddSubfolders = viewModel::addSubfolders,
+                        onAddSubfolders = viewModel::previewSubfolders,
                         onCreateAlbum = viewModel::createAlbum
                     )
                 }
             }
         }
+    }
+
+    val subfolders by viewModel.subfolders.collectAsStateWithLifecycle()
+    if (subfolders.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissSubfolders,
+            title = { Text(stringResource(R.string.add_album)) },
+            text = {
+                LazyColumn {
+                    items(subfolders, key = { it.uri }) { child ->
+                        Text(child.name, modifier = Modifier.padding(vertical = AppSpacing.small))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::addSubfolders) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissSubfolders) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()

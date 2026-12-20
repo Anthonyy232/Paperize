@@ -1,8 +1,5 @@
 package com.anthonyla.paperize.data.repository
 
-import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
-import com.anthonyla.paperize.domain.source.SourceFolder
-import com.anthonyla.paperize.domain.source.ChildDirectory
 import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
@@ -17,8 +14,11 @@ import com.anthonyla.paperize.di.AppModule
 import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.source.ChildDirectory
 import com.anthonyla.paperize.domain.source.DocumentSource
+import com.anthonyla.paperize.domain.source.SourceFolder
 import com.anthonyla.paperize.domain.source.SourceImage
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.testFolder
 import com.anthonyla.paperize.testWallpaper
 import kotlinx.coroutines.CancellationException
@@ -81,8 +81,8 @@ class AlbumRepositoryInstrumentedTest {
         }
         assertTrue(albums.createAlbum("SAME"))
         val imports = ImportWallpapersUseCase(source, albums)
-        assertTrue(imports.addSubfolders(tree, {}, { _, _ -> }))
-        assertFalse(imports.addSubfolders(tree, {}, { _, _ -> }))
+        assertTrue(imports.addSubfolders(imports.newSubfolders(tree), {}, { _, _ -> }))
+        assertFalse(imports.addSubfolders(imports.newSubfolders(tree), {}, { _, _ -> }))
         val imported = albums.getAlbumSummariesFlow().first().filter { it.wallpaperCount > 0 }
         assertEquals(setOf("A", "B"), imported.map { it.name }.toSet())
         assertEquals(3, albums.getAlbumIds().size)

@@ -1,8 +1,8 @@
 package com.anthonyla.paperize.service.wallpaper
 
-import com.anthonyla.paperize.domain.model.SortOption
 import android.graphics.Bitmap
 import com.anthonyla.paperize.core.StaticScreen
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 
 data class PreparedWallpaper(

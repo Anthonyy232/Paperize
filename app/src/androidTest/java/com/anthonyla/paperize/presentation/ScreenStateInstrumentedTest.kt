@@ -1,11 +1,12 @@
 package com.anthonyla.paperize.presentation
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -14,20 +15,26 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.repository.AlbumRepositoryImpl
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
 import com.anthonyla.paperize.data.settingsStore
+import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
@@ -47,6 +54,7 @@ import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewV
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import com.anthonyla.paperize.testFolder
 import com.anthonyla.paperize.testWallpaper
+import java.io.File
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -110,6 +118,52 @@ class ScreenStateInstrumentedTest {
         node(R.string.individual_wallpaper_static_only).assertDoesNotExist()
     }
 
+    @Test fun fillFramingIsTemporaryUntilApplied() {
+        val file = File.createTempFile("preview", ".png", context.cacheDir)
+        val bitmap = Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
+        val uri = file.toURI().toString()
+        val applied = mutableListOf<Float?>()
+        val actions = object : WallpaperActions by unused<WallpaperActions>() {
+            override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean, horizontalBias: Float?) {
+                applied.add(horizontalBias)
+            }
+        }
+        val viewModel = WallpaperViewViewModel(
+            SavedStateHandle(mapOf("wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
+            settings, actions, WallpaperRepositoryImpl(db)
+        )
+        try {
+            runBlocking {
+                db.albumDao().insertAlbum(AlbumEntity("album", "A", null))
+                AlbumRepositoryImpl(AndroidDocumentSource(context), db).addWallpapersToAlbum("album", listOf(testWallpaper("photo", "album", uri))) { _, _ -> }
+            }
+            mode.value = WallpaperMode.STATIC
+            setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
+            fun openDialog() {
+                node(R.string.set_wallpaper).performClick()
+                awaitImage(context.getString(R.string.fill))
+            }
+            openDialog()
+            val preview = compose.onNodeWithContentDescription(context.getString(R.string.fill))
+            preview.performTouchInput { swipeLeft() }
+            node(R.string.reset_to_default).assertIsEnabled()
+            node(R.string.cancel).performClick()
+            assertEquals(0, applied.size)
+            openDialog()
+            node(R.string.reset_to_default).assertIsNotEnabled()
+            preview.performTouchInput { swipeLeft() }
+            node(R.string.lock_screen_btn).performScrollTo().performClick()
+            check(checkNotNull(applied.single()) > 0.5f)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            db.close()
+            file.delete()
+        }
+    }
+
     @Test fun viewerOffersNothingUntilTheModeLoads() {
         val viewModel = WallpaperViewViewModel(
             SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
@@ -167,7 +221,7 @@ class ScreenStateInstrumentedTest {
 
     @Test fun folderGridLoadsDistantPagesAndRestoresRemovedImages() {
         val database = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
-        val albums = AlbumRepositoryImpl(unused(), database)
+        val albums = AlbumRepositoryImpl(AndroidDocumentSource(context), database)
         val viewModel = FolderViewViewModel(
             SavedStateHandle(mapOf("folderId" to "folder")), albums, RefreshFolderUseCase(albums, unused())
         )
@@ -282,7 +336,7 @@ class ScreenStateInstrumentedTest {
         test: (AlbumRepository, AlbumViewViewModel) -> Unit
     ) {
         val database = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
-        val albums = object : AlbumRepository by AlbumRepositoryImpl(unused(), database) {
+        val albums = object : AlbumRepository by AlbumRepositoryImpl(AndroidDocumentSource(context), database) {
             override suspend fun deleteAlbum(albumId: String) = onDelete()
         }
         val viewModel = AlbumViewViewModel(

@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.presentation.screens.folder_view
 
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,7 +70,7 @@ fun FolderViewScreen(
             BackTopAppBar(title = folder?.displayName ?: "", onNavigateBack = onNavigateBack) {
                 if (onOpenAlbum != null) {
                     IconButton(onClick = onOpenAlbum) {
-                        Icon(Icons.Default.Folder, contentDescription = stringResource(R.string.open_album))
+                        Icon(Icons.Default.Folder, contentDescription = stringResource(R.string.currently_selected_album))
                     }
                 }
                 IconButton(onClick = {

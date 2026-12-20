@@ -1,7 +1,7 @@
 package com.anthonyla.paperize.domain.repository
 
-import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import kotlinx.coroutines.flow.Flow
 

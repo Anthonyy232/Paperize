@@ -29,7 +29,7 @@ Add one of these arguments before `$runner` to isolate a different library workl
 | `-e directOnly true` | First page of direct photos by date or name and reading all direct IDs from the database |
 | `-e directImportOnly true` | Insert shuffled direct photos into an empty album, then re-import the same list into the populated album |
 | `-e folderOnly true` | First page, fresh jump to the middle, repeated deep access and scrolling four adjacent pages |
-| `-e queueOnly true` | Skipping a specific photo and putting an item back at the front |
+| `-e queueOnly true` | Building the filename queue, advancing it, restarting at the midpoint, skipping a specific photo and restoring the front item |
 | `-e skewOnly true` | Refilling Home when Lock still has 90% of its previous cycle |
 | `-e editsOnly true` | Add and remove, undo, cover changes and removing then re-adding 10% of a folder |
 | `-e importOnly true` | Import from prepared scan results, including ID generation and database writes |

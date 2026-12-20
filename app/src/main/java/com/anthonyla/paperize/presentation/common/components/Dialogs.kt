@@ -49,7 +49,7 @@ fun AddAlbumDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 TextButton(onClick = onAddSubfolders, enabled = !isSaving) {
-                    Text(stringResource(R.string.add_subfolders))
+                    Text(stringResource(R.string.add_folder))
                 }
             }
         },

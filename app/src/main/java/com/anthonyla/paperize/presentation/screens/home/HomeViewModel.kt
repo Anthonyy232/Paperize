@@ -1,8 +1,5 @@
 package com.anthonyla.paperize.presentation.screens.home
 
-import com.anthonyla.paperize.presentation.screens.album_view.ImportProgress
-import com.anthonyla.paperize.presentation.common.LibraryImport
-import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anthonyla.paperize.R
@@ -16,9 +13,13 @@ import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
+import com.anthonyla.paperize.domain.source.ChildDirectory
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.presentation.common.LibraryImport
 import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
+import com.anthonyla.paperize.presentation.screens.album_view.ImportProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -73,9 +74,25 @@ class HomeViewModel @Inject constructor(
     private val importer = LibraryImport(viewModelScope) { _message.value = it }
     val importProgress = importer.progress
 
-    fun addSubfolders(uri: String) {
-        importer.start(ImportProgress.Scanning(0), R.string.no_new_albums) {
-            imports.addSubfolders(uri, importer::scanning, importer::saving)
+    private val _subfolders = MutableStateFlow<List<ChildDirectory>>(emptyList())
+    val subfolders = _subfolders.asStateFlow()
+
+    fun previewSubfolders(uri: String) {
+        importer.start(ImportProgress.Scanning(0), R.string.no_albums_found) {
+            val names = albums.value.mapTo(sortedSetOf(String.CASE_INSENSITIVE_ORDER)) { it.name }
+            val children = imports.newSubfolders(uri).filterNot { it.name in names }
+            _subfolders.value = children
+            children.isNotEmpty()
+        }
+    }
+
+    fun dismissSubfolders() { _subfolders.value = emptyList() }
+
+    fun addSubfolders() {
+        val children = _subfolders.value
+        dismissSubfolders()
+        importer.start(ImportProgress.Scanning(0), R.string.no_albums_found) {
+            imports.addSubfolders(children, importer::scanning, importer::saving)
         }
     }
 

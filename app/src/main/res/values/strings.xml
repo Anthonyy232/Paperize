@@ -17,9 +17,6 @@
   <string name="library">Library</string>
   <string name="back">Back</string>
   <string name="add_folder">Add folder</string>
-  <string name="open_album">Open album</string>
-  <string name="add_subfolders">Add subfolders as albums</string>
-  <string name="no_new_albums">No new albums. Empty folders, existing folders and matching album names are skipped.</string>
   <string name="add_album">Add album</string>
   <string name="enter_the_name_of_the_album">Enter the name of the album</string>
   <string name="album_name">Album Name</string>
@@ -117,7 +114,7 @@
   <string name="wallpaper_changer">Wallpaper changing</string>
   <string name="wallpaper_changer_description">Pause or resume scheduled changes without clearing your albums.</string>
   <string name="horizontal_wallpaper_scrolling">Horizontal scrolling</string>
-  <string name="horizontal_wallpaper_scrolling_description">Allow wide Fill wallpapers to move between home-screen pages. Lock-screen wallpapers remain centered.</string>
+  <string name="horizontal_wallpaper_scrolling_description">Allow wide Fill wallpapers to move between home-screen pages. The lock screen uses your saved framing.</string>
   <string name="blur_fit_background">Blurred background</string>
   <string name="blur_fit_background_description">Fill the space around Fit wallpapers with a blurred copy of the image instead of black.</string>
   <string name="lock_album_label">Lock Album</string>

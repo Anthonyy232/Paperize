@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.domain.usecase
 
-import kotlinx.coroutines.flow.first
 import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
@@ -15,6 +14,7 @@ import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext

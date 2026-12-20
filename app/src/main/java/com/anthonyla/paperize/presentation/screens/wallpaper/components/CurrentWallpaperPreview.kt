@@ -29,9 +29,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.anthonyla.paperize.presentation.common.components.rememberThumbnailRequest
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.presentation.common.components.rememberThumbnailRequest
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import kotlin.math.max
 import kotlin.math.min

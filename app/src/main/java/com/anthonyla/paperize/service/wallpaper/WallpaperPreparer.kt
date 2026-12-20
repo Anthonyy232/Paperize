@@ -1,12 +1,12 @@
 package com.anthonyla.paperize.service.wallpaper
 
-import com.anthonyla.paperize.domain.model.SortOption
 import android.graphics.Bitmap
 import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import javax.inject.Inject

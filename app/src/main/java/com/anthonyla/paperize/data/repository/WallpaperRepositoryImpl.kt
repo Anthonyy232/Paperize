@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.data.repository
 
-import com.anthonyla.paperize.domain.model.SortOption
 import androidx.room.withTransaction
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.data.database.PaperizeDatabase
@@ -9,6 +8,7 @@ import com.anthonyla.paperize.data.database.entities.OrderedQueuePosition
 import com.anthonyla.paperize.data.database.entities.WallpaperCurrentEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.data.mapper.toDomainModel
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import javax.inject.Inject

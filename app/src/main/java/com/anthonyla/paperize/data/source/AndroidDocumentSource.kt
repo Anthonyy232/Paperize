@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.data.source
 
-import com.anthonyla.paperize.domain.source.ChildDirectory
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -12,18 +11,19 @@ import android.provider.OpenableColumns
 import androidx.collection.mutableScatterSetOf
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import com.anthonyla.paperize.domain.source.ChildDirectory
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.SourceFolder
 import com.anthonyla.paperize.domain.source.SourceImage
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
+import javax.inject.Inject
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import javax.inject.Inject
-import kotlin.coroutines.resumeWithException
 
 class AndroidDocumentSource @Inject constructor(
     @param:ApplicationContext private val context: Context

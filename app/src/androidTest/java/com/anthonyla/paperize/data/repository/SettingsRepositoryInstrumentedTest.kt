@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.data.repository
 
-import com.anthonyla.paperize.domain.model.SortOption
 import android.content.Context
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -10,6 +9,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.coroutineScope
