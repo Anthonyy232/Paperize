@@ -50,6 +50,13 @@ class AlbumRepositoryInstrumentedTest {
 
     @After fun close() = db.close()
 
+    @Test fun concurrentAlbumCreationRejectsCaseVariants() = runBlocking {
+        val requests = listOf("Été", "ÉTÉ").map { async { albums.createAlbum(it) } }
+        assertEquals(1, requests.count { it.await() })
+        assertEquals(1, albums.getAlbumIds().size)
+        assertTrue(albums.createAlbum("Winter"))
+    }
+
     @Test fun theLibraryOpensInItsOwnV5File() {
         val library = AppModule.providePaperizeDatabase(context)
         try {

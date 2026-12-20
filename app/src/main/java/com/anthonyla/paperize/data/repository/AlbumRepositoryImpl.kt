@@ -175,8 +175,10 @@ class AlbumRepositoryImpl @Inject constructor(
         return pending
     }
 
-    override suspend fun createAlbum(name: String) {
+    override suspend fun createAlbum(name: String): Boolean = database.withTransaction {
+        if (albumDao.getAlbumNames().any { it.equals(name, ignoreCase = true) }) return@withTransaction false
         albumDao.insertAlbum(AlbumEntity(id = newLibraryId(), name = name, coverUri = null))
+        true
     }
 
     override suspend fun deleteAlbum(albumId: String) {

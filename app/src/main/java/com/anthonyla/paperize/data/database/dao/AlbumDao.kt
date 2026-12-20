@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AlbumDao {
+    @Query("SELECT name FROM albums")
+    suspend fun getAlbumNames(): List<String>
+
     @Query("SELECT id FROM albums")
     suspend fun getAlbumIds(): List<String>
 

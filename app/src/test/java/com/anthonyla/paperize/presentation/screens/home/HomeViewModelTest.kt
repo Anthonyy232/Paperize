@@ -9,7 +9,6 @@ import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
-import com.anthonyla.paperize.domain.usecase.CreateAlbumUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.testAlbumSummary
@@ -42,7 +41,6 @@ class HomeViewModelTest {
     private val settings = mockk<SettingsRepository>()
     private val albums = mockk<AlbumRepository>()
     private val wallpapers = mockk<WallpaperRepository>(relaxed = true)
-    private val createAlbum = mockk<CreateAlbumUseCase>()
     private val coordinator = mockk<SettingsCoordinator>(relaxed = true)
     private val actions = mockk<WallpaperActions>(relaxed = true)
     private val stored = MutableStateFlow(ScheduleSettings(homeEnabled = true, homeAlbumId = "old"))
@@ -55,7 +53,7 @@ class HomeViewModelTest {
         every { settings.getScheduleSettingsFlow() } returns stored
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
         every { wallpapers.getCurrentWallpaperFlow(any(), any()) } returns flowOf(null)
-        viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, coordinator, actions)
+        viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions)
         viewModelRule.store.put("home", viewModel)
     }
 
@@ -130,7 +128,7 @@ class HomeViewModelTest {
         coEvery { coordinator.selectAlbum(any(), any()) } throws failure
         coEvery { coordinator.setChangerEnabled(any()) } throws failure
         coEvery { coordinator.updateScheduleSettings(any()) } throws failure
-        val viewModel = HomeViewModel(albums, settings, wallpapers, createAlbum, coordinator, actions)
+        val viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions)
         viewModelRule.store.put("failing", viewModel)
         viewModel.selectAlbum(ScreenType.HOME, null)
         viewModel.setChangerEnabled(true)

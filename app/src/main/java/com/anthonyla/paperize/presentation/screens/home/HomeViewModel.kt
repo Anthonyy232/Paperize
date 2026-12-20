@@ -13,7 +13,6 @@ import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
-import com.anthonyla.paperize.domain.usecase.CreateAlbumUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
@@ -36,7 +35,6 @@ class HomeViewModel @Inject constructor(
     private val albumRepository: AlbumRepository,
     settingsRepository: SettingsRepository,
     private val wallpaperRepository: WallpaperRepository,
-    private val createAlbumUseCase: CreateAlbumUseCase,
     private val coordinator: SettingsCoordinator,
     private val actions: WallpaperActions
 ) : ViewModel() {
@@ -72,7 +70,7 @@ class HomeViewModel @Inject constructor(
         _showLiveWallpaperPrompt.value = false
     }
 
-    suspend fun createAlbum(name: String): Int? = runCatchingCancellable { createAlbumUseCase(name) }.fold(
+    suspend fun createAlbum(name: String): Int? = runCatchingCancellable { albumRepository.createAlbum(name) }.fold(
         onSuccess = { created -> if (created) null else R.string.album_name_exists_error },
         onFailure = { R.string.album_create_failed }
     )
