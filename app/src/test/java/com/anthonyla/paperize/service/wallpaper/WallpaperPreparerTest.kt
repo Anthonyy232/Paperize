@@ -37,7 +37,7 @@ class WallpaperPreparerTest {
         useCase.completeSpecific("album", StaticScreen.HOME, "picked", PlaybackOrder.Shuffle, startSequenceHere = true)
 
         coVerify(exactly = 0) { repository.startSequenceAfter(any(), any(), any()) }
-        coVerify { repository.removeWallpaperFromQueue("album", ScreenType.HOME, "picked", PlaybackOrder.Shuffle) }
+        coVerify { repository.recordAppliedAndSkip("album", ScreenType.HOME, "picked", PlaybackOrder.Shuffle) }
     }
 
     @Test

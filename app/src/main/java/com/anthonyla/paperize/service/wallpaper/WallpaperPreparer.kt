@@ -74,10 +74,10 @@ class WallpaperPreparer @Inject constructor(
         }
     }
 
-    suspend fun recordCurrent(albumId: String, screen: ScreenType, wallpaperId: String): Boolean =
+    suspend fun recordCurrent(albumId: String, screen: ScreenType, wallpaperId: String) {
         runCatchingCancellable { wallpaperRepository.setCurrentWallpaper(albumId, screen, wallpaperId) }
             .onFailure { Log.e(TAG, "Applied wallpaper could not be recorded as current", it) }
-            .isSuccess
+    }
 
     suspend fun completeSpecific(
         albumId: String,
@@ -93,10 +93,9 @@ class WallpaperPreparer @Inject constructor(
             return
         }
 
-        if (!recordCurrent(albumId, screenType, wallpaperId)) return
         runCatchingCancellable {
-            wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId, order)
-        }.onFailure { Log.w(TAG, "Queue sync failed; it will rebuild on the next change", it) }
+            wallpaperRepository.recordAppliedAndSkip(albumId, screenType, wallpaperId, order)
+        }.onFailure { Log.w(TAG, "Could not record the applied wallpaper and update its queue", it) }
     }
 
     suspend fun restore(prepared: PreparedWallpaper) =

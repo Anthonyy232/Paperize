@@ -56,7 +56,7 @@ class WallpaperControllerTest {
             repository.startSequenceAfter("album", ScreenType.LOCK, "image", PlaybackOrder.Album)
             bitmap.recycle()
         }
-        coVerify(exactly = 0) { repository.removeWallpaperFromQueue("album", ScreenType.HOME, any(), any()) }
+        coVerify(exactly = 0) { repository.recordAppliedAndSkip("album", ScreenType.HOME, any(), any()) }
         coVerify(exactly = 0) { repository.restoreWallpaperToQueueFront(any(), any(), any()) }
     }
 
@@ -147,16 +147,16 @@ class WallpaperControllerTest {
             assertEquals(WallpaperChangeOutcome(changed = true), controller.change(ScreenType.BOTH, given))
             coVerifyOrder {
                 manager.setBitmap(bitmap, null, true, FLAG_SYSTEM)
-                repository.setCurrentWallpaper("album", ScreenType.HOME, "image")
+                repository.recordAppliedAndSkip("album", ScreenType.HOME, "image", PlaybackOrder.Shuffle)
                 processBitmap(bitmap, given.lockEffects)
                 bitmap.recycle()
                 manager.setBitmap(lockBitmap, null, true, FLAG_LOCK)
-                repository.setCurrentWallpaper("album", ScreenType.LOCK, "image")
+                repository.recordAppliedAndSkip("album", ScreenType.LOCK, "image", PlaybackOrder.Shuffle)
                 lockBitmap.recycle()
             }
         }
         coVerify(exactly = 1) { renderer.render(any(), any(), any()) }
-        coVerify(exactly = 0) { repository.removeWallpaperFromQueue(any(), any(), any(), PlaybackOrder.Album) }
+        coVerify(exactly = 0) { repository.recordAppliedAndSkip(any(), any(), any(), PlaybackOrder.Album) }
     }
 
     @Test fun `lock rejection after an in-place effect leaves home committed and releases the image once`() = runTest {
@@ -187,8 +187,8 @@ class WallpaperControllerTest {
             assertEquals(WallpaperChangeOutcome(changed = true, failed = true), outcome)
         }
         coVerify(exactly = 0) { repository.setHorizontalBias(any(), any()) }
-        coVerify(exactly = 0) { repository.setCurrentWallpaper("album", ScreenType.HOME, any()) }
-        coVerify(exactly = 1) { repository.setCurrentWallpaper("album", ScreenType.LOCK, "image") }
+        coVerify(exactly = 0) { repository.recordAppliedAndSkip("album", ScreenType.HOME, any(), PlaybackOrder.Album) }
+        coVerify(exactly = 1) { repository.recordAppliedAndSkip("album", ScreenType.LOCK, "image", PlaybackOrder.Album) }
         verify(exactly = 1) { bitmap.recycle(); lockBitmap.recycle() }
     }
 
@@ -264,8 +264,8 @@ class WallpaperControllerTest {
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
         controller.applySpecific(image.id, ScreenType.BOTH, settings, startSequenceHere = false)
         coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), any(), any()) }
-        coVerify { repository.setCurrentWallpaper("album", ScreenType.HOME, "image") }
-        coVerify { repository.setCurrentWallpaper("album", ScreenType.LOCK, "image") }
+        coVerify { repository.recordAppliedAndSkip("album", ScreenType.HOME, "image", PlaybackOrder.Album) }
+        coVerify { repository.recordAppliedAndSkip("album", ScreenType.LOCK, "image", PlaybackOrder.Album) }
         coVerify(exactly = 0) { repository.startSequenceAfter(any(), any(), any(), any()) }
         verify { bitmap.recycle() }
     }

@@ -27,7 +27,7 @@ class WallpaperRepositoryImplTest {
     private val database = mockk<PaperizeDatabase> {
         every { wallpaperDao() } returns wallpaperDao
         every { wallpaperQueueDao() } returns queueDao
-        every { wallpaperCurrentDao() } returns mockk()
+        every { wallpaperCurrentDao() } returns mockk(relaxUnitFun = true)
     }
 
     @Before fun setUp() {
@@ -58,14 +58,14 @@ class WallpaperRepositoryImplTest {
     }
 
     @Test fun `a wallpaper removed from an empty queue stays out of the queue it fills`() = runTest {
-        WallpaperRepositoryImpl(database).removeWallpaperFromQueue("album", ScreenType.HOME, "b", PlaybackOrder.Album)
+        WallpaperRepositoryImpl(database).recordAppliedAndSkip("album", ScreenType.HOME, "b", PlaybackOrder.Album)
         coVerify { queueDao.startOrderedQueue(OrderedQueuePosition("album", ScreenType.HOME)) }
         coVerify { queueDao.skipInOrderedQueue("album", ScreenType.HOME, "b") }
     }
 
     @Test fun `a wallpaper removed from a filled queue leaves the rest as it was`() = runTest {
         queue += listOf("c", "b")
-        WallpaperRepositoryImpl(database).removeWallpaperFromQueue("album", ScreenType.HOME, "b", PlaybackOrder.Album)
+        WallpaperRepositoryImpl(database).recordAppliedAndSkip("album", ScreenType.HOME, "b", PlaybackOrder.Album)
         assertEquals(listOf("c"), queue)
     }
 }

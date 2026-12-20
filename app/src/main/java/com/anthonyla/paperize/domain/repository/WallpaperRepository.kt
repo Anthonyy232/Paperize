@@ -12,7 +12,7 @@ interface WallpaperRepository {
 
     suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, order: PlaybackOrder): Wallpaper?
 
-    suspend fun removeWallpaperFromQueue(
+    suspend fun recordAppliedAndSkip(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,

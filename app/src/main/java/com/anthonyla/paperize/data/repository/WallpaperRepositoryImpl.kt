@@ -36,7 +36,7 @@ class WallpaperRepositoryImpl @Inject constructor(
     override suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, order: PlaybackOrder): Wallpaper? =
         consume(albumId, screenType, order)?.toDomainModel()
 
-    override suspend fun removeWallpaperFromQueue(
+    override suspend fun recordAppliedAndSkip(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
@@ -68,10 +68,11 @@ class WallpaperRepositoryImpl @Inject constructor(
         if (previous == null && database.albumDao().getAlbumById(albumId) == null) return@withTransaction null
         if (previous != order.key) {
             resetQueue(albumId, screenType, order)
-            if (order != PlaybackOrder.Shuffle && specificId == null) {
+            if (order != PlaybackOrder.Shuffle) {
                 wallpaperCurrentDao.currentId(albumId, screenType)?.let { resumeAfter(albumId, screenType, it, order) }
             }
         }
+        if (specificId != null) setCurrentWallpaper(albumId, screenType, specificId)
         var queued = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType)
         if (queued == null) {
             when (order) {

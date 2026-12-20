@@ -190,7 +190,7 @@ class AlbumRepositoryInstrumentedTest {
             assertEquals(expected, albums.albumContents("album", order).first().wallpapers.load(0, 4).map { it.id })
             suspend fun next() = wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Sorted(order))?.id
             assertEquals(expected.first(), next())
-            wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected[2], PlaybackOrder.Sorted(order))
+            wallpapers.recordAppliedAndSkip("album", ScreenType.HOME, expected[2], PlaybackOrder.Sorted(order))
             assertEquals(expected[1], next())
             wallpapers.restoreWallpaperToQueueFront("album", ScreenType.HOME, expected[1], PlaybackOrder.Sorted(order))
             assertEquals(expected[1], next())
@@ -434,7 +434,7 @@ class AlbumRepositoryInstrumentedTest {
         val expected = db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME)
         assertEquals(7, expected.toSet().size)
         assertEquals(expected, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
-        wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected.first(), PlaybackOrder.Shuffle)
+        wallpapers.recordAppliedAndSkip("album", ScreenType.HOME, expected.first(), PlaybackOrder.Shuffle)
         assertEquals(expected.drop(1), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
     }
 

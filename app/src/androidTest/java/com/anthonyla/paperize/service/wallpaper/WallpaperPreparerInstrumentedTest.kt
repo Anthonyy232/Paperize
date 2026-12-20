@@ -45,6 +45,16 @@ class WallpaperPreparerInstrumentedTest {
         assertEquals("1", next())
     }
 
+    @Test fun manualPickPreservesAnUnconsumedSortedStartingPoint() = runBlocking {
+        insertOrderedWallpapers(5)
+        val order = PlaybackOrder.Sorted(SortOption.NAME_ASC)
+        preparer.completeSpecific("album", StaticScreen.HOME, "2", order, startSequenceHere = true)
+        preparer.completeSpecific("album", StaticScreen.HOME, "4", order)
+        assertEquals("4", preparer.current("album", ScreenType.HOME)?.id)
+        val next = List(3) { wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, order)?.id }
+        assertEquals(listOf("3", "5", "1"), next)
+    }
+
     @Test fun restoredQueueItemsAreDequeuedNextInTheirOriginalOrder() = runBlocking {
         val count = MAX_WALLPAPER_LOAD_RETRIES + 2
         insertOrderedWallpapers(count)

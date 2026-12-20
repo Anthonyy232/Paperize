@@ -223,9 +223,11 @@ class LibraryBenchmark {
                         rotation.startSequenceAfter(albumId, ScreenType.LOCK, home.id, ascending)
                     }
                     assertEquals(null, db.wallpaperQueueDao().getFirstQueuePosition(albumId, ScreenType.LOCK))
-                    measureWork("manual-skip") {
+                    measureWork("manual-skip", beforeEach = {
                         db.wallpaperQueueDao().clearAllQueues()
-                        rotation.removeWallpaperFromQueue(albumId, ScreenType.HOME, images[size / 2].id, PlaybackOrder.Album)
+                        rotation.setCurrentWallpaper(albumId, ScreenType.HOME, images.last().id)
+                    }) {
+                        rotation.recordAppliedAndSkip(albumId, ScreenType.HOME, images[size / 2].id, PlaybackOrder.Album)
                         assertEquals(images.first().id, rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id)
                     }
                     measureWork("restore-front") {

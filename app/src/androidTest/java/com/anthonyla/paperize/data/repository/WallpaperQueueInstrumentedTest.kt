@@ -95,11 +95,11 @@ class WallpaperQueueInstrumentedTest {
     }
 
     @Test fun removingOutOfOrderAndRestoringAcrossWrapNeverIntroducesDuplicates() = runBlocking {
-        repository.removeWallpaperFromQueue("album", HOME, ids[1], PlaybackOrder.Album)
+        repository.recordAppliedAndSkip("album", HOME, ids[1], PlaybackOrder.Album)
         assertEquals(0, itemCount())
         assertEquals(ids - ids[1], pending(HOME))
         assertEquals(ids[0], next(HOME))
-        repository.removeWallpaperFromQueue("album", HOME, ids[3], PlaybackOrder.Album)
+        repository.recordAppliedAndSkip("album", HOME, ids[3], PlaybackOrder.Album)
         assertEquals(ids.drop(2) - ids[3], pending(HOME))
         repository.startSequenceAfter("album", HOME, ids[7])
         assertEquals(ids[8], next(HOME))
@@ -130,7 +130,7 @@ class WallpaperQueueInstrumentedTest {
                     expected.add(0, id)
                 }
                 3, 4, 5 -> {
-                    repository.removeWallpaperFromQueue("album", HOME, id, PlaybackOrder.Album)
+                    repository.recordAppliedAndSkip("album", HOME, id, PlaybackOrder.Album)
                     if (expected.isEmpty()) expected.addAll(ids)
                     expected.remove(id)
                 }
@@ -196,7 +196,7 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(first, order.first())
         assertEquals(ids.size, itemCount())
         assertEquals(order[1], next(HOME, shuffle = true))
-        repository.removeWallpaperFromQueue("album", LOCK, order[3], PlaybackOrder.Shuffle)
+        repository.recordAppliedAndSkip("album", LOCK, order[3], PlaybackOrder.Shuffle)
         assertEquals(order.drop(2), pending(HOME))
         assertEquals(order - order[3], pending(LOCK))
         repository.restoreWallpaperToQueueFront("album", HOME, order[4], PlaybackOrder.Shuffle)
