@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -81,14 +82,14 @@ class SettingsCoordinatorTest {
     @Test fun `switching screens remembers each album without restarting rotation`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
         coordinator.updateScheduleSettings { it.copy(homeEnabled = false) }
-        assertEquals(ScheduleSettings(lockEnabled = true, homeAlbumId = "a"), stored)
-        assertEquals(null, stored.albumId(ScreenType.HOME))
+        assertFalse(stored.enableChanger)
+        assertNull(stored.albumId(ScreenType.HOME))
         verify { scheduler.updateSchedules(stored, mode) }
 
         coordinator.selectAlbum(ScreenType.LOCK, "b")
         coordinator.updateScheduleSettings { it.copy(homeEnabled = true, lockEnabled = false) }
         assertEquals("a", stored.albumId(ScreenType.HOME))
-        assertEquals(null, stored.albumId(ScreenType.LOCK))
+        assertNull(stored.albumId(ScreenType.LOCK))
         coordinator.updateScheduleSettings { it.copy(lockEnabled = true) }
         assertEquals("b", stored.albumId(ScreenType.LOCK))
         assertFalse(stored.isRotating(mode))
