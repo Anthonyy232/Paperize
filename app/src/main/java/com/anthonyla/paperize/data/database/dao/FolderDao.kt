@@ -27,9 +27,6 @@ interface FolderDao {
     @Query("DELETE FROM folders WHERE albumId = :albumId AND id IN (:folderIds)")
     suspend fun deleteAlbumFolders(albumId: String, folderIds: List<String>): Int
 
-    @Query("SELECT EXISTS(SELECT 1 FROM folders WHERE albumId = :albumId AND uri = :uri)")
-    suspend fun containsUri(albumId: String, uri: String): Boolean
-
     @Query("""
         SELECT f.*,
             (SELECT COUNT(*) FROM wallpapers WHERE folderId = :folderId) AS wallpaperCount,

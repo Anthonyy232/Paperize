@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.domain.usecase
 
+import com.anthonyla.paperize.domain.source.SourceFolder
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.newLibraryId
 import com.anthonyla.paperize.domain.repository.AlbumRepository
@@ -33,11 +34,30 @@ class ImportWallpapersUseCase @Inject constructor(
         documents.retainReadPermission(uri)
         if (albumRepository.containsFolder(albumId, uri)) return@withContext false
         val source = documents.readFolder(uri, onScanning)
+        albumRepository.addFolderToAlbum(source.toFolder(albumId, uri), onSaving)
+    }
+
+    suspend fun addSubfolders(uri: String, onScanning: (Int) -> Unit, onSaving: (Int, Int) -> Unit): Boolean =
+        withContext(Dispatchers.IO) {
+            documents.retainReadPermission(uri)
+            val known = albumRepository.getAllFolders().mapTo(hashSetOf()) { documents.directoryKey(it.uri) }
+            var added = false
+            for (child in documents.childDirectories(uri)) {
+                if (child.name.isBlank() || !known.add(documents.directoryKey(child.uri))) continue
+                onScanning(0)
+                val source = documents.readFolder(child.uri, onScanning)
+                if (source.images.isEmpty()) continue
+                val folder = source.copy(name = child.name).toFolder(newLibraryId(), child.uri)
+                if (albumRepository.createFolderAlbum(folder, onSaving)) added = true
+            }
+            added
+        }
+
+    private fun SourceFolder.toFolder(albumId: String, uri: String): Folder {
         val folderId = newLibraryId()
-        val folder = Folder(
-            id = folderId, albumId = albumId, uri = uri, name = source.name, coverUri = null,
-            wallpapers = source.images.map { it.toWallpaper(albumId, folderId) }
+        return Folder(
+            id = folderId, albumId = albumId, uri = uri, name = name, coverUri = null,
+            wallpapers = images.map { it.toWallpaper(albumId, folderId) }
         )
-        albumRepository.addFolderToAlbum(folder, onSaving)
     }
 }

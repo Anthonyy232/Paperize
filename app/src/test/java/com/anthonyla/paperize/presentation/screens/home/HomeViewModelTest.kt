@@ -53,7 +53,7 @@ class HomeViewModelTest {
         every { settings.getScheduleSettingsFlow() } returns stored
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
         every { wallpapers.getCurrentWallpaperFlow(any(), any()) } returns flowOf(null)
-        viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions)
+        viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions, mockk())
         viewModelRule.store.put("home", viewModel)
     }
 
@@ -128,7 +128,7 @@ class HomeViewModelTest {
         coEvery { coordinator.selectAlbum(any(), any()) } throws failure
         coEvery { coordinator.setChangerEnabled(any()) } throws failure
         coEvery { coordinator.updateScheduleSettings(any()) } throws failure
-        val viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions)
+        val viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions, mockk())
         viewModelRule.store.put("failing", viewModel)
         viewModel.selectAlbum(ScreenType.HOME, null)
         viewModel.setChangerEnabled(true)

@@ -1,5 +1,8 @@
 package com.anthonyla.paperize.data.repository
 
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
+import com.anthonyla.paperize.domain.source.SourceFolder
+import com.anthonyla.paperize.domain.source.ChildDirectory
 import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
@@ -61,6 +64,32 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals("one", albums.singleFolderId("album"))
         albums.addFolderToAlbum(testFolder("two", "album").copy(uri = "other")) { _, _ -> }
         assertNull(albums.singleFolderId("album"))
+    }
+
+    @Test fun bulkImportSkipsEmptyExistingAndDuplicateFolders() = runBlocking {
+        val tree = "content://test/tree/root"
+        val source = object : DocumentSource by documents {
+            override suspend fun retainReadPermission(uri: String) = assertEquals(tree, uri)
+            override suspend fun childDirectories(uri: String) = listOf("A", "B", "empty", "same").map {
+                ChildDirectory("$tree/document/$it", it)
+            }
+
+            override suspend fun readFolder(uri: String, onProgress: (Int) -> Unit): SourceFolder {
+                val images = if (uri.endsWith("empty")) emptyList() else listOf(SourceImage("$uri/image", "1.jpg", 1))
+                return SourceFolder("root", images)
+            }
+        }
+        assertTrue(albums.createAlbum("SAME"))
+        val imports = ImportWallpapersUseCase(source, albums)
+        assertTrue(imports.addSubfolders(tree, {}, { _, _ -> }))
+        assertFalse(imports.addSubfolders(tree, {}, { _, _ -> }))
+        val imported = albums.getAlbumSummariesFlow().first().filter { it.wallpaperCount > 0 }
+        assertEquals(setOf("A", "B"), imported.map { it.name }.toSet())
+        assertEquals(3, albums.getAlbumIds().size)
+        for (album in imported) {
+            assertTrue(albums.containsFolder(album.id, "content://test/tree/${album.name}"))
+            assertEquals(1, album.wallpaperCount)
+        }
     }
 
     @Test fun concurrentAlbumCreationRejectsCaseVariants() = runBlocking {

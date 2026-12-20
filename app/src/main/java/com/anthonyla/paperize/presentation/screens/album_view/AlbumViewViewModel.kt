@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.presentation.screens.album_view
 
+import com.anthonyla.paperize.presentation.common.LibraryImport
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -47,63 +48,39 @@ class AlbumViewViewModel @Inject constructor(
     private val _selectedFolders = MutableStateFlow(Selection())
     val selectedFolders: StateFlow<Set<String>> = _selectedFolders.asStateFlow()
 
-    private val _importProgress = MutableStateFlow<ImportProgress>(ImportProgress.Idle)
-    val importProgress: StateFlow<ImportProgress> = _importProgress.asStateFlow()
-
     private val _message = MutableStateFlow<Int?>(null)
     val message = _message.asStateFlow()
     private val _isDeleting = MutableStateFlow(false)
     val isDeleting = _isDeleting.asStateFlow()
     private val _albumDeleted = MutableStateFlow(false)
     val albumDeleted = _albumDeleted.asStateFlow()
-    private var importJob: Job? = null
+    private val importer = LibraryImport(viewModelScope) { _message.value = it }
+    val importProgress = importer.progress
+    fun cancelImport() = importer.cancel()
     private var selectAllJob: Job? = null
 
     fun dismissMessage() { _message.value = null }
 
     fun addWallpapers(uris: List<String>) {
-        if (uris.isEmpty()) return
-        import(ImportProgress.Saving(0, uris.size)) {
-            importWallpapersUseCase.addImages(albumId, uris) { saved, total ->
-                _importProgress.value = ImportProgress.Saving(saved, total)
-            }
+        if (_isDeleting.value || uris.isEmpty()) return
+        importer.start(ImportProgress.Saving(0, uris.size), R.string.import_already_added) {
+            importWallpapersUseCase.addImages(albumId, uris, importer::saving)
         }
     }
 
     fun addFolder(uri: String) {
-        import(ImportProgress.Scanning(0)) {
+        if (_isDeleting.value) return
+        importer.start(ImportProgress.Scanning(0), R.string.import_already_added) {
             importWallpapersUseCase.addFolder(
                 albumId, uri,
-                onScanning = { _importProgress.value = ImportProgress.Scanning(it) },
-                onSaving = { saved, total -> _importProgress.value = ImportProgress.Saving(saved, total) }
+                onScanning = importer::scanning,
+                onSaving = importer::saving
             )
         }
     }
 
-    private fun import(initialProgress: ImportProgress, block: suspend () -> Boolean) {
-        if (importJob?.isCompleted == false || _isDeleting.value) return
-        _message.value = null
-        _importProgress.value = initialProgress
-        importJob = viewModelScope.launch {
-            runCatchingCancellable { block() }
-                .onSuccess { added -> if (!added) _message.value = R.string.import_already_added }
-                .onFailure { e ->
-                    Log.e(TAG, "Import failed", e)
-                    _message.value = if (e is SecurityException) {
-                        R.string.import_permission_error
-                    } else {
-                        R.string.import_failed
-                    }
-                }
-        }.also { job ->
-            job.invokeOnCompletion { _importProgress.value = ImportProgress.Idle }
-        }
-    }
-
-    fun cancelImport() { importJob?.cancel() }
-
     fun deleteAlbum() {
-        if (_isDeleting.value || importJob?.isCompleted == false) return
+        if (_isDeleting.value || importer.active) return
         _message.value = null
         launchBusy(_isDeleting) {
             runCatchingCancellable { coordinator.deleteAlbum(albumId) }
@@ -146,7 +123,7 @@ class AlbumViewViewModel @Inject constructor(
     }
 
     fun deleteSelected() {
-        if (_isDeleting.value || importJob?.isCompleted == false) return
+        if (_isDeleting.value || importer.active) return
         selectAllJob?.cancel()
         _message.value = null
         val wallpaperIds = _selectedWallpapers.value

@@ -18,6 +18,8 @@
   <string name="back">Back</string>
   <string name="add_folder">Add folder</string>
   <string name="open_album">Open album</string>
+  <string name="add_subfolders">Add subfolders as albums</string>
+  <string name="no_new_albums">No new albums. Empty folders, existing folders and matching album names are skipped.</string>
   <string name="add_album">Add album</string>
   <string name="enter_the_name_of_the_album">Enter the name of the album</string>
   <string name="album_name">Album Name</string>

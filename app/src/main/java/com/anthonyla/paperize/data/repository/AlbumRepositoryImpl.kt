@@ -140,8 +140,10 @@ class AlbumRepositoryImpl @Inject constructor(
     override suspend fun getFolderSummary(folderId: String): FolderSummary? =
         folderDao.getFolderById(folderId)
 
-    override suspend fun containsFolder(albumId: String, uri: String): Boolean =
-        folderDao.containsUri(albumId, uri)
+    override suspend fun containsFolder(albumId: String, uri: String): Boolean {
+        val key = documents.directoryKey(uri)
+        return folderDao.getFolderLocations(albumId).any { documents.directoryKey(it.uri) == key }
+    }
 
     override suspend fun newDirectUris(albumId: String, uris: List<String>) = withContext(Dispatchers.IO) {
         pendingDirectUris(albumId, uris).asSet()
@@ -177,10 +179,25 @@ class AlbumRepositoryImpl @Inject constructor(
         return pending
     }
 
+    override suspend fun createFolderAlbum(folder: Folder, onSaving: (Int, Int) -> Unit): Boolean =
+        database.withTransaction {
+            val key = documents.directoryKey(folder.uri)
+            if (folder.wallpapers.isEmpty() || getAllFolders().any { documents.directoryKey(it.uri) == key }) {
+                return@withTransaction false
+            }
+            if (!insertAlbum(folder.albumId, folder.name)) return@withTransaction false
+            check(addFolderToAlbum(folder, onSaving))
+            true
+        }
+
     override suspend fun createAlbum(name: String): Boolean = database.withTransaction {
-        if (albumDao.getAlbumNames().any { it.equals(name, ignoreCase = true) }) return@withTransaction false
-        albumDao.insertAlbum(AlbumEntity(id = newLibraryId(), name = name, coverUri = null))
-        true
+        insertAlbum(newLibraryId(), name)
+    }
+
+    private suspend fun insertAlbum(id: String, name: String): Boolean {
+        if (albumDao.getAlbumNames().any { it.equals(name, ignoreCase = true) }) return false
+        albumDao.insertAlbum(AlbumEntity(id = id, name = name, coverUri = null))
+        return true
     }
 
     override suspend fun deleteAlbum(albumId: String) {

@@ -1,5 +1,8 @@
 package com.anthonyla.paperize.presentation.screens.home
 
+import com.anthonyla.paperize.presentation.screens.album_view.ImportProgress
+import com.anthonyla.paperize.presentation.common.LibraryImport
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anthonyla.paperize.R
@@ -36,7 +39,8 @@ class HomeViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     private val wallpaperRepository: WallpaperRepository,
     private val coordinator: SettingsCoordinator,
-    private val actions: WallpaperActions
+    private val actions: WallpaperActions,
+    private val imports: ImportWallpapersUseCase
 ) : ViewModel() {
 
     val albums: StateFlow<List<AlbumSummary>> =
@@ -65,6 +69,17 @@ class HomeViewModel @Inject constructor(
     init {
         launchWrite { coordinator.reconcileOnOpen() }
     }
+
+    private val importer = LibraryImport(viewModelScope) { _message.value = it }
+    val importProgress = importer.progress
+
+    fun addSubfolders(uri: String) {
+        importer.start(ImportProgress.Scanning(0), R.string.no_new_albums) {
+            imports.addSubfolders(uri, importer::scanning, importer::saving)
+        }
+    }
+
+    fun cancelImport() = importer.cancel()
 
     fun dismissLiveWallpaperPrompt() {
         _showLiveWallpaperPrompt.value = false

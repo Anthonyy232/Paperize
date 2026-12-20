@@ -36,6 +36,8 @@ interface AlbumRepository {
 
     suspend fun newDirectUris(albumId: String, uris: List<String>): Set<String>
 
+    suspend fun createFolderAlbum(folder: Folder, onSaving: (Int, Int) -> Unit): Boolean
+
     suspend fun createAlbum(name: String): Boolean
 
     suspend fun deleteAlbum(albumId: String)

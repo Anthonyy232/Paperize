@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.presentation.screens.home
 
+import com.anthonyla.paperize.presentation.screens.album_view.components.ImportProgressDialog
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
@@ -172,12 +173,16 @@ fun HomeScreen(
                                 onNavigateToAlbum(albumId, viewModel.singleFolderId(albumId))
                             }
                         },
+                        onAddSubfolders = viewModel::addSubfolders,
                         onCreateAlbum = viewModel::createAlbum
                     )
                 }
             }
         }
     }
+
+    val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
+    ImportProgressDialog(progress = importProgress, onCancel = viewModel::cancelImport)
 
     if (showLiveWallpaperPrompt) {
         AlertDialog(

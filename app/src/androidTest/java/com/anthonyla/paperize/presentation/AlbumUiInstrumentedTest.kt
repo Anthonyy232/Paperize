@@ -181,7 +181,7 @@ class AlbumUiInstrumentedTest {
         var attempts = 0
         compose.setContent {
             PaperizeTheme(DarkMode.LIGHT, false) {
-                LibraryScreen(emptyList(), {}, { name ->
+                LibraryScreen(emptyList(), {}, onAddSubfolders = {}, onCreateAlbum = { name ->
                     assertEquals("Mountains", name)
                     attempts++
                     if (attempts == 1) pending.await() else null

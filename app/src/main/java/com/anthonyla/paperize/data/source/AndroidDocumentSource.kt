@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.data.source
 
+import com.anthonyla.paperize.domain.source.ChildDirectory
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -52,6 +53,21 @@ class AndroidDocumentSource @Inject constructor(
         }
     }
 
+    override suspend fun childDirectories(uri: String): List<ChildDirectory> = withContext(Dispatchers.IO) {
+        val children = mutableListOf<ChildDirectory>()
+        val tree = uri.toUri()
+        tree.scanFolderImages(context, onProgress = {}, onDirectory = { id, name ->
+            children.add(ChildDirectory(DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(), name))
+        })
+        children
+    }
+
+    override fun directoryKey(uri: String): String {
+        val source = uri.toUri()
+        if (!DocumentsContract.isTreeUri(source)) return uri
+        return DocumentsContract.buildDocumentUri(source.authority, source.directoryId()).toString()
+    }
+
     override suspend fun readFolder(uri: String, onProgress: (Int) -> Unit): SourceFolder = withContext(Dispatchers.IO) {
         val tree = uri.toUri()
         SourceFolder(
@@ -67,11 +83,14 @@ class AndroidDocumentSource @Inject constructor(
     override suspend fun isMissing(uri: String, isTree: Boolean): Boolean = withContext(Dispatchers.IO) {
         val source = uri.toUri()
         val document = if (isTree) {
-            DocumentsContract.buildDocumentUriUsingTree(source, DocumentsContract.getTreeDocumentId(source))
+            DocumentsContract.buildDocumentUriUsingTree(source, source.directoryId())
         } else source
         document.isDocumentMissing(context.contentResolver)
     }
 }
+
+private fun Uri.directoryId(): String =
+    if (pathSegments.size == 2) DocumentsContract.getTreeDocumentId(this) else DocumentsContract.getDocumentId(this)
 
 private fun Uri.isDocumentMissing(contentResolver: ContentResolver): Boolean {
     if (scheme != ContentResolver.SCHEME_CONTENT) return false
@@ -97,8 +116,15 @@ private fun StringBuilder.documentUri(suffix: String): String {
     return uri
 }
 
-internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit): List<SourceImage> {
-    val rootDocumentId = DocumentsContract.getTreeDocumentId(this)
+internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: Int) -> Unit): List<SourceImage> =
+    scanFolderImages(context, onProgress, onDirectory = null)
+
+private suspend fun Uri.scanFolderImages(
+    context: Context,
+    onProgress: (Int) -> Unit,
+    onDirectory: ((String, String) -> Unit)?
+): List<SourceImage> {
+    val rootDocumentId = directoryId()
     val documentPrefix = StringBuilder(DocumentsContract.buildDocumentUriUsingTree(this, "").toString())
 
     val projection = arrayOf(
@@ -149,8 +175,8 @@ internal suspend fun Uri.scanFolderImages(context: Context, onProgress: (found: 
                     documentId.startsWith(".trash", fileStart, ignoreCase = true)
                 ) continue
                 if (cursor.requiredString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    pendingDirs.addLast(documentId)
-                } else if (SUPPORTED_IMAGE_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }) {
+                    if (onDirectory == null) pendingDirs.addLast(documentId) else onDirectory(documentId, name)
+                } else if (onDirectory == null && SUPPORTED_IMAGE_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }) {
                     val uri = if (documentId.length == childPrefix.length + name.length &&
                         documentId.startsWith(childPrefix) && documentId.endsWith(name)
                     ) childUriPrefix.documentUri(name) else documentPrefix.documentUri(documentId)

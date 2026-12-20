@@ -327,6 +327,10 @@ class DocumentAccessInstrumentedTest {
                 }
             }
         }
+        val child = documents.childDirectories(treeUri.toString()).single()
+        assertEquals("b", child.name)
+        assertEquals(documents.directoryKey("content://test/tree/b"), documents.directoryKey(child.uri))
+        assertEquals(listOf("image.png"), documents.scanFolder(child.uri).map { it.name })
         val images = documents.readFolder(treeUri.toString()).images
         assertEquals(listOf("a.png", "image.png", "c.png"), images.map { it.name })
     }
