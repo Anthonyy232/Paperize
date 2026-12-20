@@ -7,8 +7,11 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
+import com.anthonyla.paperize.domain.repository.FolderAlbumPlan
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
+import com.anthonyla.paperize.domain.source.ChildDirectory
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.testAlbumSummary
@@ -21,6 +24,7 @@ import io.mockk.mockkStatic
 import io.mockk.verify
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
@@ -44,6 +48,7 @@ class HomeViewModelTest {
     private val coordinator = mockk<SettingsCoordinator>(relaxed = true)
     private val actions = mockk<WallpaperActions>(relaxed = true)
     private val stored = MutableStateFlow(ScheduleSettings(homeEnabled = true, homeAlbumId = "old"))
+    private val imports = mockk<ImportWallpapersUseCase>()
     private lateinit var viewModel: HomeViewModel
 
     @get:Rule val viewModelRule = ViewModelTestRule()
@@ -53,8 +58,28 @@ class HomeViewModelTest {
         every { settings.getScheduleSettingsFlow() } returns stored
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
         every { wallpapers.getCurrentWallpaperFlow(any(), any()) } returns flowOf(null)
-        viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions, mockk())
+        viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions, imports)
         viewModelRule.store.put("home", viewModel)
+    }
+
+    @Test fun bulkImportSuspendsAlbumQueriesAndCancellationShowsCommittedChildren() = runTest {
+        val summaries = MutableStateFlow(listOf(testAlbumSummary("old")))
+        every { albums.getAlbumSummariesFlow() } returns summaries
+        val plan = FolderAlbumPlan(listOf(ChildDirectory("uri", "new"))) { _, _ -> true }
+        coEvery { imports.newSubfolders("root") } returns plan
+        coEvery { imports.addSubfolders(plan, any(), any()) } coAnswers { awaitCancellation() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.albums.collect() }
+        runCurrent()
+        viewModel.previewSubfolders("root")
+        runCurrent()
+        viewModel.addSubfolders()
+        runCurrent()
+        assertEquals(0, summaries.subscriptionCount.value)
+        summaries.value += testAlbumSummary("new")
+        assertEquals(1, viewModel.albums.value.size)
+        viewModel.cancelImport()
+        runCurrent()
+        assertEquals(summaries.value, viewModel.albums.value)
     }
 
     @Test fun `edits reach the coordinator in call order after the opening check`() = runTest {

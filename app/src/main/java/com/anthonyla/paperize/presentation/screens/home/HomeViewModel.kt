@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -43,9 +44,6 @@ class HomeViewModel @Inject constructor(
     private val actions: WallpaperActions,
     private val imports: ImportWallpapersUseCase
 ) : ViewModel() {
-
-    val albums: StateFlow<List<AlbumSummary>> =
-        albumRepository.getAlbumSummariesFlow().stateWhileSubscribed(viewModelScope, emptyList())
 
     val scheduleSettings: StateFlow<ScheduleSettings> =
         settingsRepository.getScheduleSettingsFlow().stateWhileSubscribed(viewModelScope, ScheduleSettings())
@@ -73,6 +71,13 @@ class HomeViewModel @Inject constructor(
 
     private val importer = LibraryImport(viewModelScope) { _message.value = it }
     val importProgress = importer.progress
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val albums: StateFlow<List<AlbumSummary>> = importProgress
+        .map { it == ImportProgress.Idle }
+        .distinctUntilChanged()
+        .flatMapLatest { idle -> if (idle) albumRepository.getAlbumSummariesFlow() else emptyFlow() }
+        .stateWhileSubscribed(viewModelScope, emptyList())
 
     private val _subfolders = MutableStateFlow<FolderAlbumPlan?>(null)
     val subfolders = _subfolders.asStateFlow()
