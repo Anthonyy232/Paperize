@@ -23,6 +23,7 @@ class WallpaperViewViewModel @Inject constructor(
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<WallpaperViewRoute>()
 
+    val showApply = route.showApply
     val wallpaperUri = route.wallpaperUri
     val wallpaperName = route.wallpaperName
 

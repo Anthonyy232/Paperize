@@ -73,6 +73,7 @@ fun WallpaperScreen(
     onChangeWallpaperNow: () -> Unit,
     homeWallpaper: Wallpaper?,
     lockWallpaper: Wallpaper?,
+    onNavigateToWallpaperView: (Wallpaper) -> Unit,
     onRemoveWallpaper: (Wallpaper) -> Unit
 ) {
     var albumPickerScreen by rememberSaveable { mutableStateOf<ScreenType?>(null) }
@@ -121,6 +122,7 @@ fun WallpaperScreen(
                 homeWallpaper = homeWallpaper,
                 lockWallpaper = lockWallpaper,
                 animate = animate,
+                onView = onNavigateToWallpaperView,
                 onRemove = onRemoveWallpaper
             )
             MultiChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {

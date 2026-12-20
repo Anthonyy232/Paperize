@@ -51,9 +51,9 @@ fun NavigationGraph(
     val exitBackward: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition =
         if (animate) { { exitTransitionBackward() } } else { { ExitTransition.None } }
     val context = LocalContext.current
-    val viewWallpaper: (Wallpaper) -> Unit = { wallpaper ->
+    fun viewWallpaper(wallpaper: Wallpaper, showApply: Boolean = true) {
         navController.navigate(
-            WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName)
+            WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName, showApply)
         )
     }
 
@@ -117,7 +117,8 @@ fun NavigationGraph(
                 },
                 onNavigateToAlbum = { albumId ->
                     navController.navigate(AlbumRoute(albumId))
-                }
+                },
+                onNavigateToWallpaperView = { viewWallpaper(it, showApply = false) }
             )
         }
 
@@ -127,14 +128,14 @@ fun NavigationGraph(
                 onNavigateToFolder = { folderId ->
                     navController.navigate(FolderRoute(folderId))
                 },
-                onNavigateToWallpaperView = viewWallpaper
+                onNavigateToWallpaperView = ::viewWallpaper
             )
         }
 
         composable<FolderRoute> {
             FolderViewScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToWallpaperView = viewWallpaper
+                onNavigateToWallpaperView = ::viewWallpaper
             )
         }
 

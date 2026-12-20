@@ -93,6 +93,23 @@ class ScreenStateInstrumentedTest {
         node(R.string.switch_button).assertIsEnabled()
     }
 
+    @Test fun currentWallpaperViewerShowsFilenameWithoutApplyControls() {
+        mode.value = WallpaperMode.STATIC
+        val viewModel = WallpaperViewViewModel(
+            SavedStateHandle(mapOf(
+                "wallpaperId" to "id", "wallpaperUri" to "content://test/image",
+                "wallpaperName" to "sunset.jpg", "showApply" to false
+            )),
+            settings, unused()
+        )
+        setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
+
+        compose.onNodeWithText("sunset.jpg").assertExists()
+        node(R.string.set_wallpaper).assertDoesNotExist()
+        mode.value = WallpaperMode.LIVE
+        node(R.string.individual_wallpaper_static_only).assertDoesNotExist()
+    }
+
     @Test fun viewerOffersNothingUntilTheModeLoads() {
         val viewModel = WallpaperViewViewModel(
             SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),

@@ -2,6 +2,7 @@ package com.anthonyla.paperize.presentation.screens.wallpaper.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ fun CurrentWallpaperPreview(
     homeWallpaper: Wallpaper?,
     lockWallpaper: Wallpaper?,
     animate: Boolean,
+    onView: (Wallpaper) -> Unit,
     onRemove: (Wallpaper) -> Unit
 ) {
     if (homeWallpaper == null && lockWallpaper == null) return
@@ -76,6 +78,7 @@ fun CurrentWallpaperPreview(
                         label = stringResource(R.string.lock),
                         contentDescription = stringResource(R.string.content_desc_current_lock_wallpaper),
                         removeDescription = stringResource(R.string.content_desc_remove_lock_wallpaper),
+                        onView = { onView(lockWallpaper) },
                         onRemove = { onRemove(lockWallpaper) },
                         animate = animate
                     )
@@ -87,6 +90,7 @@ fun CurrentWallpaperPreview(
                         label = stringResource(R.string.home),
                         contentDescription = stringResource(R.string.content_desc_current_home_wallpaper),
                         removeDescription = stringResource(R.string.content_desc_remove_home_wallpaper),
+                        onView = { onView(homeWallpaper) },
                         onRemove = { onRemove(homeWallpaper) },
                         animate = animate
                     )
@@ -103,6 +107,7 @@ private fun WallpaperPreviewBox(
     label: String,
     contentDescription: String,
     removeDescription: String,
+    onView: () -> Unit,
     onRemove: () -> Unit,
     animate: Boolean
 ) {
@@ -123,7 +128,7 @@ private fun WallpaperPreviewBox(
                 model = rememberThumbnailRequest(wallpaperUri, PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT, animate),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
+                modifier = Modifier.matchParentSize().clickable(onClick = onView)
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

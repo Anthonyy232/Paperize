@@ -61,8 +61,6 @@ fun WallpaperViewScreen(
     viewModel: WallpaperViewViewModel = hiltViewModel()
 ) {
     val zoomState = rememberZoomState()
-    val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
-    val shuffleEnabled by viewModel.shuffleEnabled.collectAsStateWithLifecycle()
     var showApplyDialog by rememberSaveable { mutableStateOf(false) }
     var continueFromHere by rememberSaveable { mutableStateOf(false) }
 
@@ -102,7 +100,9 @@ fun WallpaperViewScreen(
                 }
             )
         },
-        bottomBar = {
+        bottomBar = bar@{
+            if (!viewModel.showApply) return@bar
+            val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
             BottomAppBar(
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
@@ -151,6 +151,7 @@ fun WallpaperViewScreen(
     }
 
     if (showApplyDialog) {
+        val shuffleEnabled by viewModel.shuffleEnabled.collectAsStateWithLifecycle()
         AlertDialog(
             onDismissRequest = { showApplyDialog = false },
             title = { Text(stringResource(R.string.set_wallpaper)) },

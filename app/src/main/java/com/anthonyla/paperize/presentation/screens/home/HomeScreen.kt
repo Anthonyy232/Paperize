@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.presentation.common.components.SnackbarMessageEffect
 import com.anthonyla.paperize.presentation.common.startFirstAvailable
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
@@ -72,6 +73,7 @@ fun HomeScreen(
     animate: Boolean,
     onNavigateToSettings: () -> Unit,
     onNavigateToAlbum: (String) -> Unit,
+    onNavigateToWallpaperView: (Wallpaper) -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
@@ -158,6 +160,7 @@ fun HomeScreen(
                                 onChangeWallpaperNow = viewModel::changeWallpaperNow,
                                 homeWallpaper = currentHomeWallpaper,
                                 lockWallpaper = currentLockWallpaper,
+                                onNavigateToWallpaperView = onNavigateToWallpaperView,
                                 onRemoveWallpaper = viewModel::removeCurrentWallpaper
                             )
                         }
