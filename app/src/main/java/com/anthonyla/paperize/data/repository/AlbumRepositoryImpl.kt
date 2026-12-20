@@ -50,6 +50,8 @@ class AlbumRepositoryImpl @Inject constructor(
     override fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>> =
         albumDao.getAlbumSummariesFlow()
 
+    override suspend fun singleFolderId(albumId: String) = albumDao.singleFolderId(albumId)
+
     override fun albumContents(albumId: String, sort: SortOption) =
         albumDao.getAlbumWithDetailsFlow(albumId).map { row ->
             AlbumContents(

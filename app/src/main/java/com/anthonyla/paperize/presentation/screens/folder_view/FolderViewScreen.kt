@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.presentation.screens.folder_view
 
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ private const val REMOVED_HEADER_KEY = "removed"
 fun FolderViewScreen(
     onNavigateBack: () -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
+    onOpenAlbum: (() -> Unit)? = null,
     viewModel: FolderViewViewModel = hiltViewModel()
 ) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()
@@ -66,6 +68,11 @@ fun FolderViewScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             BackTopAppBar(title = folder?.displayName ?: "", onNavigateBack = onNavigateBack) {
+                if (onOpenAlbum != null) {
+                    IconButton(onClick = onOpenAlbum) {
+                        Icon(Icons.Default.Folder, contentDescription = stringResource(R.string.open_album))
+                    }
+                }
                 IconButton(onClick = {
                     wallpapers.retry()
                     removedWallpapers.retry()

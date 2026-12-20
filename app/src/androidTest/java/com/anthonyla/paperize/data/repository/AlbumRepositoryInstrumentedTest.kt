@@ -50,6 +50,19 @@ class AlbumRepositoryInstrumentedTest {
 
     @After fun close() = db.close()
 
+    @Test fun shortcutOnlyOpensTheSoleFolderWithoutLooseImages() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "A", null))
+        assertNull(albums.singleFolderId("album"))
+        albums.addFolderToAlbum(testFolder("one", "album")) { _, _ -> }
+        assertEquals("one", albums.singleFolderId("album"))
+        addImages(listOf(testWallpaper("loose", "album", "uri")))
+        assertNull(albums.singleFolderId("album"))
+        albums.removeWallpaper("loose")
+        assertEquals("one", albums.singleFolderId("album"))
+        albums.addFolderToAlbum(testFolder("two", "album").copy(uri = "other")) { _, _ -> }
+        assertNull(albums.singleFolderId("album"))
+    }
+
     @Test fun concurrentAlbumCreationRejectsCaseVariants() = runBlocking {
         val requests = listOf("Été", "ÉTÉ").map { async { albums.createAlbum(it) } }
         assertEquals(1, requests.count { it.await() })

@@ -24,6 +24,16 @@ interface AlbumDao {
     """)
     fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>>
 
+    @Query("""
+        SELECT MIN(id) FROM (SELECT id, albumId FROM folders WHERE albumId = :albumId LIMIT 2)
+        GROUP BY albumId
+        HAVING COUNT(*) = 1 AND NOT EXISTS (
+            SELECT 1 FROM wallpapers INDEXED BY index_wallpapers_folderId_addedAt_displayOrder
+            WHERE folderId IS NULL AND albumId = :albumId
+        )
+    """)
+    suspend fun singleFolderId(albumId: String): String?
+
     @Transaction
     @Query("""
         SELECT a.*, CASE WHEN EXISTS(SELECT 1 FROM folders WHERE albumId = :albumId)

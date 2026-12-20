@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.presentation
 
+import androidx.navigation.toRoute
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -109,14 +110,17 @@ fun NavigationGraph(
             NotificationPermissionScreen(onContinue = finishOnboarding)
         }
 
-        composable<HomeRoute> {
+        composable<HomeRoute> { home ->
             HomeScreen(
                 animate = animate,
                 onNavigateToSettings = {
                     navController.navigate(SettingsRoute)
                 },
-                onNavigateToAlbum = { albumId ->
-                    navController.navigate(AlbumRoute(albumId))
+                onNavigateToAlbum = { albumId, folderId ->
+                    if (navController.currentBackStackEntry == home) {
+                        if (folderId == null) navController.navigate(AlbumRoute(albumId))
+                        else navController.navigate(FolderRoute(folderId, albumId))
+                    }
                 },
                 onNavigateToWallpaperView = { viewWallpaper(it, showApply = false) }
             )
@@ -133,7 +137,11 @@ fun NavigationGraph(
         }
 
         composable<FolderRoute> {
+            val parent = it.toRoute<FolderRoute>().parentAlbumId
             FolderViewScreen(
+                onOpenAlbum = parent?.let { albumId ->
+                    { navController.navigate(AlbumRoute(albumId)) { popUpTo<FolderRoute> { inclusive = true } } }
+                },
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToWallpaperView = ::viewWallpaper
             )

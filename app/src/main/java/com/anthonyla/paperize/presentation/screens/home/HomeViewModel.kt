@@ -70,6 +70,8 @@ class HomeViewModel @Inject constructor(
         _showLiveWallpaperPrompt.value = false
     }
 
+    suspend fun singleFolderId(albumId: String) = albumRepository.singleFolderId(albumId)
+
     suspend fun createAlbum(name: String): Int? = runCatchingCancellable { albumRepository.createAlbum(name) }.fold(
         onSuccess = { created -> if (created) null else R.string.album_name_exists_error },
         onFailure = { R.string.album_create_failed }

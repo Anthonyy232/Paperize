@@ -72,7 +72,7 @@ private val homeTabs = listOf(
 fun HomeScreen(
     animate: Boolean,
     onNavigateToSettings: () -> Unit,
-    onNavigateToAlbum: (String) -> Unit,
+    onNavigateToAlbum: (String, String?) -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -167,7 +167,11 @@ fun HomeScreen(
                     }
                     else -> LibraryScreen(
                         albums = albums,
-                        onNavigateToAlbum = onNavigateToAlbum,
+                        onNavigateToAlbum = { albumId ->
+                            coroutineScope.launch {
+                                onNavigateToAlbum(albumId, viewModel.singleFolderId(albumId))
+                            }
+                        },
                         onCreateAlbum = viewModel::createAlbum
                     )
                 }

@@ -20,6 +20,8 @@ interface AlbumRepository {
 
     fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>>
 
+    suspend fun singleFolderId(albumId: String): String?
+
     fun albumContents(albumId: String, sort: SortOption): Flow<AlbumContents>
 
     suspend fun getDirectWallpaperIds(albumId: String): Set<String>
