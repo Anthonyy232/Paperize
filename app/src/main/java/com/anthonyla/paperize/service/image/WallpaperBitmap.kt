@@ -49,14 +49,15 @@ fun retrieveBitmap(
     height: Int,
     scaling: ScalingType,
     preserveSourceOverflow: Boolean,
-    blurFitBackground: Boolean
+    blurFitBackground: Boolean,
+    horizontalBias: Float = 0.5f
 ): Bitmap? {
     var cropped = false
     val bitmap = decodeBitmap(context.contentResolver, wallpaperUri, width, height, scaling, allowUpscaling = true) { decodedWidth, decodedHeight ->
         if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
             (decodedWidth > width || decodedHeight > height)
         ) {
-            val cropX = (decodedWidth - width) / 2
+            val cropX = ((decodedWidth - width) * horizontalBias.coerceIn(0f, 1f)).toInt()
             val cropY = (decodedHeight - height) / 2
             crop = Rect(cropX, cropY, cropX + width, cropY + height)
         } else if (scaling == ScalingType.NONE) {

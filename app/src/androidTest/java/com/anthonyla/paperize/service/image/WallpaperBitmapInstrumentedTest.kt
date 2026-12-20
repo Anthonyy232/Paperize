@@ -187,6 +187,8 @@ class WallpaperBitmapInstrumentedTest {
     @Test
     fun staticFillCentersTheCropUnlessHomeScrollingKeepsTheFullWidth() {
         val source = mutableBitmap(400, 200, Color.RED)
+        source.setPixel(0, 100, Color.YELLOW)
+        source.setPixel(399, 100, Color.CYAN)
         source.setPixel(150, 100, Color.GREEN)
         source.setPixel(249, 100, Color.BLUE)
         val uri = Uri.fromFile(createPng(source))
@@ -198,6 +200,13 @@ class WallpaperBitmapInstrumentedTest {
         assertEquals(Color.GREEN, centered.getPixel(0, 100))
         assertEquals(Color.BLUE, centered.getPixel(99, 100))
         centered.recycle()
+
+        val left = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, 0f))
+        val right = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, 1f))
+        assertEquals(Color.YELLOW, left.getPixel(0, 100))
+        assertEquals(Color.CYAN, right.getPixel(99, 100))
+        left.recycle()
+        right.recycle()
 
         val scrolling = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, true, false))
         assertEquals(400, scrolling.width)

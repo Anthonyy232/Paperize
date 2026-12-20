@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.data.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.anthonyla.paperize.data.database.dao.AlbumDao
@@ -28,7 +29,8 @@ import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
         WallpaperCurrentEntity::class,
         ExcludedWallpaperEntity::class
     ],
-    version = 1
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)]
 )
 abstract class PaperizeDatabase : RoomDatabase() {
     abstract fun albumDao(): AlbumDao

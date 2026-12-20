@@ -5,6 +5,8 @@ import com.anthonyla.paperize.domain.model.Wallpaper
 import kotlinx.coroutines.flow.Flow
 
 interface WallpaperRepository {
+    suspend fun setHorizontalBias(wallpaperId: String, bias: Float)
+
     suspend fun getWallpaperById(wallpaperId: String): Wallpaper?
 
     suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper?

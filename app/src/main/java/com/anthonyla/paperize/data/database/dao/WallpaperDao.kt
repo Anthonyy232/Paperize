@@ -88,6 +88,9 @@ interface WallpaperDao {
     """)
     suspend fun getAlbumCoverUri(albumId: String): String?
 
+    @Query("UPDATE wallpapers SET horizontalBias = :bias WHERE id = :wallpaperId")
+    suspend fun setHorizontalBias(wallpaperId: String, bias: Float)
+
     @Query("SELECT * FROM wallpapers WHERE id = :wallpaperId")
     suspend fun getWallpaperById(wallpaperId: String): WallpaperEntity?
 

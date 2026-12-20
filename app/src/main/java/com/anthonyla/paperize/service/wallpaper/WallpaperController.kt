@@ -100,6 +100,23 @@ class WallpaperController @Inject constructor(
         }
     }
 
+    suspend fun refreshSharedFraming(
+        wallpaper: Wallpaper,
+        applied: ScreenType,
+        settings: ScheduleSettings
+    ): WallpaperChangeOutcome? {
+        val other = when (applied) {
+            ScreenType.HOME -> StaticScreen.LOCK
+            ScreenType.LOCK -> StaticScreen.HOME
+            else -> return null
+        }
+        if (other == StaticScreen.HOME && settings.scrollsHome) return null
+        if (settings.albumId(other.screenType) != wallpaper.albumId) return null
+        if (prepare.current(wallpaper.albumId, other)?.id != wallpaper.id) return null
+        val target = listOf(other)
+        return attempt(target) { applyBitmap(renderOrThrow(wallpaper, other, settings), target, settings) }
+    }
+
     suspend fun reapply(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome {
         val screens = screen.staticScreens
         val current = screens.associateWith { target ->

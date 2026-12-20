@@ -100,7 +100,7 @@ class ScreenStateInstrumentedTest {
                 "wallpaperId" to "id", "wallpaperUri" to "content://test/image",
                 "wallpaperName" to "sunset.jpg", "showApply" to false
             )),
-            settings, unused()
+            settings, unused(), unused()
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
@@ -113,7 +113,7 @@ class ScreenStateInstrumentedTest {
     @Test fun viewerOffersNothingUntilTheModeLoads() {
         val viewModel = WallpaperViewViewModel(
             SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-            settings, unused()
+            settings, unused(), unused()
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
@@ -304,5 +304,5 @@ class ScreenStateInstrumentedTest {
     }
 }
 
-private inline fun <reified T> unused(): T =
+internal inline fun <reified T> unused(): T =
     Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error(method.name) } as T

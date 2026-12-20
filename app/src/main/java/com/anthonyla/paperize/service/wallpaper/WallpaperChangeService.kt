@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.service.wallpaper
 
+import com.anthonyla.paperize.core.ScalingType
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -50,7 +51,9 @@ class WallpaperChangeService : Service() {
                     when (action) {
                         ACTION_CHANGE_WALLPAPER -> controller.changeWallpaper(screen)
                         ACTION_APPLY_SPECIFIC_WALLPAPER -> controller.applySpecificWallpaper(
-                            intent.getStringExtra(EXTRA_WALLPAPER_ID)!!, screen!!, intent.getBooleanExtra(EXTRA_START_SEQUENCE, false)
+                            intent.getStringExtra(EXTRA_WALLPAPER_ID)!!, screen!!,
+                            intent.getBooleanExtra(EXTRA_START_SEQUENCE, false),
+                            intent.getFloatExtra(EXTRA_HORIZONTAL_BIAS, Float.NaN).takeIf { it in 0f..1f }
                         )
                         ACTION_REAPPLY_EFFECTS -> controller.reapplyEffects(screen ?: ScreenType.BOTH)
                     }
@@ -74,12 +77,25 @@ class WallpaperChangeService : Service() {
         }
     }
 
-    private suspend fun WallpaperController.applySpecificWallpaper(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) {
+    private suspend fun WallpaperController.applySpecificWallpaper(
+        wallpaperId: String,
+        screen: ScreenType,
+        startSequenceHere: Boolean,
+        horizontalBias: Float?
+    ) {
         val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
-        val outcome = applySpecific(
-            wallpaper, screen, settingsRepository.getScheduleSettings(), startSequenceHere
-        )
-        if (outcome.changed) coordinator.resetAfterManualChange(screen)
+        val settings = settingsRepository.getScheduleSettings()
+        val adjusted = if (horizontalBias != null && settings.scalingType == ScalingType.FILL &&
+            !(screen == ScreenType.HOME && settings.scrollsHome) && horizontalBias != wallpaper.horizontalBias
+        ) wallpaper.copy(horizontalBias = horizontalBias) else wallpaper
+        val outcome = applySpecific(adjusted, screen, settings, startSequenceHere)
+        if (outcome.changed) {
+            coordinator.resetAfterManualChange(screen)
+            if (adjusted !== wallpaper && !outcome.failed) {
+                wallpaperRepository.setHorizontalBias(wallpaperId, adjusted.horizontalBias)
+                refreshSharedFraming(adjusted, screen, settings)?.let { report(it) }
+            }
+        }
         report(outcome)
     }
 
@@ -141,6 +157,7 @@ class WallpaperChangeService : Service() {
         private const val ACTION_REAPPLY_EFFECTS = "com.anthonyla.paperize.ACTION_REAPPLY_EFFECTS"
         private const val EXTRA_SCREEN_TYPE = "screen_type"
         private const val EXTRA_WALLPAPER_ID = "wallpaper_id"
+        private const val EXTRA_HORIZONTAL_BIAS = "horizontal_bias"
         private const val EXTRA_START_SEQUENCE = "start_sequence_here"
         private const val NOTIFICATION_ID = 1
         private const val ERROR_NOTIFICATION_ID = 2
@@ -156,11 +173,13 @@ class WallpaperChangeService : Service() {
             context: Context,
             wallpaperId: String,
             screen: ScreenType,
-            startSequenceHere: Boolean
+            startSequenceHere: Boolean,
+            horizontalBias: Float?
         ) = start(context, ACTION_APPLY_SPECIFIC_WALLPAPER) {
             putExtra(EXTRA_WALLPAPER_ID, wallpaperId)
             putExtra(EXTRA_SCREEN_TYPE, screen.name)
             putExtra(EXTRA_START_SEQUENCE, startSequenceHere)
+            if (horizontalBias != null) putExtra(EXTRA_HORIZONTAL_BIAS, horizontalBias)
         }
 
         fun reapplyEffects(context: Context, screen: ScreenType) =

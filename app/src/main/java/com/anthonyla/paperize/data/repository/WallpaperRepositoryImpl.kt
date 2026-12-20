@@ -24,6 +24,9 @@ class WallpaperRepositoryImpl @Inject constructor(
     private val wallpaperQueueDao = database.wallpaperQueueDao()
     private val wallpaperCurrentDao = database.wallpaperCurrentDao()
 
+    override suspend fun setHorizontalBias(wallpaperId: String, bias: Float) =
+        wallpaperDao.setHorizontalBias(wallpaperId, bias)
+
     override suspend fun getWallpaperById(wallpaperId: String): Wallpaper? =
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
 

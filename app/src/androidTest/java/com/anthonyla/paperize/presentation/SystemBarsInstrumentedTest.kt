@@ -73,7 +73,7 @@ class SystemBarsInstrumentedTest {
 
     private fun viewModel() = WallpaperViewViewModel(
         SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-        settings, AndroidWallpaperActions(context)
+        settings, AndroidWallpaperActions(context), unused()
     )
 
     @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {

@@ -26,7 +26,7 @@ class WallpaperRenderer @Inject constructor(
         val keepOverflow = home && settings.scrollsHome
         val size = getDeviceScreenSize(context)
         var bitmap = retrieveBitmap(context, wallpaper.uri.toUri(), size.width, size.height, scaling,
-            keepOverflow, settings.blurFitBackground) ?: return@withContext null
+            keepOverflow, settings.blurFitBackground, wallpaper.horizontalBias) ?: return@withContext null
         try {
             val processed = processBitmap(bitmap, effects)
             if (processed !== bitmap) bitmap.recycle()
