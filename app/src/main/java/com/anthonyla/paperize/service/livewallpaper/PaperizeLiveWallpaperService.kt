@@ -105,11 +105,11 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             }
         }
 
-        private suspend fun openWallpaper(reason: Reason, failures: Int): LiveSelection? {
+        private suspend fun openWallpaper(reason: Reason, sampleIndex: Int?): LiveSelection? {
             if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return LiveSelection(EmptyImageLoader)
             val settings = settingsRepository.getScheduleSettings()
             return try {
-                wallpaperPreparer.selectLive(settings, reason, isPreview, failures) {
+                wallpaperPreparer.selectLive(settings, reason, isPreview, sampleIndex) {
                     ContentUriImageLoader.open(contentResolver, it.uri.toUri())
                 }
             } catch (_: EmptyAlbumException) {
@@ -232,18 +232,18 @@ internal suspend fun WallpaperPreparer.selectLive(
     settings: ScheduleSettings,
     reason: Reason,
     preview: Boolean,
-    failures: Int = 0,
+    sampleIndex: Int? = null,
     open: suspend (Wallpaper) -> ImageLoader?
 ): LiveSelection? {
     val albumId = settings.liveAlbumId ?: return LiveSelection(EmptyImageLoader)
     if (preview || reason == Reason.RESTORE) {
-        if (failures == 0) current(albumId, ScreenType.LIVE)?.let { wallpaper ->
+        if (sampleIndex == null) current(albumId, ScreenType.LIVE)?.let { wallpaper ->
             open(wallpaper)?.let { return LiveSelection(it) }
         }
         if (preview || !settings.enableChanger) {
-            for (index in failures until MAX_WALLPAPER_LOAD_RETRIES) {
+            for (index in (sampleIndex ?: 0) until MAX_WALLPAPER_LOAD_RETRIES) {
                 val sample = sampleWallpaper(albumId, index) ?: break
-                open(sample)?.let { return LiveSelection(it) }
+                open(sample)?.let { return LiveSelection(it, nextSampleIndex = index + 1) }
             }
             return LiveSelection(EmptyImageLoader)
         }

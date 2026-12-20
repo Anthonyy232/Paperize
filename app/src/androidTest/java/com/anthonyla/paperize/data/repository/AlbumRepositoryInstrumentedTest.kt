@@ -84,7 +84,11 @@ class AlbumRepositoryInstrumentedTest {
             }
 
             override suspend fun scanFolder(uri: String, onProgress: (Int) -> Unit): List<SourceImage> =
-                if (uri.endsWith("empty")) emptyList() else listOf(SourceImage("$uri/image", "1.jpg", 1))
+                when {
+                    uri.endsWith("empty") -> emptyList()
+                    uri.endsWith("blocked") -> throw SecurityException("No access")
+                    else -> listOf(SourceImage("$uri/image", "1.jpg", 1))
+                }
         }
         return ImportWallpapersUseCase(source, AlbumRepositoryImpl(source, db))
     }
@@ -102,9 +106,20 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals(setOf("A", "B"), imported.map { it.name }.toSet())
         assertEquals(3, albums.getAlbumIds().size)
         for (album in imported) {
-            assertTrue(albums.containsFolder(album.id, "content://test/tree/${album.name}"))
+            val standalone = "content://test/tree/" + album.name
+            assertEquals("$tree/document/" + album.name, albums.matchingFolderUri(album.id, standalone))
+            assertFalse(imports.addFolder(album.id, standalone, {}, { _, _ -> }))
+            assertEquals(listOf(tree), grants)
             assertEquals(1, album.wallpaperCount)
         }
+    }
+
+    @Test fun unreadableChildReportsFailureAfterImportingAccessibleSiblings() = runBlocking {
+        val imports = bulkImporter("A", "blocked", "C")
+        val result = runCatching { imports.addSubfolders(imports.newSubfolders(tree), {}, { _, _ -> }) }
+        assertTrue(result.exceptionOrNull() is SecurityException)
+        assertEquals(setOf("A", "C"), albums.getAlbumSummariesFlow().first().map { it.name }.toSet())
+        assertEquals(listOf(tree), grants)
     }
 
     @Test fun cancellingFirstSaveRollsBackAlbumWithoutTakingPermission() = runBlocking {
@@ -156,14 +171,14 @@ class AlbumRepositoryInstrumentedTest {
     }
 
     @Test fun sortedPlaybackMatchesLibraryAndPreservesSkipsRestoresAndWraparound() = runBlocking {
-        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-        addImages(listOf("b", "c", "a", "d").mapIndexed { i, name ->
-            testWallpaper(name, "album", "content://$name").copy(
-                fileName = "$name.jpg", addedAt = (i % 2).toLong(), dateModified = (3 - i).toLong()
-            )
-        })
         for (order in SortOption.entries) {
-            db.wallpaperQueueDao().clearAllQueues()
+            db.clearAllTables()
+            db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+            addImages(listOf("b", "c", "a", "d").mapIndexed { i, name ->
+                testWallpaper(name, "album", "content://$name").copy(
+                    fileName = "$name.jpg", addedAt = (i % 2).toLong(), dateModified = (3 - i).toLong()
+                )
+            })
             val expected = when (order) {
                 SortOption.NAME_ASC -> listOf("a", "b", "c", "d")
                 SortOption.NAME_DESC -> listOf("d", "c", "b", "a")

@@ -53,8 +53,7 @@ class WallpaperControllerTest {
         coVerifyOrder {
             manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK)
             repository.setCurrentWallpaper("album", ScreenType.HOME, "image")
-            repository.setCurrentWallpaper("album", ScreenType.LOCK, "image")
-            repository.removeWallpaperFromQueue("album", ScreenType.LOCK, "image", PlaybackOrder.Album)
+            repository.startSequenceAfter("album", ScreenType.LOCK, "image", PlaybackOrder.Album)
             bitmap.recycle()
         }
         coVerify(exactly = 0) { repository.removeWallpaperFromQueue("album", ScreenType.HOME, any(), any()) }

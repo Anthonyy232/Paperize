@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.domain.usecase
 
+import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.newLibraryId
 import com.anthonyla.paperize.domain.repository.AlbumRepository
@@ -32,9 +33,13 @@ class ImportWallpapersUseCase @Inject constructor(
         onScanning: (Int) -> Unit,
         onSaving: (Int, Int) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        documents.retainReadPermission(uri)
-        if (albumRepository.containsFolder(albumId, uri)) return@withContext false
+        val existing = albumRepository.matchingFolderUri(albumId, uri)
+        if (existing != null) {
+            if (existing == uri) documents.retainReadPermission(uri)
+            return@withContext false
+        }
         val source = documents.readFolder(uri, onScanning)
+        documents.retainReadPermission(uri)
         albumRepository.addFolderToAlbum(source.toFolder(albumId, uri), onSaving)
     }
 
@@ -48,13 +53,17 @@ class ImportWallpapersUseCase @Inject constructor(
         onSaving: (Int, Int) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
         var added = false
+        var scanFailure: Throwable? = null
         for (child in plan.children) {
             onScanning(0)
-            val images = documents.scanFolder(child.uri, onScanning)
+            val images = runCatchingCancellable { documents.scanFolder(child.uri, onScanning) }
+                .onFailure { if (scanFailure == null) scanFailure = it }
+                .getOrNull() ?: continue
             if (images.isEmpty()) continue
             val folder = SourceFolder(child.name, images).toFolder(newLibraryId(), child.uri)
             if (plan.save(folder, onSaving)) added = true
         }
+        scanFailure?.let { throw it }
         added
     }
 

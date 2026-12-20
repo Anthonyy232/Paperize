@@ -153,6 +153,9 @@ interface WallpaperQueueDao {
     @Query("UPDATE wallpaper_queue SET screenType = :remaining WHERE albumId = :albumId AND screenType = 'BOTH'")
     suspend fun keepSharedQueueFor(albumId: String, remaining: ScreenType)
 
+    @Query("DELETE FROM queue_policy WHERE albumId = :albumId AND screenType = :screenType")
+    suspend fun clearPolicy(albumId: String, screenType: ScreenType)
+
     @Query("DELETE FROM queue_policy WHERE albumId = :albumId")
     suspend fun clearAlbumPolicies(albumId: String)
 

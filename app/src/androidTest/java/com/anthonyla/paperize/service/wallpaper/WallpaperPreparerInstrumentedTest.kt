@@ -12,6 +12,7 @@ import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
 import com.anthonyla.paperize.domain.model.PlaybackOrder
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.testWallpaper
 import kotlinx.coroutines.flow.first
@@ -73,6 +74,22 @@ class WallpaperPreparerInstrumentedTest {
         applyHome(StaticScreen.HOME)
         assertEquals("3", applyHome(StaticScreen.HOME))
         assertEquals(listOf("1", "2", "3"), List(3) { applyHome(StaticScreen.HOME) })
+    }
+
+    @Test fun independentRotationContinuesAfterTheLastSynchronizedImageWithoutBuildingTwoSortedQueues() = runBlocking {
+        insertOrderedWallpapers(5)
+        val order = PlaybackOrder.Sorted(SortOption.NAME_ASC)
+        for (screen in StaticScreen.entries) {
+            preparer.completeSpecific("album", screen, "2", PlaybackOrder.Album, startSequenceHere = true)
+        }
+        val next = checkNotNull(wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, order))
+        assertEquals("3", next.id)
+        val applied = prepared(next, shuffle = false).copy(order = order)
+        StaticScreen.entries.forEach { preparer.complete(applied, it) }
+        assertEquals(emptyList<String>(), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
+        for (screen in StaticScreen.entries) {
+            assertEquals("4", wallpapers.getAndDequeueWallpaper("album", screen.screenType, order)?.id)
+        }
     }
 
     @Test fun shuffledBothScreenChangesNeverQueueTheJustAppliedWallpaper() = runBlocking {

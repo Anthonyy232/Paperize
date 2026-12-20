@@ -218,6 +218,11 @@ class LibraryBenchmark {
                             assertEquals(images[1].id, rotation.getAndDequeueWallpaper(albumId, screen, ascending)?.id)
                         }
                     }
+                    measureWork("sorted-synchronized") {
+                        val home = checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, ascending))
+                        rotation.startSequenceAfter(albumId, ScreenType.LOCK, home.id, ascending)
+                    }
+                    assertEquals(null, db.wallpaperQueueDao().getFirstQueuePosition(albumId, ScreenType.LOCK))
                     measureWork("manual-skip") {
                         db.wallpaperQueueDao().clearAllQueues()
                         rotation.removeWallpaperFromQueue(albumId, ScreenType.HOME, images[size / 2].id, PlaybackOrder.Album)

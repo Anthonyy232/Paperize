@@ -38,7 +38,7 @@ interface AlbumRepository {
 
     suspend fun getFolderSummary(folderId: String): FolderSummary?
 
-    suspend fun containsFolder(albumId: String, uri: String): Boolean
+    suspend fun matchingFolderUri(albumId: String, uri: String): String?
 
     suspend fun newDirectUris(albumId: String, uris: List<String>): Set<String>
 

@@ -89,7 +89,9 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(ids[0], next(LIVE))
         assertEquals(0, itemCount())
         db.wallpaperQueueDao().clearAllQueues()
-        assertEquals(ids[0], next(LOCK))
+        assertEquals(ids[0], next(HOME))
+        assertEquals(ids[5], db.wallpaperCurrentDao().currentId("album", LOCK))
+        assertEquals(ids[6], next(LOCK))
     }
 
     @Test fun removingOutOfOrderAndRestoringAcrossWrapNeverIntroducesDuplicates() = runBlocking {

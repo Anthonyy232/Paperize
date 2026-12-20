@@ -34,6 +34,19 @@ class LiveSelectionTest {
         confirmVerified(preparer)
     }
 
+    @Test fun corruptSavedImageDoesNotSkipTheFirstReadableSample() = runTest {
+        coEvery { preparer.current("a", ScreenType.LIVE) } returns current
+        val first = current.copy(id = "first")
+        coEvery { preparer.sampleWallpaper("a", 0) } returns first
+        val saved = checkNotNull(preparer.selectLive(settings, Reason.RESTORE, false) { loader })
+        val fallback = preparer.selectLive(settings, Reason.RESTORE, false, saved.nextSampleIndex) {
+            assertEquals(first, it)
+            loader
+        }
+        assertSame(loader, fallback?.loader)
+        assertEquals(1, fallback?.nextSampleIndex)
+    }
+
     @Test fun pausedRestoreFallsBackWithoutDequeuingWhenTheSavedFileCannotOpen() = runTest {
         coEvery { preparer.current("a", ScreenType.LIVE) } returns current
         coEvery { preparer.sampleWallpaper("a", 0) } returns current.copy(id = "sample")

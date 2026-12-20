@@ -80,7 +80,7 @@ class AlbumUiInstrumentedTest {
         compose.setContent {
             PaperizeTheme(DarkMode.LIGHT, false) {
                 CurrentWallpaperPreview(
-                    home, lock, animate = false,
+                    home, lock, ScheduleSettings(), animate = false,
                     onView = { viewed.add(it.id) },
                     onRemove = { removed.add(it.id) }
                 )

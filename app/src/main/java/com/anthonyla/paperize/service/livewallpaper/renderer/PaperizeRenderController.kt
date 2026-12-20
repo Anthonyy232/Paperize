@@ -18,13 +18,14 @@ import kotlin.time.Duration.Companion.seconds
 internal class LiveSelection(
     val loader: ImageLoader,
     val applied: (suspend () -> Unit)? = null,
-    val restore: (suspend () -> Unit)? = null
+    val restore: (suspend () -> Unit)? = null,
+    val nextSampleIndex: Int = 0
 )
 
 internal class PaperizeRenderController(
     private val queueWallpaper: (ImageLoader, Boolean) -> Unit,
     private val controllerScope: CoroutineScope,
-    private val openWallpaper: suspend (Reason, Int) -> LiveSelection?,
+    private val openWallpaper: suspend (Reason, Int?) -> LiveSelection?,
     private val cancelPending: (ImageLoader) -> Unit
 ) {
     var visible = false
@@ -55,6 +56,7 @@ internal class PaperizeRenderController(
     private var selectionJob: Job? = null
     private var queued: LiveSelection? = null
     private var decodeFailures = 0
+    private var sampleIndex: Int? = null
     private var retryJob: Job? = null
     private var retryDelay = FIRST_RETRY_DELAY
 
@@ -68,6 +70,7 @@ internal class PaperizeRenderController(
         } else {
             cancelPending(loader)
             if (pending == null && ++decodeFailures < MAX_WALLPAPER_LOAD_RETRIES) {
+                sampleIndex = selection.nextSampleIndex
                 retryLater(if (currentReason == Reason.RESTORE && rotationEnabled) Reason.AUTOMATIC else currentReason)
             }
         }
@@ -98,7 +101,7 @@ internal class PaperizeRenderController(
         selectionJob = controllerScope.launch {
             try {
                 runCatchingCancellable {
-                    val selection = openWallpaper(reason, decodeFailures)
+                    val selection = openWallpaper(reason, sampleIndex)
                     if (selection == null) {
                         if (isActive && pending == null) retryLater(reason)
                     } else if (isActive && pending == null) {
@@ -123,10 +126,12 @@ internal class PaperizeRenderController(
     private fun resetRetries() {
         retryJob?.cancel()
         decodeFailures = 0
+        sampleIndex = null
         retryDelay = FIRST_RETRY_DELAY
     }
 
     private fun retryLater(reason: Reason) {
+        currentReason = reason
         retryJob = controllerScope.launch {
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(MAX_RETRY_DELAY)

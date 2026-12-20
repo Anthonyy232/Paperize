@@ -135,9 +135,9 @@ class AlbumRepositoryImpl @Inject constructor(
     override suspend fun getFolderSummary(folderId: String): FolderSummary? =
         folderDao.getFolderById(folderId)
 
-    override suspend fun containsFolder(albumId: String, uri: String): Boolean {
+    override suspend fun matchingFolderUri(albumId: String, uri: String): String? {
         val key = documents.directoryKey(uri)
-        return folderDao.getFolderLocations(albumId).any { documents.directoryKey(it.uri) == key }
+        return folderDao.getFolderLocations(albumId).firstOrNull { documents.directoryKey(it.uri) == key }?.uri
     }
 
     override suspend fun newDirectUris(albumId: String, uris: List<String>) = withContext(Dispatchers.IO) {
@@ -242,7 +242,7 @@ class AlbumRepositoryImpl @Inject constructor(
     ): Boolean = database.withTransaction {
         val albumId = folder.albumId
         checkNotNull(albumDao.getAlbumById(albumId))
-        if (containsFolder(albumId, folder.uri)) return@withTransaction false
+        if (matchingFolderUri(albumId, folder.uri) != null) return@withTransaction false
         insertFolder(folder, onProgress)
         true
     }

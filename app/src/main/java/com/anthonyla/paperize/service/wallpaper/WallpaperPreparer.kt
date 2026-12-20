@@ -70,7 +70,7 @@ class WallpaperPreparer @Inject constructor(
         if (screen == prepared.screen && prepared.order != PlaybackOrder.Shuffle) {
             recordCurrent(wallpaper.albumId, screen.screenType, wallpaper.id)
         } else {
-            completeSpecific(wallpaper.albumId, screen, wallpaper.id, prepared.order)
+            completeSpecific(wallpaper.albumId, screen, wallpaper.id, prepared.order, startSequenceHere = true)
         }
     }
 
@@ -87,14 +87,13 @@ class WallpaperPreparer @Inject constructor(
         startSequenceHere: Boolean = false
     ) {
         val screenType = screen.screenType
-        if (!recordCurrent(albumId, screenType, wallpaperId)) return
-
         if (startSequenceHere && order != PlaybackOrder.Shuffle) {
             runCatchingCancellable { wallpaperRepository.startSequenceAfter(albumId, screenType, wallpaperId, order) }
                 .onFailure { Log.w(TAG, "Could not continue the sequence from the picked wallpaper", it) }
             return
         }
 
+        if (!recordCurrent(albumId, screenType, wallpaperId)) return
         runCatchingCancellable {
             wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId, order)
         }.onFailure { Log.w(TAG, "Queue sync failed; it will rebuild on the next change", it) }

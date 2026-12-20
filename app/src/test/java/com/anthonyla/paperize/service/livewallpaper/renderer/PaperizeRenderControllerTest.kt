@@ -169,6 +169,19 @@ class PaperizeRenderControllerTest {
         assertTrue(applied.isEmpty())
     }
 
+    @Test fun pausingCancelsAutomaticRetryAfterFailedRestoreEvenWhenResumedImmediately() = runTest {
+        val loader = mockk<ContentUriImageLoader>()
+        val controller = createController { loader }
+        controller.visible = true
+        controller.reload(Reason.RESTORE)
+        runCurrent()
+        controller.onDecodeResult(loader, false)
+        controller.rotationEnabled = false
+        controller.rotationEnabled = true
+        advanceTimeBy(2000)
+        assertEquals(1, uploads.size)
+    }
+
     @Test fun failedAutomaticLoaderIsRetiredBeforePause() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         val controller = createController { loader }

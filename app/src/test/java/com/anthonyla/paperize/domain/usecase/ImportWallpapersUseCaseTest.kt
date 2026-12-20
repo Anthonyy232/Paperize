@@ -29,7 +29,7 @@ class ImportWallpapersUseCaseTest {
 
     @Test fun `folder import keeps metadata and assigns membership`() = runTest {
         coEvery { documents.retainReadPermission("tree") } just Runs
-        coEvery { repository.containsFolder("album", "tree") } returns false
+        coEvery { repository.matchingFolderUri("album", "tree") } returns null
         coEvery { documents.readFolder("tree", any()) } returns SourceFolder("Photos", listOf(SourceImage("image", "photo.png", 42L)))
         coEvery { repository.addFolderToAlbum(any(), any()) } returns true
         assertTrue(useCase.addFolder("album", "tree", {}, { _, _ -> }))
@@ -43,7 +43,7 @@ class ImportWallpapersUseCaseTest {
 
     @Test fun `existing folder restores access without rescanning`() = runTest {
         coEvery { documents.retainReadPermission("tree") } just Runs
-        coEvery { repository.containsFolder("album", "tree") } returns true
+        coEvery { repository.matchingFolderUri("album", "tree") } returns "tree"
         assertFalse(useCase.addFolder("album", "tree", {}, { _, _ -> }))
         coVerify { documents.retainReadPermission("tree") }
         coVerify(exactly = 0) { documents.readFolder(any(), any()) }

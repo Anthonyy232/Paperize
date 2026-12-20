@@ -133,6 +133,7 @@ fun WallpaperScreen(
             CurrentWallpaperPreview(
                 homeWallpaper = homeWallpaper,
                 lockWallpaper = lockWallpaper,
+                settings = scheduleSettings,
                 animate = animate,
                 onView = onNavigateToWallpaperView,
                 onRemove = onRemoveWallpaper

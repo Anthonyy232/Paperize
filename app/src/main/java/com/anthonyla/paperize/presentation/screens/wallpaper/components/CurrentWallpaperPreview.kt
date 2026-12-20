@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.presentation.common.components.rememberThumbnailRequest
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
@@ -44,11 +47,13 @@ private const val PREVIEW_THUMBNAIL_HEIGHT = 1200
 fun CurrentWallpaperPreview(
     homeWallpaper: Wallpaper?,
     lockWallpaper: Wallpaper?,
+    settings: ScheduleSettings,
     animate: Boolean,
     onView: (Wallpaper) -> Unit,
     onRemove: (Wallpaper) -> Unit
 ) {
     if (homeWallpaper == null && lockWallpaper == null) return
+    val fill = settings.scalingType == ScalingType.FILL
     val windowSize = LocalWindowInfo.current.containerSize
 
     val screenAspectRatio = remember(windowSize) {
@@ -74,6 +79,7 @@ fun CurrentWallpaperPreview(
                 if (lockWallpaper != null) {
                     WallpaperPreviewBox(
                         wallpaperUri = lockWallpaper.uri,
+                        bias = if (fill) lockWallpaper.horizontalBias else 0.5f,
                         aspectRatio = screenAspectRatio,
                         label = stringResource(R.string.lock),
                         contentDescription = stringResource(R.string.content_desc_current_lock_wallpaper),
@@ -86,6 +92,7 @@ fun CurrentWallpaperPreview(
                 if (homeWallpaper != null) {
                     WallpaperPreviewBox(
                         wallpaperUri = homeWallpaper.uri,
+                        bias = if (fill && !settings.scrollsHome) homeWallpaper.horizontalBias else 0.5f,
                         aspectRatio = screenAspectRatio,
                         label = stringResource(R.string.home),
                         contentDescription = stringResource(R.string.content_desc_current_home_wallpaper),
@@ -103,6 +110,7 @@ fun CurrentWallpaperPreview(
 @Composable
 private fun WallpaperPreviewBox(
     wallpaperUri: String,
+    bias: Float,
     aspectRatio: Float,
     label: String,
     contentDescription: String,
@@ -128,6 +136,7 @@ private fun WallpaperPreviewBox(
                 model = rememberThumbnailRequest(wallpaperUri, PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT, animate),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
+                alignment = BiasAbsoluteAlignment(bias * 2 - 1, 0f),
                 modifier = Modifier.matchParentSize().clickable(onClick = onView)
             )
         }
