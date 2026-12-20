@@ -43,8 +43,8 @@ data class ScheduleSettings(
     }
 
     fun activeStaticTarget(home: Boolean = true, lock: Boolean = true): ScreenType? {
-        val applyHome = home && homeEnabled && homeAlbumId != null
-        val applyLock = lock && lockEnabled && lockAlbumId != null
+        val applyHome = home && albumId(ScreenType.HOME) != null
+        val applyLock = lock && albumId(ScreenType.LOCK) != null
         return when {
             applyHome && applyLock -> ScreenType.BOTH
             applyHome -> ScreenType.HOME
@@ -59,8 +59,8 @@ data class ScheduleSettings(
     fun isRotating(mode: WallpaperMode): Boolean = enableChanger && activeScreens(mode).isNotEmpty()
 
     fun albumId(screen: ScreenType): String? = when (screen) {
-        ScreenType.HOME, ScreenType.BOTH -> homeAlbumId
-        ScreenType.LOCK -> lockAlbumId
+        ScreenType.HOME, ScreenType.BOTH -> homeAlbumId.takeIf { homeEnabled }
+        ScreenType.LOCK -> lockAlbumId.takeIf { lockEnabled }
         ScreenType.LIVE -> liveAlbumId
     }
 

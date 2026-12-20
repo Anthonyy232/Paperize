@@ -58,11 +58,7 @@ class SettingsCoordinator @Inject constructor(
         lateinit var previous: ScheduleSettings
         val updated = settingsRepository.updateScheduleSettings { current ->
             previous = current
-            val edited = edit(current)
-            edited.copy(
-                homeAlbumId = edited.homeAlbumId.takeIf { edited.homeEnabled },
-                lockAlbumId = edited.lockAlbumId.takeIf { edited.lockEnabled }
-            ).stoppedIfIdle(mode)
+            edit(current).stoppedIfIdle(mode)
         }
         if (previous.shuffleEnabled != updated.shuffleEnabled) {
             runCatchingCancellable { wallpaperRepository.clearAllQueues() }

@@ -78,13 +78,19 @@ class SettingsCoordinatorTest {
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
-    @Test fun `turning off the only screen with an album stops rotation for good`() = runTest {
+    @Test fun `switching screens remembers each album without restarting rotation`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
         coordinator.updateScheduleSettings { it.copy(homeEnabled = false) }
-        assertEquals(ScheduleSettings(lockEnabled = true), stored)
+        assertEquals(ScheduleSettings(lockEnabled = true, homeAlbumId = "a"), stored)
+        assertEquals(null, stored.albumId(ScreenType.HOME))
         verify { scheduler.updateSchedules(stored, mode) }
 
         coordinator.selectAlbum(ScreenType.LOCK, "b")
+        coordinator.updateScheduleSettings { it.copy(homeEnabled = true, lockEnabled = false) }
+        assertEquals("a", stored.albumId(ScreenType.HOME))
+        assertEquals(null, stored.albumId(ScreenType.LOCK))
+        coordinator.updateScheduleSettings { it.copy(lockEnabled = true) }
+        assertEquals("b", stored.albumId(ScreenType.LOCK))
         assertFalse(stored.isRotating(mode))
         verify(exactly = 0) { actions.change(any()) }
     }
@@ -223,9 +229,9 @@ class SettingsCoordinatorTest {
         verify(exactly = 0) { actions.change(any()) }
     }
 
-    @Test fun `deleting the selected album clears it before deletion and stops rotation`() = runTest {
-        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "a")
-        val cleared = ScheduleSettings(homeEnabled = true, lockEnabled = true)
+    @Test fun `deleting an album clears active and disabled selections before deletion`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = false, homeAlbumId = "a", lockAlbumId = "a")
+        val cleared = ScheduleSettings(homeEnabled = true)
         coEvery { albums.deleteAlbum("a") } answers { assertEquals(cleared, stored) }
         coordinator.deleteAlbum("a")
         assertEquals(cleared, stored)
