@@ -28,7 +28,7 @@ interface AlbumDao {
         SELECT MIN(id) FROM (SELECT id, albumId FROM folders WHERE albumId = :albumId LIMIT 2)
         GROUP BY albumId
         HAVING COUNT(*) = 1 AND NOT EXISTS (
-            SELECT 1 FROM wallpapers INDEXED BY index_wallpapers_folderId_addedAt_displayOrder
+            SELECT 1 FROM wallpapers INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder
             WHERE folderId IS NULL AND albumId = :albumId
         )
     """)
@@ -37,7 +37,7 @@ interface AlbumDao {
     @Transaction
     @Query("""
         SELECT a.*, CASE WHEN EXISTS(SELECT 1 FROM folders WHERE albumId = :albumId)
-            THEN (SELECT COUNT(*) FROM wallpapers INDEXED BY index_wallpapers_folderId_addedAt_displayOrder
+            THEN (SELECT COUNT(*) FROM wallpapers INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder
                   WHERE albumId = :albumId AND folderId IS NULL)
             ELSE (SELECT COUNT(*) FROM wallpapers WHERE albumId = :albumId)
         END AS directCount

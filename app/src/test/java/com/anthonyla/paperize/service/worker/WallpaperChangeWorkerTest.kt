@@ -7,6 +7,7 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason.AUTOMATIC
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeLock
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeOutcome
 import com.anthonyla.paperize.service.wallpaper.WallpaperController
@@ -28,30 +29,30 @@ class WallpaperChangeWorkerTest {
             assertEquals(Result.success(), worker(screen, ScheduleSettings()).doWork())
         }
         assertEquals(Result.success(), worker(ScreenType.HOME, settings.copy(enableChanger = false)).doWork())
-        coVerify(exactly = 0) { controller.change(any(), any()) }
+        coVerify(exactly = 0) { controller.change(any(), any(), any()) }
     }
 
     @Test fun `a replaced schedule cannot advance another screen or the visible live timer`() = runTest {
         assertEquals(Result.success(), worker(ScreenType.BOTH, settings).doWork())
         val live = ScheduleSettings(enableChanger = true, liveAlbumId = "a", liveIntervalMinutes = 5)
         assertEquals(Result.success(), worker(ScreenType.LIVE, live, WallpaperMode.LIVE).doWork())
-        coVerify(exactly = 0) { controller.change(any(), any()) }
+        coVerify(exactly = 0) { controller.change(any(), any(), any()) }
     }
 
     @Test fun `only the shared job can advance a synchronized pair`() = runTest {
         val paired = settings.copy(lockEnabled = true, lockAlbumId = settings.homeAlbumId)
-        coEvery { controller.change(ScreenType.BOTH, paired) } returns WallpaperChangeOutcome(changed = true)
+        coEvery { controller.change(ScreenType.BOTH, paired, AUTOMATIC) } returns WallpaperChangeOutcome(changed = true)
         for (screen in ScreenType.entries) {
             assertEquals(Result.success(), worker(screen, paired).doWork())
         }
-        coVerify(exactly = 1) { controller.change(ScreenType.BOTH, paired) }
+        coVerify(exactly = 1) { controller.change(ScreenType.BOTH, paired, AUTOMATIC) }
     }
 
     @Test fun `an active live schedule runs at the periodic work minimum`() = runTest {
         val live = ScheduleSettings(enableChanger = true, liveAlbumId = "a", liveIntervalMinutes = 15)
-        coEvery { controller.change(ScreenType.LIVE, live) } returns WallpaperChangeOutcome(changed = true)
+        coEvery { controller.change(ScreenType.LIVE, live, AUTOMATIC) } returns WallpaperChangeOutcome(changed = true)
         assertEquals(Result.success(), worker(ScreenType.LIVE, live, WallpaperMode.LIVE).doWork())
-        coVerify(exactly = 1) { controller.change(ScreenType.LIVE, live) }
+        coVerify(exactly = 1) { controller.change(ScreenType.LIVE, live, AUTOMATIC) }
     }
 
     @Test fun `an album found empty by a scheduled change is deselected`() = runTest {
@@ -72,9 +73,9 @@ class WallpaperChangeWorkerTest {
     }
 
     private suspend fun resultOf(outcome: WallpaperChangeOutcome, attempt: Int = 0): Result {
-        coEvery { controller.change(ScreenType.HOME, settings) } returns outcome
+        coEvery { controller.change(ScreenType.HOME, settings, AUTOMATIC) } returns outcome
         val result = worker(ScreenType.HOME, settings, attempt = attempt).doWork()
-        coVerify(exactly = 1) { controller.change(ScreenType.HOME, settings) }
+        coVerify(exactly = 1) { controller.change(ScreenType.HOME, settings, AUTOMATIC) }
         return result
     }
 

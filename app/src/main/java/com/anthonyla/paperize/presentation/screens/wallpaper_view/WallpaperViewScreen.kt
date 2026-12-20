@@ -62,6 +62,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
@@ -79,7 +80,10 @@ fun WallpaperViewScreen(
 ) {
     val zoomState = rememberZoomState()
     var showApplyDialog by rememberSaveable { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<Painter?>(null) }
+    var imageState by remember(viewModel.wallpaperUri) {
+        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+    }
+    val unavailable = imageState is AsyncImagePainter.State.Error
 
     LightBarIconsWhileResumed(themeColors = MaterialTheme.colorScheme)
 
@@ -127,6 +131,7 @@ fun WallpaperViewScreen(
                     when (wallpaperMode) {
                         WallpaperMode.STATIC -> Button(
                             onClick = { showApplyDialog = true },
+                            enabled = !unavailable,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = AppSpacing.large)
@@ -157,22 +162,26 @@ fun WallpaperViewScreen(
                     .padding(padding)
                     .zoomable(zoomState)
             ) {
-                AsyncImage(
-                    model = viewModel.wallpaperUri.toUri(),
-                    onSuccess = { preview = it.painter },
-                    contentDescription = viewModel.wallpaperName,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (unavailable) {
+                    Text(stringResource(R.string.wallpaper_not_found), color = Color.White)
+                } else {
+                    AsyncImage(
+                        model = viewModel.wallpaperUri.toUri(),
+                        onState = { imageState = it },
+                        contentDescription = viewModel.wallpaperName,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }
 
-    if (showApplyDialog) {
+    if (showApplyDialog && !unavailable) {
         val schedule by viewModel.schedule.collectAsStateWithLifecycle()
         var continueFromHere by rememberSaveable { mutableStateOf(false) }
         var bias by rememberSaveable { mutableStateOf<Float?>(null) }
-        val image = preview
+        val image = (imageState as? AsyncImagePainter.State.Success)?.painter
         AlertDialog(
             onDismissRequest = { showApplyDialog = false },
             title = { Text(stringResource(R.string.set_wallpaper)) },

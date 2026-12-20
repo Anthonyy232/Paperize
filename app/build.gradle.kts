@@ -32,6 +32,8 @@ android {
         sourceSets.getByName(it).kotlin.directories.add("$projectDir/src/sharedTest/java")
     }
 
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+
     defaultConfig {
         applicationId = "com.anthonyla.paperize"
         minSdk = 31
@@ -139,6 +141,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.exifinterface)
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(platform(libs.androidx.compose.bom))

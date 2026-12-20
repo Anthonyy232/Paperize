@@ -3,7 +3,7 @@ package com.anthonyla.paperize.domain.usecase
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.newLibraryId
 import com.anthonyla.paperize.domain.repository.AlbumRepository
-import com.anthonyla.paperize.domain.source.ChildDirectory
+import com.anthonyla.paperize.domain.repository.FolderAlbumPlan
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.SourceFolder
 import javax.inject.Inject
@@ -38,24 +38,22 @@ class ImportWallpapersUseCase @Inject constructor(
         albumRepository.addFolderToAlbum(source.toFolder(albumId, uri), onSaving)
     }
 
-    suspend fun newSubfolders(uri: String): List<ChildDirectory> = withContext(Dispatchers.IO) {
-        documents.retainReadPermission(uri)
-        val known = albumRepository.getAllFolders().mapTo(hashSetOf()) { documents.directoryKey(it.uri) }
-        documents.childDirectories(uri).filter { it.name.isNotBlank() && known.add(documents.directoryKey(it.uri)) }
+    suspend fun newSubfolders(uri: String): FolderAlbumPlan = withContext(Dispatchers.IO) {
+        albumRepository.planFolderAlbums(uri, documents.childDirectories(uri))
     }
 
     suspend fun addSubfolders(
-        children: List<ChildDirectory>,
+        plan: FolderAlbumPlan,
         onScanning: (Int) -> Unit,
         onSaving: (Int, Int) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
         var added = false
-        for (child in children) {
+        for (child in plan.children) {
             onScanning(0)
-            val source = documents.readFolder(child.uri, onScanning)
-            if (source.images.isEmpty()) continue
-            val folder = source.copy(name = child.name).toFolder(newLibraryId(), child.uri)
-            if (albumRepository.createFolderAlbum(folder, onSaving)) added = true
+            val images = documents.scanFolder(child.uri, onScanning)
+            if (images.isEmpty()) continue
+            val folder = SourceFolder(child.name, images).toFolder(newLibraryId(), child.uri)
+            if (plan.save(folder, onSaving)) added = true
         }
         added
     }

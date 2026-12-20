@@ -13,6 +13,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,14 +32,7 @@ class RotationTileService : TileService() {
         super.onStartListening()
         listening?.cancel()
         listening = scope.launch {
-            combine(settings.getScheduleSettingsFlow(), settings.getWallpaperModeFlow()) { schedule, mode ->
-                when {
-                    schedule.activeScreens(mode).isEmpty() -> Tile.STATE_UNAVAILABLE
-                    mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive() -> Tile.STATE_UNAVAILABLE
-                    schedule.enableChanger -> Tile.STATE_ACTIVE
-                    else -> Tile.STATE_INACTIVE
-                }
-            }.distinctUntilChanged().catch { error ->
+            settings.rotationTileStates(actions).catch { error ->
                 Log.e("RotationTile", "Could not read rotation settings", error)
                 emit(Tile.STATE_UNAVAILABLE)
             }.collect { state ->
@@ -70,3 +64,13 @@ class RotationTileService : TileService() {
         super.onDestroy()
     }
 }
+
+internal fun SettingsRepository.rotationTileStates(actions: WallpaperActions): Flow<Int> =
+    combine(getScheduleSettingsFlow(), getWallpaperModeFlow()) { schedule, mode ->
+        when {
+            schedule.activeScreens(mode).isEmpty() -> Tile.STATE_UNAVAILABLE
+            mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive() -> Tile.STATE_UNAVAILABLE
+            schedule.enableChanger -> Tile.STATE_ACTIVE
+            else -> Tile.STATE_INACTIVE
+        }
+    }.distinctUntilChanged()

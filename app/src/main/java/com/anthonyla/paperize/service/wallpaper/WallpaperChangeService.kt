@@ -13,12 +13,10 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -34,7 +32,6 @@ class WallpaperChangeService : Service() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var coordinator: SettingsCoordinator
     @Inject lateinit var wallpaperChangeLock: WallpaperChangeLock
-    @Inject lateinit var wallpaperRepository: WallpaperRepository
 
     // In start order, or a later start's stopSelf cancels an earlier one that has not run yet.
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -83,19 +80,10 @@ class WallpaperChangeService : Service() {
         startSequenceHere: Boolean,
         horizontalBias: Float?
     ) {
-        val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
-        val settings = settingsRepository.getScheduleSettings()
-        val adjusted = if (horizontalBias != null && settings.scalingType == ScalingType.FILL &&
-            !(screen == ScreenType.HOME && settings.scrollsHome) && horizontalBias != wallpaper.horizontalBias
-        ) wallpaper.copy(horizontalBias = horizontalBias) else wallpaper
-        val outcome = applySpecific(adjusted, screen, settings, startSequenceHere)
-        if (outcome.changed) {
-            coordinator.resetAfterManualChange(screen)
-            if (adjusted !== wallpaper && !outcome.failed) {
-                wallpaperRepository.setHorizontalBias(wallpaperId, adjusted.horizontalBias)
-                refreshSharedFraming(adjusted, screen, settings)?.let { report(it) }
-            }
-        }
+        val outcome = applySpecific(
+            wallpaperId, screen, settingsRepository.getScheduleSettings(), startSequenceHere, horizontalBias
+        ) ?: return showError(R.string.wallpaper_not_found)
+        if (outcome.changed) coordinator.resetAfterManualChange(screen)
         report(outcome)
     }
 

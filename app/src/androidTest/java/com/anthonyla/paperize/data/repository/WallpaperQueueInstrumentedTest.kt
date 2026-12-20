@@ -11,6 +11,8 @@ import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.dao.NEXT_QUEUED_WALLPAPER
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
+import com.anthonyla.paperize.domain.model.PlaybackOrder
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.testWallpaper
 import java.util.UUID
 import kotlin.random.Random
@@ -33,7 +35,7 @@ class WallpaperQueueInstrumentedTest {
     @Before fun setUp() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         db.wallpaperDao().insertWallpapers(ids.mapIndexed { index, id ->
-            testWallpaper(id, "album", "content://$id", displayOrder = index / 2).toEntity()
+            testWallpaper(id, "album", "content://$id", displayOrder = index / 2).copy(fileName = id).toEntity()
         }.reversed())
     }
 
@@ -44,11 +46,22 @@ class WallpaperQueueInstrumentedTest {
 
     private suspend fun pending(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
     private suspend fun next(screen: ScreenType, shuffle: Boolean = false) =
-        checkNotNull(repository.getAndDequeueWallpaper("album", screen, shuffle)).id
+        checkNotNull(repository.getAndDequeueWallpaper("album", screen, if (shuffle) PlaybackOrder.Shuffle else PlaybackOrder.Album)).id
 
     private fun itemCount() = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM wallpaper_queue").use {
         it.moveToFirst()
         it.getInt(0)
+    }
+
+    @Test fun removedAlbumsAreEmptyAndInvalidatedQueuesResumeAfterTheAppliedImage() = runBlocking {
+        val order = PlaybackOrder.Sorted(SortOption.NAME_ASC)
+        val first = repository.getAndDequeueWallpaper("album", HOME, order)!!
+        repository.setCurrentWallpaper("album", HOME, first.id)
+        db.wallpaperQueueDao().clearAlbumQueues("album")
+        repository.restoreWallpaperToQueueFront("album", HOME, first.id, order)
+        assertEquals(ids[1], repository.getAndDequeueWallpaper("album", HOME, order)?.id)
+        db.openHelper.writableDatabase.execSQL("DELETE FROM albums WHERE id = 'album'")
+        assertEquals(null, repository.getAndDequeueWallpaper("album", HOME, order))
     }
 
     @Test fun readingTheNextSharedItemDoesNotSortTheRemainingQueue() {
@@ -75,16 +88,16 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(ids[6], next(LOCK))
         assertEquals(ids[0], next(LIVE))
         assertEquals(0, itemCount())
-        repository.clearAllQueues()
+        db.wallpaperQueueDao().clearAllQueues()
         assertEquals(ids[0], next(LOCK))
     }
 
     @Test fun removingOutOfOrderAndRestoringAcrossWrapNeverIntroducesDuplicates() = runBlocking {
-        repository.removeWallpaperFromQueue("album", HOME, ids[1], false)
+        repository.removeWallpaperFromQueue("album", HOME, ids[1], PlaybackOrder.Album)
         assertEquals(0, itemCount())
         assertEquals(ids - ids[1], pending(HOME))
         assertEquals(ids[0], next(HOME))
-        repository.removeWallpaperFromQueue("album", HOME, ids[3], false)
+        repository.removeWallpaperFromQueue("album", HOME, ids[3], PlaybackOrder.Album)
         assertEquals(ids.drop(2) - ids[3], pending(HOME))
         repository.startSequenceAfter("album", HOME, ids[7])
         assertEquals(ids[8], next(HOME))
@@ -115,7 +128,7 @@ class WallpaperQueueInstrumentedTest {
                     expected.add(0, id)
                 }
                 3, 4, 5 -> {
-                    repository.removeWallpaperFromQueue("album", HOME, id, false)
+                    repository.removeWallpaperFromQueue("album", HOME, id, PlaybackOrder.Album)
                     if (expected.isEmpty()) expected.addAll(ids)
                     expected.remove(id)
                 }
@@ -133,17 +146,24 @@ class WallpaperQueueInstrumentedTest {
         }
     }
 
-    @Test fun shufflingAfterAnOrderedPickPreservesRestoresAndSkipsOnTheOtherScreen() = runBlocking {
-        repository.startSequenceAfter("album", LOCK, ids[1])
-        repository.removeWallpaperFromQueue("album", LOCK, ids[4], false)
-        repository.restoreWallpaperToQueueFront("album", LOCK, ids[8])
-        val prefix = listOf(ids[8]) + (ids.subList(2, 8) - ids[4])
+    @Test fun orderChangesResumeEachScreenAfterReopenAndDiscardStaleRestores() = runBlocking {
+        next(HOME, shuffle = true)
+        repository.setCurrentWallpaper("album", HOME, ids[5])
+        repository.setCurrentWallpaper("album", LOCK, ids[3])
+        db.close()
+        db = openDatabase()
+        repository = WallpaperRepositoryImpl(db)
+        val descending = PlaybackOrder.Sorted(SortOption.NAME_DESC)
+        suspend fun sorted(screen: ScreenType) = repository.getAndDequeueWallpaper("album", screen, descending)?.id
+        assertEquals(ids[4], sorted(HOME))
+        repository.restoreWallpaperToQueueFront("album", HOME, ids[8], PlaybackOrder.Shuffle)
+        assertEquals(ids[3], sorted(HOME))
+        assertEquals(ids[2], sorted(LOCK))
+        assertEquals(ids[6], next(HOME))
+        assertEquals(ids[1], sorted(LOCK))
         val first = next(HOME, shuffle = true)
-        val order = listOf(first) + pending(HOME)
-        assertEquals(prefix, pending(LOCK))
-        assertEquals(prefix, order.take(prefix.size))
-        assertEquals(ids.sorted(), order.sorted())
-        assertEquals(prefix, List(prefix.size) { next(LOCK) })
+        assertEquals(ids.sorted(), (listOf(first) + pending(HOME)).sorted())
+        assertEquals(first, next(LOCK, shuffle = true))
     }
 
     @Test fun aFasterScreenReusesTheOtherScreensRemainingOrderAcrossCycles() = runBlocking {
@@ -174,10 +194,10 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(first, order.first())
         assertEquals(ids.size, itemCount())
         assertEquals(order[1], next(HOME, shuffle = true))
-        repository.removeWallpaperFromQueue("album", LOCK, order[3], true)
+        repository.removeWallpaperFromQueue("album", LOCK, order[3], PlaybackOrder.Shuffle)
         assertEquals(order.drop(2), pending(HOME))
         assertEquals(order - order[3], pending(LOCK))
-        repository.restoreWallpaperToQueueFront("album", HOME, order[4])
+        repository.restoreWallpaperToQueueFront("album", HOME, order[4], PlaybackOrder.Shuffle)
         assertEquals(listOf(order[4]) + (order.drop(2) - order[4]), pending(HOME))
         assertEquals(order - order[3], pending(LOCK))
         repository.startSequenceAfter("album", HOME, ids[3])

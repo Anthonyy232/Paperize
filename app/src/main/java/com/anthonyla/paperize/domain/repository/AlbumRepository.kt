@@ -6,6 +6,7 @@ import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.FolderSummary
 import com.anthonyla.paperize.domain.model.SortOption
+import com.anthonyla.paperize.domain.source.ChildDirectory
 import com.anthonyla.paperize.domain.source.SourceImage
 import kotlinx.coroutines.flow.Flow
 
@@ -14,6 +15,11 @@ class WallpaperPages(val count: Int, val load: suspend (offset: Int, limit: Int)
 class AlbumContents(val album: Album?, val wallpapers: WallpaperPages)
 
 class FolderContents(val folder: FolderSummary?, val wallpapers: WallpaperPages, val removed: WallpaperPages)
+
+class FolderAlbumPlan(
+    val children: List<ChildDirectory>,
+    val save: suspend (Folder, (Int, Int) -> Unit) -> Boolean
+)
 
 interface AlbumRepository {
     suspend fun getAlbumIds(): List<String>
@@ -36,7 +42,7 @@ interface AlbumRepository {
 
     suspend fun newDirectUris(albumId: String, uris: List<String>): Set<String>
 
-    suspend fun createFolderAlbum(folder: Folder, onSaving: (Int, Int) -> Unit): Boolean
+    suspend fun planFolderAlbums(parentUri: String, children: List<ChildDirectory>): FolderAlbumPlan
 
     suspend fun createAlbum(name: String): Boolean
 

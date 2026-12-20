@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.StaticScreen
+import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
@@ -35,7 +36,7 @@ class WallpaperControllerTest {
     private val repository = mockk<WallpaperRepository>(relaxed = true)
     private val renderer = mockk<WallpaperRenderer>()
     private val controller = WallpaperController(
-        manager, WallpaperPreparer(repository, renderer), LiveWallpaperReload()
+        manager, WallpaperPreparer(repository, renderer), repository, LiveWallpaperReload()
     )
     private val settings =
         ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album", lockAlbumId = "album")
@@ -53,7 +54,7 @@ class WallpaperControllerTest {
             manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK)
             repository.setCurrentWallpaper("album", ScreenType.HOME, "image")
             repository.setCurrentWallpaper("album", ScreenType.LOCK, "image")
-            repository.removeWallpaperFromQueue("album", ScreenType.LOCK, "image", false)
+            repository.removeWallpaperFromQueue("album", ScreenType.LOCK, "image", PlaybackOrder.Album)
             bitmap.recycle()
         }
         coVerify(exactly = 0) { repository.removeWallpaperFromQueue("album", ScreenType.HOME, any(), any()) }
@@ -139,7 +140,7 @@ class WallpaperControllerTest {
 
     @Test fun `a single decode serves home before applying lock effects and uses the supplied shuffle setting`() = runTest {
         val given = settings.copy(shuffleEnabled = true, lockEffects = WallpaperEffects(enableDarken = true, darkenPercentage = 40))
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, true) } returns image
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Shuffle) } returns image
         coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
         every { manager.setBitmap(any(), null, true, any()) } returns 1
         mockkStatic(::processBitmap) {
@@ -156,12 +157,12 @@ class WallpaperControllerTest {
             }
         }
         coVerify(exactly = 1) { renderer.render(any(), any(), any()) }
-        coVerify(exactly = 0) { repository.removeWallpaperFromQueue(any(), any(), any(), false) }
+        coVerify(exactly = 0) { repository.removeWallpaperFromQueue(any(), any(), any(), PlaybackOrder.Album) }
     }
 
     @Test fun `lock rejection after an in-place effect leaves home committed and releases the image once`() = runTest {
         val given = settings.copy(lockEffects = WallpaperEffects(enableDarken = true, darkenPercentage = 20))
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, false) } returns image
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Album) } returns image
         coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
         every { manager.setBitmap(bitmap, null, true, FLAG_LOCK) } returns 0
@@ -177,14 +178,16 @@ class WallpaperControllerTest {
 
     @Test fun `manual lock application remains independent of a rejected home write`() = runTest {
         val given = settings.copy(lockEffects = WallpaperEffects(enableBlur = true, blurPercentage = 25))
-        coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
+        coEvery { repository.getWallpaperById(image.id) } returns image
+        coEvery { renderer.render(image.copy(horizontalBias = 1f), StaticScreen.HOME, given) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 0
         every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
         mockkStatic(::processBitmap) {
             every { processBitmap(bitmap, given.lockEffects) } returns lockBitmap
-            val outcome = controller.applySpecific(image, ScreenType.BOTH, given, startSequenceHere = false)
+            val outcome = controller.applySpecific(image.id, ScreenType.BOTH, given, startSequenceHere = false, horizontalBias = 1f)
             assertEquals(WallpaperChangeOutcome(changed = true, failed = true), outcome)
         }
+        coVerify(exactly = 0) { repository.setHorizontalBias(any(), any()) }
         coVerify(exactly = 0) { repository.setCurrentWallpaper("album", ScreenType.HOME, any()) }
         coVerify(exactly = 1) { repository.setCurrentWallpaper("album", ScreenType.LOCK, "image") }
         verify(exactly = 1) { bitmap.recycle(); lockBitmap.recycle() }
@@ -192,7 +195,7 @@ class WallpaperControllerTest {
 
     @Test fun `cancellation between screens releases the shared source without starting lock effects`() = runTest {
         val given = settings.copy(lockEffects = WallpaperEffects(enableBlur = true, blurPercentage = 25))
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, false) } returns image
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Album) } returns image
         coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
         lateinit var change: Job
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } answers { change.cancel(); 1 }
@@ -216,23 +219,65 @@ class WallpaperControllerTest {
         verify { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM); manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) }
     }
 
+    @Test fun `reframing home leaves lock untouched even when album history matches`() = runTest {
+        coEvery { repository.getWallpaperById(image.id) } returns image
+        every { repository.getCurrentWallpaperFlow("album", ScreenType.LOCK) } returns flowOf(image)
+        coEvery { renderer.render(image.copy(horizontalBias = 0f), StaticScreen.HOME, settings) } returns bitmap
+        every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
+
+        val outcome = controller.applySpecific(image.id, ScreenType.HOME, settings, startSequenceHere = false, horizontalBias = 0f)
+
+        assertEquals(WallpaperChangeOutcome(changed = true), outcome)
+        coVerifyOrder {
+            manager.setBitmap(bitmap, null, true, FLAG_SYSTEM)
+            repository.setHorizontalBias(image.id, 0f)
+        }
+        coVerify(exactly = 0) { renderer.render(any(), StaticScreen.LOCK, any()) }
+        verify(exactly = 1) { manager.setBitmap(any(), null, true, any()) }
+    }
+
+    @Test fun `framing persistence failure still reports a successful platform change`() = runTest {
+        coEvery { repository.getWallpaperById(image.id) } returns image
+        coEvery { renderer.render(image.copy(horizontalBias = 1f), StaticScreen.LOCK, settings) } returns bitmap
+        every { manager.setBitmap(bitmap, null, true, FLAG_LOCK) } returns 1
+        coEvery { repository.setHorizontalBias(image.id, 1f) } throws IOException("Write failed")
+
+        val outcome = controller.applySpecific(image.id, ScreenType.LOCK, settings, startSequenceHere = false, horizontalBias = 1f)
+
+        assertEquals(WallpaperChangeOutcome(changed = true, failed = true), outcome)
+    }
+
+    @Test fun `scrolling home ignores framing chosen for lock`() = runTest {
+        val scrolling = settings.copy(homeScrollingEnabled = true)
+        coEvery { repository.getWallpaperById(image.id) } returns image
+        coEvery { renderer.render(image, StaticScreen.HOME, scrolling) } returns bitmap
+        every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
+
+        val outcome = controller.applySpecific(image.id, ScreenType.HOME, scrolling, startSequenceHere = false, horizontalBias = 1f)
+
+        assertEquals(WallpaperChangeOutcome(changed = true), outcome)
+        coVerify(exactly = 0) { repository.setHorizontalBias(any(), any()) }
+    }
+
     @Test fun `specific selection commits both screens without advancing a queue`() = runTest {
+        coEvery { repository.getWallpaperById(image.id) } returns image
         coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
-        controller.applySpecific(image, ScreenType.BOTH, settings, startSequenceHere = false)
+        controller.applySpecific(image.id, ScreenType.BOTH, settings, startSequenceHere = false)
         coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), any(), any()) }
         coVerify { repository.setCurrentWallpaper("album", ScreenType.HOME, "image") }
         coVerify { repository.setCurrentWallpaper("album", ScreenType.LOCK, "image") }
-        coVerify(exactly = 0) { repository.startSequenceAfter(any(), any(), any()) }
+        coVerify(exactly = 0) { repository.startSequenceAfter(any(), any(), any(), any()) }
         verify { bitmap.recycle() }
     }
 
     @Test fun `specific selection can continue the sequence on both screens`() = runTest {
+        coEvery { repository.getWallpaperById(image.id) } returns image
         coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
-        controller.applySpecific(image, ScreenType.BOTH, settings, startSequenceHere = true)
-        coVerify { repository.startSequenceAfter("album", ScreenType.HOME, "image") }
-        coVerify { repository.startSequenceAfter("album", ScreenType.LOCK, "image") }
+        controller.applySpecific(image.id, ScreenType.BOTH, settings, startSequenceHere = true)
+        coVerify { repository.startSequenceAfter("album", ScreenType.HOME, "image", PlaybackOrder.Album) }
+        coVerify { repository.startSequenceAfter("album", ScreenType.LOCK, "image", PlaybackOrder.Album) }
     }
 
     @Test fun `matching current images share a reapply even with inactive effects and scrolling preferences`() = runTest {

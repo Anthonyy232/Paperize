@@ -8,27 +8,30 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
+import com.anthonyla.paperize.data.database.entities.QueuePolicy
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.di.AppModule
 import com.anthonyla.paperize.domain.model.AlbumSummary
+import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.source.ChildDirectory
 import com.anthonyla.paperize.domain.source.DocumentSource
-import com.anthonyla.paperize.domain.source.SourceFolder
 import com.anthonyla.paperize.domain.source.SourceImage
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.testFolder
 import com.anthonyla.paperize.testWallpaper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -66,23 +69,35 @@ class AlbumRepositoryInstrumentedTest {
         assertNull(albums.singleFolderId("album"))
     }
 
-    @Test fun bulkImportSkipsEmptyExistingAndDuplicateFolders() = runBlocking {
-        val tree = "content://test/tree/root"
+    private val tree = "content://test/tree/root"
+    private val grants = mutableListOf<String>()
+
+    private fun bulkImporter(vararg names: String, onGrant: () -> Unit = {}): ImportWallpapersUseCase {
         val source = object : DocumentSource by documents {
-            override suspend fun retainReadPermission(uri: String) = assertEquals(tree, uri)
-            override suspend fun childDirectories(uri: String) = listOf("A", "B", "empty", "same").map {
+            override fun retainReadPermission(uri: String) {
+                grants.add(uri)
+                onGrant()
+            }
+
+            override suspend fun childDirectories(uri: String) = names.map {
                 ChildDirectory("$tree/document/$it", it)
             }
 
-            override suspend fun readFolder(uri: String, onProgress: (Int) -> Unit): SourceFolder {
-                val images = if (uri.endsWith("empty")) emptyList() else listOf(SourceImage("$uri/image", "1.jpg", 1))
-                return SourceFolder("root", images)
-            }
+            override suspend fun scanFolder(uri: String, onProgress: (Int) -> Unit): List<SourceImage> =
+                if (uri.endsWith("empty")) emptyList() else listOf(SourceImage("$uri/image", "1.jpg", 1))
         }
+        return ImportWallpapersUseCase(source, AlbumRepositoryImpl(source, db))
+    }
+
+    @Test fun bulkImportSkipsEmptyExistingAndDuplicateFolders() = runBlocking {
         assertTrue(albums.createAlbum("SAME"))
-        val imports = ImportWallpapersUseCase(source, albums)
-        assertTrue(imports.addSubfolders(imports.newSubfolders(tree), {}, { _, _ -> }))
+        val imports = bulkImporter("A", "a", "B", "empty", "same")
+        val plan = imports.newSubfolders(tree)
+        assertEquals(listOf("A", "B", "empty"), plan.children.map { it.name })
+        assertTrue(grants.isEmpty())
+        assertTrue(imports.addSubfolders(plan, {}, { _, _ -> }))
         assertFalse(imports.addSubfolders(imports.newSubfolders(tree), {}, { _, _ -> }))
+        assertEquals(listOf(tree), grants)
         val imported = albums.getAlbumSummariesFlow().first().filter { it.wallpaperCount > 0 }
         assertEquals(setOf("A", "B"), imported.map { it.name }.toSet())
         assertEquals(3, albums.getAlbumIds().size)
@@ -90,6 +105,54 @@ class AlbumRepositoryInstrumentedTest {
             assertTrue(albums.containsFolder(album.id, "content://test/tree/${album.name}"))
             assertEquals(1, album.wallpaperCount)
         }
+    }
+
+    @Test fun cancellingFirstSaveRollsBackAlbumWithoutTakingPermission() = runBlocking {
+        val imports = bulkImporter("A")
+        val result = runCatching {
+            imports.addSubfolders(imports.newSubfolders(tree), {}) { _, _ -> throw CancellationException() }
+        }
+        assertTrue(result.exceptionOrNull() is CancellationException)
+        assertTrue(grants.isEmpty())
+        assertTrue(albums.getAlbumIds().isEmpty())
+    }
+
+    @Test fun cancellationAtGrantAcquisitionKeepsTheFirstCommittedAlbum() = runBlocking {
+        lateinit var job: Job
+        val imports = bulkImporter("A", "B") { job.cancel() }
+        val plan = imports.newSubfolders(tree)
+        job = launch { imports.addSubfolders(plan, {}, { _, _ -> }) }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(listOf(tree), grants)
+        assertEquals("A", albums.getAlbumSummariesFlow().first().single().name)
+    }
+
+    @Test fun cancelledImportKeepsOnlyCompletedAlbumsAndRetrySkipsThem() = runBlocking {
+        val imports = bulkImporter("A", "B", "C")
+        val plan = imports.newSubfolders(tree)
+        var scans = 0
+        val result = runCatching {
+            imports.addSubfolders(plan, { if (++scans == 2) throw CancellationException() }, { _, _ -> })
+        }
+        assertTrue(result.exceptionOrNull() is CancellationException)
+        assertEquals(listOf(tree), grants)
+        assertEquals("A", albums.getAlbumSummariesFlow().first().single().name)
+        val retry = imports.newSubfolders(tree)
+        assertEquals(listOf("B", "C"), retry.children.map { it.name })
+        assertTrue(imports.addSubfolders(retry, {}, { _, _ -> }))
+        assertEquals(3, albums.getAlbumIds().size)
+    }
+
+    @Test fun competingPreviewsRecheckCommittedFoldersWithoutRetainingAnotherGrant() = runBlocking {
+        val imports = bulkImporter("A")
+        val first = imports.newSubfolders(tree)
+        val second = imports.newSubfolders(tree)
+        assertTrue(grants.isEmpty())
+        assertTrue(imports.addSubfolders(first, {}, { _, _ -> }))
+        assertFalse(imports.addSubfolders(second, {}, { _, _ -> }))
+        assertEquals(listOf(tree), grants)
+        assertEquals(1, albums.getAlbumIds().size)
     }
 
     @Test fun sortedPlaybackMatchesLibraryAndPreservesSkipsRestoresAndWraparound() = runBlocking {
@@ -100,19 +163,27 @@ class AlbumRepositoryInstrumentedTest {
             )
         })
         for (order in SortOption.entries) {
-            wallpapers.clearAllQueues()
-            val expected = albums.albumContents("album", order).first().wallpapers.load(0, 4).map { it.id }
-            suspend fun next() = wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false, order)?.id
+            db.wallpaperQueueDao().clearAllQueues()
+            val expected = when (order) {
+                SortOption.NAME_ASC -> listOf("a", "b", "c", "d")
+                SortOption.NAME_DESC -> listOf("d", "c", "b", "a")
+                SortOption.DATE_ADDED_ASC -> listOf("b", "a", "c", "d")
+                SortOption.DATE_ADDED_DESC -> listOf("c", "d", "b", "a")
+                SortOption.DATE_MODIFIED_ASC -> listOf("d", "a", "c", "b")
+                SortOption.DATE_MODIFIED_DESC -> listOf("b", "c", "a", "d")
+            }
+            assertEquals(expected, albums.albumContents("album", order).first().wallpapers.load(0, 4).map { it.id })
+            suspend fun next() = wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Sorted(order))?.id
             assertEquals(expected.first(), next())
-            wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected[2], false, order)
+            wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected[2], PlaybackOrder.Sorted(order))
             assertEquals(expected[1], next())
-            wallpapers.restoreWallpaperToQueueFront("album", ScreenType.HOME, expected[1])
+            wallpapers.restoreWallpaperToQueueFront("album", ScreenType.HOME, expected[1], PlaybackOrder.Sorted(order))
             assertEquals(expected[1], next())
             assertEquals(expected.last(), next())
             assertEquals(expected.first(), next())
-            wallpapers.startSequenceAfter("album", ScreenType.HOME, expected[1], order)
+            wallpapers.startSequenceAfter("album", ScreenType.HOME, expected[1], PlaybackOrder.Sorted(order))
             assertEquals(expected[2], next())
-            assertEquals(expected.first(), wallpapers.getAndDequeueWallpaper("album", ScreenType.LIVE, false, order)?.id)
+            assertEquals(expected.first(), wallpapers.getAndDequeueWallpaper("album", ScreenType.LIVE, PlaybackOrder.Sorted(order))?.id)
         }
     }
 
@@ -342,13 +413,13 @@ class AlbumRepositoryInstrumentedTest {
         addImages((1..8).map {
             testWallpaper("image-$it", "album", uri = "content://image-$it")
         })
-        val home = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, true) }
-        val lock = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, true) }
+        val home = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Shuffle) }
+        val lock = async(Dispatchers.IO) { wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, PlaybackOrder.Shuffle) }
         assertEquals(home.await(), lock.await())
         val expected = db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME)
         assertEquals(7, expected.toSet().size)
         assertEquals(expected, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
-        wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected.first(), true)
+        wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected.first(), PlaybackOrder.Shuffle)
         assertEquals(expected.drop(1), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
     }
 
@@ -357,8 +428,9 @@ class AlbumRepositoryInstrumentedTest {
         addImages((1..4).map { testWallpaper("image-$it", "album", uri = "content://photo-$it") })
         val queue = db.wallpaperQueueDao()
         val remaining = listOf("image-3", "image-1")
+        queue.savePolicy(QueuePolicy("album", ScreenType.LOCK, "SHUFFLE"))
         remaining.asReversed().forEach { queue.restoreQueueItem("album", ScreenType.LOCK, it) }
-        assertEquals("image-3", wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, true)?.id)
+        assertEquals("image-3", wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Shuffle)?.id)
         val home = queue.getQueuedWallpaperIds("album", ScreenType.HOME)
         assertEquals("image-1", home.first())
         assertEquals(listOf("image-2", "image-4"), home.drop(1).sorted())
@@ -371,7 +443,7 @@ class AlbumRepositoryInstrumentedTest {
         db.wallpaperDao().insertWallpapers(images.map { (id, order) ->
             testWallpaper(id, "album", uri = "content://$id", displayOrder = order).toEntity()
         })
-        val ids = List(4) { wallpapers.getAndDequeueWallpaper("album", ScreenType.LIVE, false)?.id }
+        val ids = List(4) { wallpapers.getAndDequeueWallpaper("album", ScreenType.LIVE, PlaybackOrder.Album)?.id }
         assertEquals(listOf("z", "a", "c", "z"), ids)
         val queue = db.wallpaperQueueDao()
         wallpapers.startSequenceAfter("album", ScreenType.LIVE, "a")
@@ -384,18 +456,18 @@ class AlbumRepositoryInstrumentedTest {
 
     @Test fun dequeuingRefillsAClearedQueueAndFindsNothingOnlyInAnEmptyAlbum() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-        assertNull(wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false))
+        assertNull(wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Album))
         addImages(listOf(testWallpaper("image", "album")))
 
-        wallpapers.clearAllQueues()
-        assertEquals("image", wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)?.id)
+        db.wallpaperQueueDao().clearAllQueues()
+        assertEquals("image", wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Album)?.id)
     }
 
     @Test fun rescanningTheSameUrisPreservesIdentityAndQueueEvenIfOrderChanges() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val images = (1..3).map { testWallpaper("id-$it", "album", uri = "content://$it", folderId = "folder") }
         addFolder(images)
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Album)
         syncFolder(images)
         syncFolder(images.reversed())
         assertEquals(images.map { it.id }, db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
@@ -572,7 +644,7 @@ class AlbumRepositoryInstrumentedTest {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         addFolder((1..2).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") })
         albums.removeWallpaper("image-2")
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Album)
         wallpapers.setCurrentWallpaper("album", ScreenType.HOME, "image-1")
 
         albums.deleteAlbum("album")
@@ -624,8 +696,8 @@ class AlbumRepositoryInstrumentedTest {
     @Test fun aRemovedImageLeavesEveryQueueAndStopsBeingCurrent() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         addImages((1..3).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", displayOrder = it) })
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false)
-        wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, false)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Album)
+        wallpapers.getAndDequeueWallpaper("album", ScreenType.LOCK, PlaybackOrder.Album)
         wallpapers.setCurrentWallpaper("album", ScreenType.LOCK, "image-2")
 
         albums.removeWallpapersFromAlbum("album", listOf("image-2"))

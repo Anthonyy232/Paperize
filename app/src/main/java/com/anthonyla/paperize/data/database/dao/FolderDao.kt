@@ -21,6 +21,9 @@ interface FolderDao {
     @Query("SELECT * FROM folders")
     suspend fun getAllFolders(): List<FolderSummary>
 
+    @Query("SELECT uri FROM folders")
+    suspend fun getFolderUris(): List<String>
+
     @Query("SELECT id, uri FROM folders WHERE albumId = :albumId")
     suspend fun getFolderLocations(albumId: String): List<FolderLocation>
 

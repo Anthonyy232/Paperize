@@ -11,15 +11,20 @@ import android.view.SurfaceHolder
 import androidx.core.net.toUri
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.livewallpaper.gl.GLWallpaperService
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
 import com.anthonyla.paperize.service.livewallpaper.renderer.EmptyImageLoader
 import com.anthonyla.paperize.service.livewallpaper.renderer.ImageLoader
+import com.anthonyla.paperize.service.livewallpaper.renderer.LiveSelection
 import com.anthonyla.paperize.service.livewallpaper.renderer.PaperizeRenderController
 import com.anthonyla.paperize.service.livewallpaper.renderer.PaperizeWallpaperRenderer
 import com.anthonyla.paperize.service.wallpaper.EmptyAlbumException
 import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason
+import com.anthonyla.paperize.service.wallpaper.MAX_WALLPAPER_LOAD_RETRIES
 import com.anthonyla.paperize.service.wallpaper.WallpaperPreparer
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -73,13 +78,15 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             super.onCreate(surfaceHolder)
 
             renderer = PaperizeWallpaperRenderer(applicationContext, this)
-            renderController =
-                PaperizeRenderController(renderer::queueWallpaper, engineScope, ::openNextWallpaper)
+            renderController = PaperizeRenderController(
+                renderer::queueWallpaper, engineScope, ::openWallpaper,
+                cancelPending = renderer::cancelPending
+            )
 
             events = LiveWallpaperEvents(
                 applicationContext, ::setTouchEventsEnabled, ::setOffsetNotificationsEnabled,
                 doubleTap = {
-                    renderController.reloadCurrentArtwork()
+                    renderController.reload(Reason.MANUAL)
                     restartLiveIntervalTimer()
                 },
                 screenOff = ::handleScreenOff
@@ -90,28 +97,24 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
             observeSettings()
 
-            engineScope.launch {
+            if (!isPreview) engineScope.launch {
                 liveWallpaperReload.requests.collect {
-                    renderController.reloadCurrentArtwork()
+                    renderController.reload(it)
                     restartLiveIntervalTimer()
                 }
             }
         }
 
-        private suspend fun openNextWallpaper(): ImageLoader? {
-            if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return EmptyImageLoader
+        private suspend fun openWallpaper(reason: Reason, failures: Int): LiveSelection? {
+            if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return LiveSelection(EmptyImageLoader)
             val settings = settingsRepository.getScheduleSettings()
-            val albumId = settings.liveAlbumId ?: return EmptyImageLoader
-
             return try {
-                val loader = wallpaperPreparer.dequeueReadable(albumId, ScreenType.LIVE, settings.shuffleEnabled, settings.rotationOrder) { candidate ->
-                    ContentUriImageLoader.open(contentResolver, candidate.uri.toUri())
+                wallpaperPreparer.selectLive(settings, reason, isPreview, failures) {
+                    ContentUriImageLoader.open(contentResolver, it.uri.toUri())
                 }
-                if (loader == null) Log.w(TAG, "No readable wallpaper in album $albumId")
-                loader
             } catch (_: EmptyAlbumException) {
-                Log.w(TAG, "No wallpapers in album $albumId")
-                EmptyImageLoader
+                Log.w(TAG, "No wallpapers in album ${settings.liveAlbumId}")
+                LiveSelection(EmptyImageLoader)
             }
         }
 
@@ -129,8 +132,10 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                         restartLiveIntervalTimer()
                     }
 
-                    events.update(settings, mode)
+                    renderController.rotationEnabled = !isPreview && settings.isRotating(mode) && mode == WallpaperMode.LIVE
+                    events.update(settings, mode, isPreview)
                     if (mode != WallpaperMode.LIVE) {
+                        currentAlbumId = null
                         return@collect
                     }
 
@@ -143,7 +148,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
 
                     if (albumId != currentAlbumId) {
                         currentAlbumId = albumId
-                        renderController.reloadCurrentArtwork()
+                        renderController.reload(Reason.RESTORE)
                     }
                 }
             }
@@ -195,7 +200,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                 Log.d(TAG, "Screen turned back on before wallpaper hid - skipping change")
                 return@launch
             }
-            renderController.forceReloadCurrentArtwork()
+            renderController.reload(Reason.AUTOMATIC, skipCrossfade = true)
         }
 
         private fun restartLiveIntervalTimer() {
@@ -208,7 +213,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             liveIntervalJob = engineScope.launch {
                 while (isActive) {
                     delay(intervalMinutes.minutes)
-                    renderController.reloadCurrentArtwork()
+                    renderController.reload(Reason.AUTOMATIC)
                 }
             }
         }
@@ -220,5 +225,37 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         fun isActive(context: Context): Boolean =
             WallpaperManager.getInstance(context).wallpaperInfo?.component ==
                 ComponentName(context, PaperizeLiveWallpaperService::class.java)
+    }
+}
+
+internal suspend fun WallpaperPreparer.selectLive(
+    settings: ScheduleSettings,
+    reason: Reason,
+    preview: Boolean,
+    failures: Int = 0,
+    open: suspend (Wallpaper) -> ImageLoader?
+): LiveSelection? {
+    val albumId = settings.liveAlbumId ?: return LiveSelection(EmptyImageLoader)
+    if (preview || reason == Reason.RESTORE) {
+        if (failures == 0) current(albumId, ScreenType.LIVE)?.let { wallpaper ->
+            open(wallpaper)?.let { return LiveSelection(it) }
+        }
+        if (preview || !settings.enableChanger) {
+            for (index in failures until MAX_WALLPAPER_LOAD_RETRIES) {
+                val sample = sampleWallpaper(albumId, index) ?: break
+                open(sample)?.let { return LiveSelection(it) }
+            }
+            return LiveSelection(EmptyImageLoader)
+        }
+    }
+    if (reason == Reason.AUTOMATIC && !settings.enableChanger) return LiveSelection(EmptyImageLoader)
+    val order = settings.playbackOrder
+    return dequeueReadable(albumId, ScreenType.LIVE, order) { candidate ->
+        val loader = open(candidate) ?: return@dequeueReadable null
+        LiveSelection(
+            loader,
+            applied = { recordCurrent(albumId, ScreenType.LIVE, candidate.id) },
+            restore = { restoreToQueueFront(albumId, ScreenType.LIVE, candidate.id, order) }
+        )
     }
 }

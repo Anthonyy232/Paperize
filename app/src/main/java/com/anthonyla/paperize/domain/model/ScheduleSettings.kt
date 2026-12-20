@@ -34,6 +34,13 @@ data class ScheduleSettings(
     val liveParallaxIntensity: Int = 50,
     val adaptiveBrightness: Boolean = false
 ) {
+    val playbackOrder: PlaybackOrder
+        get() = when {
+            shuffleEnabled -> PlaybackOrder.Shuffle
+            rotationOrder != null -> PlaybackOrder.Sorted(rotationOrder)
+            else -> PlaybackOrder.Album
+        }
+
     fun activeScreens(mode: WallpaperMode): Set<ScreenType> {
         if (mode == WallpaperMode.LIVE) return if (liveAlbumId != null) setOf(ScreenType.LIVE) else emptySet()
         val target = activeStaticTarget() ?: return emptySet()

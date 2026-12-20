@@ -11,6 +11,7 @@ import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.presentation.common.ImportProgress
 import com.anthonyla.paperize.presentation.common.LibraryImport
 import com.anthonyla.paperize.presentation.common.launchBusy
 import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute

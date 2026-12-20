@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.data.database.entities.OrderedQueuePosition
+import com.anthonyla.paperize.data.database.entities.QueuePolicy
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
 
@@ -34,6 +35,12 @@ private const val ORDERED_TAIL = """
 
 @Dao
 interface WallpaperQueueDao {
+    @Query("SELECT policy FROM queue_policy WHERE albumId = :albumId AND screenType = :screenType")
+    suspend fun policy(albumId: String, screenType: ScreenType): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun savePolicy(policy: QueuePolicy)
+
     @Query(NEXT_QUEUED_WALLPAPER)
     suspend fun getNextWallpaperInQueue(albumId: String, screenType: ScreenType): WallpaperEntity?
 
@@ -49,8 +56,8 @@ interface WallpaperQueueDao {
     @Query("$ORDERED_TAIL ORDER BY displayOrder, id LIMIT 1")
     suspend fun getNextOrderedWallpaper(albumId: String, screenType: ScreenType): WallpaperEntity?
 
-    @Query("SELECT * FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id LIMIT 1")
-    suspend fun getFirstWallpaper(albumId: String): WallpaperEntity?
+    @Query("SELECT * FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id LIMIT 1 OFFSET :offset")
+    suspend fun getWallpaperAt(albumId: String, offset: Int = 0): WallpaperEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun startOrderedQueue(position: OrderedQueuePosition)
@@ -71,13 +78,6 @@ interface WallpaperQueueDao {
 
     @Query("DELETE FROM ordered_queue WHERE albumId = :albumId AND screenType = :screenType")
     suspend fun clearPosition(albumId: String, screenType: ScreenType)
-
-    @Query("""
-        INSERT INTO wallpaper_queue (albumId, wallpaperId, screenType, queuePosition)
-        SELECT :albumId, id, 'BOTH', ROW_NUMBER() OVER (ORDER BY displayOrder, id) - 1
-        FROM ($ORDERED_TAIL)
-    """)
-    suspend fun shareOrderedTail(albumId: String, screenType: ScreenType)
 
     @Query("UPDATE wallpaper_queue SET screenType = 'BOTH' WHERE albumId = :albumId AND screenType = :screenType")
     suspend fun sharePendingQueue(albumId: String, screenType: ScreenType)
@@ -153,6 +153,9 @@ interface WallpaperQueueDao {
     @Query("UPDATE wallpaper_queue SET screenType = :remaining WHERE albumId = :albumId AND screenType = 'BOTH'")
     suspend fun keepSharedQueueFor(albumId: String, remaining: ScreenType)
 
+    @Query("DELETE FROM queue_policy WHERE albumId = :albumId")
+    suspend fun clearAlbumPolicies(albumId: String)
+
     @Query("DELETE FROM wallpaper_queue WHERE albumId = :albumId")
     suspend fun clearAlbumItems(albumId: String)
 
@@ -163,7 +166,11 @@ interface WallpaperQueueDao {
     suspend fun clearAlbumQueues(albumId: String) {
         clearAlbumItems(albumId)
         clearAlbumPositions(albumId)
+        clearAlbumPolicies(albumId)
     }
+
+    @Query("DELETE FROM queue_policy")
+    suspend fun clearPolicies()
 
     @Query("DELETE FROM wallpaper_queue")
     suspend fun clearAllItems()
@@ -175,6 +182,7 @@ interface WallpaperQueueDao {
     suspend fun clearAllQueues() {
         clearAllItems()
         clearAllPositions()
+        clearPolicies()
     }
 }
 

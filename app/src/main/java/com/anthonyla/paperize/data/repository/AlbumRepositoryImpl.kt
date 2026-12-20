@@ -19,8 +19,10 @@ import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.newLibraryId
 import com.anthonyla.paperize.domain.repository.AlbumContents
 import com.anthonyla.paperize.domain.repository.AlbumRepository
+import com.anthonyla.paperize.domain.repository.FolderAlbumPlan
 import com.anthonyla.paperize.domain.repository.FolderContents
 import com.anthonyla.paperize.domain.repository.WallpaperPages
+import com.anthonyla.paperize.domain.source.ChildDirectory
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.SourceImage
 import javax.inject.Inject
@@ -44,6 +46,7 @@ class AlbumRepositoryImpl @Inject constructor(
     private val folderDao = database.folderDao()
     private val queueDao = database.wallpaperQueueDao()
     private val excludedDao = database.excludedWallpaperDao()
+    private var insertionVersion = 0L
 
     override suspend fun getAlbumIds() = albumDao.getAlbumIds()
 
@@ -171,25 +174,48 @@ class AlbumRepositoryImpl @Inject constructor(
         return pending
     }
 
-    override suspend fun createFolderAlbum(folder: Folder, onSaving: (Int, Int) -> Unit): Boolean =
-        database.withTransaction {
-            val key = documents.directoryKey(folder.uri)
-            if (folder.wallpapers.isEmpty() || getAllFolders().any { documents.directoryKey(it.uri) == key }) {
-                return@withTransaction false
-            }
-            if (!insertAlbum(folder.albumId, folder.name)) return@withTransaction false
-            check(addFolderToAlbum(folder, onSaving))
-            true
+    private suspend fun eligibleChildren(children: Collection<ChildDirectory>): List<ChildDirectory> {
+        val names = albumDao.getAlbumNames().toSortedSet(String.CASE_INSENSITIVE_ORDER)
+        val known = folderDao.getFolderUris().mapTo(hashSetOf(), documents::directoryKey)
+        return children.filter { child ->
+            if (child.name.isBlank() || child.name in names) return@filter false
+            if (!known.add(documents.directoryKey(child.uri))) return@filter false
+            names.add(child.name)
         }
-
-    override suspend fun createAlbum(name: String): Boolean = database.withTransaction {
-        insertAlbum(newLibraryId(), name)
     }
 
-    private suspend fun insertAlbum(id: String, name: String): Boolean {
-        if (albumDao.getAlbumNames().any { it.equals(name, ignoreCase = true) }) return false
-        albumDao.insertAlbum(AlbumEntity(id = id, name = name, coverUri = null))
-        return true
+    override suspend fun planFolderAlbums(parentUri: String, children: List<ChildDirectory>) = database.withTransaction {
+        val eligible = eligibleChildren(children)
+        var pending = eligible.toMutableSet()
+        var version = insertionVersion
+        var retained = false
+        FolderAlbumPlan(eligible) { folder, onSaving ->
+            database.withTransaction save@{
+                if (version != insertionVersion) {
+                    pending = eligibleChildren(pending).toMutableSet()
+                    version = insertionVersion
+                }
+                val child = ChildDirectory(folder.uri, folder.name)
+                if (child !in pending || folder.wallpapers.isEmpty()) return@save false
+                albumDao.insertAlbum(AlbumEntity(id = folder.albumId, name = folder.name, coverUri = null))
+                insertFolder(folder, onSaving)
+                if (!retained) {
+                    currentCoroutineContext().ensureActive()
+                    documents.retainReadPermission(parentUri)
+                    retained = true
+                }
+                pending.remove(child)
+                version = insertionVersion
+                true
+            }
+        }
+    }
+
+    override suspend fun createAlbum(name: String): Boolean = database.withTransaction {
+        if (albumDao.getAlbumNames().any { it.equals(name, ignoreCase = true) }) return@withTransaction false
+        albumDao.insertAlbum(AlbumEntity(id = newLibraryId(), name = name, coverUri = null))
+        insertionVersion++
+        true
     }
 
     override suspend fun deleteAlbum(albumId: String) {
@@ -217,14 +243,20 @@ class AlbumRepositoryImpl @Inject constructor(
         val albumId = folder.albumId
         checkNotNull(albumDao.getAlbumById(albumId))
         if (containsFolder(albumId, folder.uri)) return@withTransaction false
+        insertFolder(folder, onProgress)
+        true
+    }
+
+    private suspend fun insertFolder(folder: Folder, onProgress: (Int, Int) -> Unit) {
+        val albumId = folder.albumId
         folderDao.insertFolder(folder.toEntity())
+        insertionVersion++
         val images = folder.wallpapers
         if (images.isNotEmpty()) {
             val unique = if (images.hasSortedUniqueUris { it.uri }) images else images.distinctBy { it.uri }
             appendWallpapers(albumId, unique, onProgress)
         }
         refreshAlbum(albumId, folder.id)
-        true
     }
 
     override suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<SourceImage>) {

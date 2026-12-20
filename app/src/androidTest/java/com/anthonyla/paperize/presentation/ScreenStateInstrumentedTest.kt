@@ -82,7 +82,7 @@ class ScreenStateInstrumentedTest {
     private val coordinator = coordinator(unused())
 
     private fun coordinator(albums: AlbumRepository) =
-        SettingsCoordinator(settings, unused(), albums, WallpaperScheduler(context), unused())
+        SettingsCoordinator(settings, albums, WallpaperScheduler(context), unused())
 
     private fun setContent(content: @Composable () -> Unit) =
         compose.setContent { PaperizeTheme(darkMode = DarkMode.FOLLOW_SYSTEM, dynamicTheming = false, content = content) }
@@ -113,6 +113,9 @@ class ScreenStateInstrumentedTest {
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
         compose.onNodeWithText("sunset.jpg").assertExists()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText(context.getString(R.string.wallpaper_not_found))).fetchSemanticsNodes().isNotEmpty()
+        }
         node(R.string.set_wallpaper).assertDoesNotExist()
         mode.value = WallpaperMode.LIVE
         node(R.string.individual_wallpaper_static_only).assertDoesNotExist()

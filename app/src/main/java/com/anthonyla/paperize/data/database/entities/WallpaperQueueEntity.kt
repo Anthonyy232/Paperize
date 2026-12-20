@@ -82,3 +82,21 @@ data class OrderedQueueSkip(
     val screenType: ScreenType,
     val wallpaperId: String
 )
+
+@Entity(
+    tableName = "queue_policy",
+    primaryKeys = ["albumId", "screenType"],
+    foreignKeys = [
+        ForeignKey(
+            entity = AlbumEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["albumId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
+)
+data class QueuePolicy(
+    val albumId: String,
+    val screenType: ScreenType,
+    val policy: String
+)

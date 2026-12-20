@@ -2,103 +2,135 @@ package com.anthonyla.paperize.service.livewallpaper.renderer
 
 import android.util.Log
 import com.anthonyla.paperize.core.runCatchingCancellable
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason
 import com.anthonyla.paperize.service.wallpaper.MAX_WALLPAPER_LOAD_RETRIES
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-class PaperizeRenderController(
+internal class LiveSelection(
+    val loader: ImageLoader,
+    val applied: (suspend () -> Unit)? = null,
+    val restore: (suspend () -> Unit)? = null
+)
+
+internal class PaperizeRenderController(
     private val queueWallpaper: (ImageLoader, Boolean) -> Unit,
     private val controllerScope: CoroutineScope,
-    private val openCurrentArtwork: suspend () -> ImageLoader?
+    private val openWallpaper: suspend (Reason, Int) -> LiveSelection?,
+    private val cancelPending: (ImageLoader) -> Unit
 ) {
     var visible = false
         set(value) {
             field = value
-            if (value && hasPendingReload) requestReload()
+            if (value) pending?.let { requestReload(it) }
         }
 
-    private var queuedLoader: ImageLoader? = null
+    var rotationEnabled = false
+        set(value) {
+            field = value
+            if (value) return
+            if (pending == Reason.AUTOMATIC) pending = null
+            if (currentReason == Reason.AUTOMATIC) {
+                retryJob?.cancel()
+                selectionJob?.cancel()
+                queued?.let {
+                    cancelPending(it.loader)
+                    it.restore?.let(::finish)
+                }
+                queued = null
+                if (visible) pending?.let { requestReload(it) }
+            }
+        }
+
+    private var pending: Reason? = null
+    private var currentReason = Reason.RESTORE
+    private var selectionJob: Job? = null
+    private var queued: LiveSelection? = null
     private var decodeFailures = 0
-    private var isLoading = false
-    private var hasPendingReload = false
     private var retryJob: Job? = null
     private var retryDelay = FIRST_RETRY_DELAY
 
     fun onDecodeResult(loader: ImageLoader, success: Boolean) {
-        if (queuedLoader !== loader || hasPendingReload || loader === EmptyImageLoader) return
-        retryJob?.cancel()
+        val selection = queued ?: return
+        if (selection.loader !== loader || loader === EmptyImageLoader) return
+        queued = null
         if (success) {
             resetRetries()
-        } else if (++decodeFailures < MAX_WALLPAPER_LOAD_RETRIES) {
-            retryLater()
+            selection.applied?.let(::finish)
+        } else {
+            cancelPending(loader)
+            if (pending == null && ++decodeFailures < MAX_WALLPAPER_LOAD_RETRIES) {
+                retryLater(if (currentReason == Reason.RESTORE && rotationEnabled) Reason.AUTOMATIC else currentReason)
+            }
         }
     }
 
-    fun reloadCurrentArtwork() {
-        resetRetries()
-        requestReload()
+    private fun finish(action: suspend () -> Unit) {
+        controllerScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { action() }
+        }
     }
 
-    private fun requestReload() {
-        if (!visible || isLoading) {
-            hasPendingReload = true
+    fun reload(reason: Reason, skipCrossfade: Boolean = false) {
+        if (reason == Reason.AUTOMATIC && (!rotationEnabled || pending != null)) return
+        resetRetries()
+        requestReload(reason, skipCrossfade)
+    }
+
+    private fun requestReload(reason: Reason, skipCrossfade: Boolean = false) {
+        if (reason == Reason.AUTOMATIC && !rotationEnabled) return
+        if (selectionJob?.isActive == true || (!visible && !skipCrossfade)) {
+            pending = reason
             return
         }
-        hasPendingReload = false
-        executeReload()
-    }
-
-    fun forceReloadCurrentArtwork() {
-        if (isLoading) return
-        hasPendingReload = false
-        resetRetries()
-        executeReload(skipCrossfade = true)
-    }
-
-    private fun executeReload(skipCrossfade: Boolean = false) {
-        retryJob?.cancel()
-        queuedLoader = null
-        isLoading = true
-        controllerScope.launch {
+        pending = null
+        queued?.let { cancelPending(it.loader) }
+        queued = null
+        currentReason = reason
+        selectionJob = controllerScope.launch {
             try {
                 runCatchingCancellable {
-                    val loader = openCurrentArtwork()
-                    if (loader == null) {
-                        retryLater()
-                    } else if (isActive && !hasPendingReload) {
-                        queuedLoader = loader
-                        queueWallpaper(loader, skipCrossfade)
+                    val selection = openWallpaper(reason, decodeFailures)
+                    if (selection == null) {
+                        if (isActive && pending == null) retryLater(reason)
+                    } else if (isActive && pending == null) {
+                        queued = selection
+                        queueWallpaper(selection.loader, skipCrossfade)
                     } else {
-                        loader.releasePendingFile()
+                        selection.loader.releasePendingFile()
                     }
                 }.onFailure { e ->
                     Log.e(TAG, "Error reloading wallpaper", e)
-                    retryLater()
+                    if (isActive && pending == null) retryLater(reason)
                 }
             } finally {
-                isLoading = false
-                if (isActive && hasPendingReload && visible) {
-                    reloadCurrentArtwork()
+                if (isActive) {
+                    selectionJob = null
+                    if (visible) pending?.let { requestReload(it) }
                 }
             }
         }
     }
 
     private fun resetRetries() {
+        retryJob?.cancel()
         decodeFailures = 0
         retryDelay = FIRST_RETRY_DELAY
     }
 
-    private fun retryLater() {
+    private fun retryLater(reason: Reason) {
         retryJob = controllerScope.launch {
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(MAX_RETRY_DELAY)
-            requestReload()
+            requestReload(reason)
         }
     }
 

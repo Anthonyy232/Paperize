@@ -3,6 +3,7 @@ package com.anthonyla.paperize.service.wallpaper
 import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.StaticScreen
+import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.testWallpaper
@@ -33,10 +34,10 @@ class WallpaperPreparerTest {
 
     @Test
     fun `start sequence here is ignored while shuffling`() = runTest {
-        useCase.completeSpecific("album", StaticScreen.HOME, "picked", shuffle = true, startSequenceHere = true)
+        useCase.completeSpecific("album", StaticScreen.HOME, "picked", PlaybackOrder.Shuffle, startSequenceHere = true)
 
         coVerify(exactly = 0) { repository.startSequenceAfter(any(), any(), any()) }
-        coVerify { repository.removeWallpaperFromQueue("album", ScreenType.HOME, "picked", true) }
+        coVerify { repository.removeWallpaperFromQueue("album", ScreenType.HOME, "picked", PlaybackOrder.Shuffle) }
     }
 
     @Test
@@ -66,9 +67,9 @@ class WallpaperPreparerTest {
     fun lookupFailureRestoresPreviouslyDequeuedImages() = runTest {
         val image = testWallpaper("first", "album")
         val failure = IOException("Lookup failed")
-        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, false) } returns image andThenThrows failure
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, PlaybackOrder.Album) } returns image andThenThrows failure
 
-        val result = runCatching { useCase.dequeueReadable("album", ScreenType.HOME, false) { null } }
+        val result = runCatching { useCase.dequeueReadable("album", ScreenType.HOME, PlaybackOrder.Album) { null } }
 
         assertEquals(failure, result.exceptionOrNull())
         coVerify(exactly = 1) { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, image.id) }
@@ -82,7 +83,7 @@ class WallpaperPreparerTest {
         coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, capture(restored)) } throws
             IllegalStateException("Restore failed") andThen Unit
 
-        assertNull(useCase.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
+        assertNull(useCase.dequeueReadable("album", ScreenType.HOME, PlaybackOrder.Album) { null })
 
         assertEquals(images.map { it.id }.reversed(), restored)
     }
@@ -119,7 +120,7 @@ class WallpaperPreparerTest {
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany
             listOf(testWallpaper("gone", "album"), readable)
 
-        val opened = useCase.dequeueReadable("album", ScreenType.HOME, shuffle = false) { candidate -> candidate.takeIf { it == readable } }
+        val opened = useCase.dequeueReadable("album", ScreenType.HOME, PlaybackOrder.Album) { candidate -> candidate.takeIf { it == readable } }
 
         assertEquals(readable, opened)
         coVerify(exactly = 0) { repository.restoreWallpaperToQueueFront(any(), any(), any()) }

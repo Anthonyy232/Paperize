@@ -51,10 +51,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.presentation.common.components.ImportProgressDialog
 import com.anthonyla.paperize.presentation.common.components.SnackbarMessageEffect
 import com.anthonyla.paperize.presentation.common.startFirstAvailable
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
-import com.anthonyla.paperize.presentation.screens.album_view.components.ImportProgressDialog
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
 import com.anthonyla.paperize.service.livewallpaper.PaperizeLiveWallpaperService
@@ -185,13 +185,13 @@ fun HomeScreen(
     }
 
     val subfolders by viewModel.subfolders.collectAsStateWithLifecycle()
-    if (subfolders.isNotEmpty()) {
+    subfolders?.let { plan ->
         AlertDialog(
             onDismissRequest = viewModel::dismissSubfolders,
             title = { Text(stringResource(R.string.add_album)) },
             text = {
                 LazyColumn {
-                    items(subfolders, key = { it.uri }) { child ->
+                    items(plan.children, key = { it.uri }) { child ->
                         Text(child.name, modifier = Modifier.padding(vertical = AppSpacing.small))
                     }
                 }

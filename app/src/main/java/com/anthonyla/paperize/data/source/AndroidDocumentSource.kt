@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 class AndroidDocumentSource @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) : DocumentSource {
-    override suspend fun retainReadPermission(uri: String): Unit = withContext(Dispatchers.IO) {
+    override fun retainReadPermission(uri: String) {
         context.contentResolver.takePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
@@ -76,8 +76,8 @@ class AndroidDocumentSource @Inject constructor(
         )
     }
 
-    override suspend fun scanFolder(uri: String): List<SourceImage> = withContext(Dispatchers.IO) {
-        uri.toUri().scanFolderImages(context) {}
+    override suspend fun scanFolder(uri: String, onProgress: (Int) -> Unit): List<SourceImage> = withContext(Dispatchers.IO) {
+        uri.toUri().scanFolderImages(context, onProgress)
     }
 
     override suspend fun isMissing(uri: String, isTree: Boolean): Boolean = withContext(Dispatchers.IO) {

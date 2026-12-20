@@ -24,7 +24,7 @@ import androidx.room.PrimaryKey
     ],
     indices = [
         Index(value = ["albumId", "displayOrder", "id"]),
-        Index(value = ["folderId", "addedAt", "displayOrder"]),
+        Index(value = ["folderId", "albumId", "addedAt", "displayOrder"]),
         Index(value = ["uriHash"])
     ]
 )

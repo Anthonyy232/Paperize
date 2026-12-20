@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason
 import com.anthonyla.paperize.service.wallpaper.MAX_WALLPAPER_LOAD_RETRIES
 import io.mockk.mockk
 import io.mockk.verify
@@ -26,9 +27,9 @@ class PaperizeRenderControllerTest {
             if (selections++ == 0) first.await() else current
         }
         controller.visible = true
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
         runCurrent()
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
         first.complete(stale)
         runCurrent()
 
@@ -43,8 +44,8 @@ class PaperizeRenderControllerTest {
             selections++
             loader
         }
-        controller.reloadCurrentArtwork()
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
+        controller.reload(Reason.MANUAL)
         runCurrent()
         assertTrue(uploads.isEmpty())
 
@@ -61,7 +62,7 @@ class PaperizeRenderControllerTest {
             if (selections++ < 2) null else loader
         }
         controller.visible = true
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
         runCurrent()
         assertEquals(1, selections)
 
@@ -83,7 +84,7 @@ class PaperizeRenderControllerTest {
             if (selections++ == 0) error("Database unavailable") else loader
         }
         controller.visible = true
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
         advanceTimeBy(1_001)
         assertEquals(listOf(loader to false), uploads)
     }
@@ -95,7 +96,7 @@ class PaperizeRenderControllerTest {
             if (selections++ == 0) null else loader
         }
         controller.visible = true
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
         runCurrent()
         controller.visible = false
         advanceTimeBy(60_000)
@@ -109,7 +110,7 @@ class PaperizeRenderControllerTest {
     @Test fun `corrupt files retry with backoff and stop at the load budget`() = runTest {
         val controller = createController { mockk<ContentUriImageLoader>() }
         controller.visible = true
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
         runCurrent()
         repeat(MAX_WALLPAPER_LOAD_RETRIES) { attempt ->
             assertEquals(attempt + 1, uploads.size)
@@ -126,10 +127,10 @@ class PaperizeRenderControllerTest {
         val first = mockk<ContentUriImageLoader>()
         val controller = createController { if (uploads.isEmpty()) first else EmptyImageLoader }
         controller.visible = true
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
         runCurrent()
         controller.onDecodeResult(first, false)
-        controller.reloadCurrentArtwork()
+        controller.reload(Reason.MANUAL)
         runCurrent()
         controller.onDecodeResult(first, false)
         controller.onDecodeResult(EmptyImageLoader, false)
@@ -137,6 +138,79 @@ class PaperizeRenderControllerTest {
         assertEquals(listOf(first, EmptyImageLoader), uploads.map { it.first })
     }
 
-    private fun TestScope.createController(openCurrentArtwork: suspend () -> ImageLoader?) =
-        PaperizeRenderController({ loader, skip -> uploads.add(loader to skip) }, backgroundScope, openCurrentArtwork)
+    @Test fun `pause drops hidden automatic advances but keeps manual actions`() = runTest {
+        val loader = mockk<ContentUriImageLoader>()
+        val calls = mutableListOf<Reason>()
+        val controller = createController {
+            calls += it
+            loader
+        }
+        controller.reload(Reason.AUTOMATIC)
+        controller.rotationEnabled = false
+        controller.visible = true
+        runCurrent()
+        assertTrue(calls.isEmpty())
+        controller.reload(Reason.MANUAL)
+        runCurrent()
+        assertEquals(listOf(Reason.MANUAL), calls)
+    }
+
+    @Test fun `pause cancels automatic decode and ignores its result`() = runTest {
+        val loader = mockk<ContentUriImageLoader>()
+        val controller = createController { loader }
+        controller.visible = true
+        controller.reload(Reason.AUTOMATIC)
+        runCurrent()
+        controller.rotationEnabled = false
+        controller.onDecodeResult(loader, true)
+        runCurrent()
+        assertEquals(listOf(loader), cancelled)
+        assertEquals(listOf("0"), restored)
+        assertTrue(applied.isEmpty())
+    }
+
+    @Test fun failedAutomaticLoaderIsRetiredBeforePause() = runTest {
+        val loader = mockk<ContentUriImageLoader>()
+        val controller = createController { loader }
+        controller.visible = true
+        controller.reload(Reason.AUTOMATIC)
+        runCurrent()
+        controller.onDecodeResult(loader, false)
+        controller.rotationEnabled = false
+        advanceTimeBy(2000)
+        assertEquals(listOf(loader), cancelled)
+        assertEquals(1, uploads.size)
+        assertTrue(applied.isEmpty())
+    }
+
+    @Test fun `only the latest successful upload becomes current once`() = runTest {
+        val first = mockk<ContentUriImageLoader>()
+        val second = mockk<ContentUriImageLoader>()
+        val controller = createController { if (uploads.isEmpty()) first else second }
+        controller.visible = true
+        controller.reload(Reason.MANUAL)
+        runCurrent()
+        controller.onDecodeResult(first, false)
+        advanceTimeBy(1001)
+        controller.onDecodeResult(first, true)
+        runCurrent()
+        assertTrue(applied.isEmpty())
+        repeat(2) { controller.onDecodeResult(second, true) }
+        runCurrent()
+        assertEquals(listOf("1"), applied)
+    }
+
+    private val cancelled = mutableListOf<ImageLoader>()
+    private val applied = mutableListOf<String>()
+    private val restored = mutableListOf<String>()
+
+    private fun TestScope.createController(open: suspend (Reason) -> ImageLoader?) =
+        PaperizeRenderController(
+            { loader, skip -> uploads.add(loader to skip) }, backgroundScope,
+            openWallpaper = { reason, _ ->
+                val id = uploads.size.toString()
+                open(reason)?.let { LiveSelection(it, applied = { applied.add(id) }, restore = { restored.add(id) }) }
+            },
+            cancelPending = { cancelled.add(it) }
+        ).apply { rotationEnabled = true }
 }

@@ -254,8 +254,8 @@ class LiveWallpaperShaderInstrumentedTest {
         assertEquals(corrupt to false, decodes.poll(5, TimeUnit.SECONDS))
         val valid = pngLoader(solidBitmap(Color.RED))
         renderer.queueWallpaper(valid, skipCrossfade = true)
-        assertEquals(valid to true, decodes.poll(5, TimeUnit.SECONDS))
         nextUpload().invoke()
+        assertEquals(valid to true, decodes.poll(5, TimeUnit.SECONDS))
         renderer.onDrawFrame(gl)
         assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 250)
     }

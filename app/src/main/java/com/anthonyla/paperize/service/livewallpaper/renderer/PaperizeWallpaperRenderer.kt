@@ -84,6 +84,7 @@ class PaperizeWallpaperRenderer internal constructor(
     @Volatile private var blurFitBackground = false
 
     private var latestRequest: ImageLoader? = null
+    private var appliedLoader: ImageLoader? = null
     private var croppedToViewport = false
 
     private val mvpMatrix = FloatArray(16)
@@ -320,13 +321,21 @@ class PaperizeWallpaperRenderer internal constructor(
             parallaxIntensity == 0 && !adaptiveBrightnessEnabled && currentEffects.activeVignette == 0
         croppedToViewport = crop
 
+        fun report(success: Boolean) {
+            loadingScope.launch(Dispatchers.Main) {
+                if (loadGeneration.get() != generation) return@launch
+                if (success) appliedLoader = imageLoader
+                callbacks.onDecodeResult(imageLoader, success)
+            }
+        }
+
         currentLoadJob = loadingScope.launch {
             runCatchingCancellable {
                 val bitmap = imageLoader.load(width, height, scaling, crop)
-                launch(Dispatchers.Main) {
-                    if (loadGeneration.get() == generation) callbacks.onDecodeResult(imageLoader, bitmap != null)
+                if (bitmap == null) {
+                    report(false)
+                    return@launch
                 }
-                if (bitmap == null) return@launch
                 if (!isActive) {
                     bitmap.recycle()
                     return@launch
@@ -344,17 +353,21 @@ class PaperizeWallpaperRenderer internal constructor(
 
                 val queued = callbacks.queueEventOnGlThread {
                     if (loadGeneration.get() == generation) {
-                        uploadBitmap(bitmap, backdrop, sourceBrightness, skipCrossfade)
+                        report(uploadBitmap(bitmap, backdrop, sourceBrightness, skipCrossfade))
                     } else {
                         bitmap.recycle()
                         backdrop?.recycle()
                     }
                 }
                 if (!queued) {
+                    report(false)
                     bitmap.recycle()
                     backdrop?.recycle()
                 }
-            }.onFailure { Log.e(TAG, "Error loading wallpaper", it) }
+            }.onFailure {
+                Log.e(TAG, "Error loading wallpaper", it)
+                report(false)
+            }
         }
     }
 
@@ -363,7 +376,7 @@ class PaperizeWallpaperRenderer internal constructor(
         backdrop: Bitmap?,
         sourceBrightness: Float,
         skipCrossfade: Boolean
-    ) {
+    ): Boolean {
         try {
             val picture = GLPicture(bitmap, sourceBrightness)
             val layer = try {
@@ -386,8 +399,10 @@ class PaperizeWallpaperRenderer internal constructor(
             }
 
             callbacks.requestRender()
+            return true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to upload bitmap to GPU", e)
+            return false
         } finally {
             bitmap.recycle()
             backdrop?.recycle()
@@ -455,6 +470,15 @@ class PaperizeWallpaperRenderer internal constructor(
             latestRequest?.let { queueWallpaper(it, skipCrossfade = true) }
             callbacks.requestRender()
         }
+    }
+
+    @Synchronized
+    fun cancelPending(loader: ImageLoader) {
+        if (latestRequest !== loader) return
+        loadGeneration.incrementAndGet()
+        currentLoadJob?.cancel()
+        loader.releasePendingFile()
+        latestRequest = appliedLoader
     }
 
     @Synchronized

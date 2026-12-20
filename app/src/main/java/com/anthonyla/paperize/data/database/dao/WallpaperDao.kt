@@ -21,7 +21,7 @@ interface WallpaperDao {
         SELECT id FROM wallpapers
         WHERE albumId = (SELECT :albumId WHERE NOT EXISTS(SELECT 1 FROM folders WHERE albumId = :albumId))
         UNION ALL
-        SELECT id FROM wallpapers INDEXED BY index_wallpapers_albumId_displayOrder_id
+        SELECT id FROM wallpapers INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder
         WHERE albumId = (SELECT albumId FROM folders WHERE albumId = :albumId LIMIT 1) AND folderId IS NULL
     """)
     fun getDirectWallpaperIds(albumId: String): Cursor
@@ -31,7 +31,7 @@ interface WallpaperDao {
 
     @Query("""
         SELECT uri, addedAt, displayOrder, rowid FROM wallpapers
-        INDEXED BY index_wallpapers_folderId_addedAt_displayOrder
+        INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder
         WHERE albumId = :albumId AND folderId = :folderId
           AND (addedAt, displayOrder, rowid) > (:addedAt, :displayOrder, :rowId)
         ORDER BY addedAt, displayOrder, rowid LIMIT :limit
@@ -46,7 +46,7 @@ interface WallpaperDao {
     ): Cursor
 
     @Query("""
-        SELECT uri FROM wallpapers INDEXED BY index_wallpapers_folderId_addedAt_displayOrder
+        SELECT uri FROM wallpapers INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder
         WHERE albumId = :albumId AND folderId IS :folderId ORDER BY addedAt, displayOrder
     """)
     suspend fun getUrisInCollection(albumId: String, folderId: String?): List<String>
@@ -81,7 +81,7 @@ interface WallpaperDao {
 
     @Query("""
         SELECT COALESCE(
-            (SELECT uri FROM wallpapers INDEXED BY index_wallpapers_folderId_addedAt_displayOrder
+            (SELECT uri FROM wallpapers INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder
              WHERE albumId = :albumId AND folderId IS NULL ORDER BY displayOrder, id LIMIT 1),
             (SELECT uri FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id LIMIT 1)
         )
