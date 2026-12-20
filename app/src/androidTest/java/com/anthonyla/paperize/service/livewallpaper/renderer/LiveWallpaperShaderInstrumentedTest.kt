@@ -397,7 +397,7 @@ class LiveWallpaperShaderInstrumentedTest {
     }
 
     @Test
-    fun completedFadeClearsTheOldWallpaperFromFitMargins() {
+    fun fitMarginsFadeToBlackAlongsideTheNewPicture() {
         createRendererSurface()
         renderer.updateScalingType(ScalingType.FIT)
         renderer.queueWallpaper(pngLoader(solidBitmap(Color.RED)), skipCrossfade = true)
@@ -408,7 +408,14 @@ class LiveWallpaperShaderInstrumentedTest {
         renderer.onDrawFrame(gl)
         assertEquals(Color.RED, readPixel(SIZE / 2, SIZE - 2))
 
-        nowNanos += TimeUnit.MILLISECONDS.toNanos(CROSSFADE_DURATION_MS.toLong())
+        val halfFade = TimeUnit.MILLISECONDS.toNanos(CROSSFADE_DURATION_MS.toLong()) / 2
+        nowNanos += halfFade
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE - 2)) in 126..129)
+        val center = readPixel(SIZE / 2, SIZE / 2)
+        assertTrue(Color.red(center) in 126..129 && Color.blue(center) in 126..129)
+
+        nowNanos += halfFade
         renderer.onDrawFrame(gl)
         assertEquals(Color.BLACK, readPixel(SIZE / 2, SIZE - 2))
         assertEquals(Color.BLUE, readPixel(SIZE / 2, SIZE / 2))

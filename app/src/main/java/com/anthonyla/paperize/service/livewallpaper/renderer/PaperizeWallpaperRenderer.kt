@@ -157,9 +157,10 @@ class PaperizeWallpaperRenderer internal constructor(
             currentLayer = nextLayer
             nextLayer = null
         }
-        currentLayer?.let { drawPictureWithEffects(it, 1f, composition) }
+        currentLayer?.let { drawPictureWithEffects(it, if (nextLayer == null) 1f else 1f - progress, composition) }
         nextLayer?.let {
             drawPictureWithEffects(it, progress, composition)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             callbacks.requestRender()
         }
         if (blurScratch != null && (composition.blurRadius == 0f || intensity == 0)) {
@@ -188,6 +189,7 @@ class PaperizeWallpaperRenderer internal constructor(
                 GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight)
             }
         }
+        if (layer === nextLayer) GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
         setEffectUniforms(layer.picture, alpha)
         if (!needsComposite || compositeUnavailable) {
             layer.clearComposite()
