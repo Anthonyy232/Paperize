@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.data.repository
 
+import com.anthonyla.paperize.domain.model.SortOption
 import android.content.Context
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -59,7 +60,7 @@ class SettingsRepositoryInstrumentedTest {
                 enableGrayscale = false
             )
             val full = ScheduleSettings(
-                enableChanger = true, separateSchedules = true, shuffleEnabled = true,
+                enableChanger = true, separateSchedules = true, shuffleEnabled = true, rotationOrder = SortOption.NAME_DESC,
                 homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock", liveAlbumId = "live",
                 homeIntervalMinutes = 25, lockIntervalMinutes = 35, liveIntervalMinutes = 45,
                 scalingType = ScalingType.FIT, liveScalingType = ScalingType.NONE,

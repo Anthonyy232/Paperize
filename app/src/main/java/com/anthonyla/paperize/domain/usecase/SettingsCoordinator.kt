@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.domain.usecase
 
+import kotlinx.coroutines.flow.first
 import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
@@ -66,9 +67,14 @@ class SettingsCoordinator @Inject constructor(
             previous = current
             edit(current).stoppedIfIdle(mode)
         }
-        if (previous.shuffleEnabled != updated.shuffleEnabled) {
-            runCatchingCancellable { wallpaperRepository.clearAllQueues() }
-                .onFailure { Log.w(TAG, "Could not clear queues after shuffle change", it) }
+        val orderChanged = !updated.shuffleEnabled && previous.rotationOrder != updated.rotationOrder
+        if (previous.shuffleEnabled != updated.shuffleEnabled || orderChanged) {
+            runCatchingCancellable {
+                wallpaperRepository.clearAllQueues()
+                if (!updated.shuffleEnabled && (orderChanged || updated.rotationOrder != null)) {
+                    resumeOrder(updated, mode)
+                }
+            }.onFailure { Log.w(TAG, "Could not reset wallpaper order", it) }
         }
         if (updated.hasSchedulingChanges(previous)) {
             val changedIntervals = ScreenType.entries.filterTo(mutableSetOf()) { updated.intervalMinutes(it) != previous.intervalMinutes(it) }
@@ -76,6 +82,15 @@ class SettingsCoordinator @Inject constructor(
         }
         if (mode == WallpaperMode.STATIC && updated.enableChanger) {
             updated.changedStaticTarget(previous)?.let(actions::reapplyEffects)
+        }
+    }
+
+    private suspend fun resumeOrder(settings: ScheduleSettings, mode: WallpaperMode) {
+        val screens = if (mode == WallpaperMode.LIVE) listOf(ScreenType.LIVE) else listOf(ScreenType.HOME, ScreenType.LOCK)
+        for (screen in screens) {
+            val albumId = settings.albumId(screen) ?: continue
+            val current = wallpaperRepository.getCurrentWallpaperFlow(albumId, screen).first() ?: continue
+            wallpaperRepository.startSequenceAfter(albumId, screen, current.id, settings.rotationOrder)
         }
     }
 

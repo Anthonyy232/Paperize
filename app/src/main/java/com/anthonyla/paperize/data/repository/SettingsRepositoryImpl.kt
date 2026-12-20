@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.data.repository
 
+import com.anthonyla.paperize.domain.model.SortOption
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -34,6 +35,7 @@ private val FIRST_LAUNCH = booleanPreferencesKey("first_launch")
 private val WALLPAPER_MODE = stringPreferencesKey("wallpaper_mode")
 private val ENABLE_CHANGER = booleanPreferencesKey("enable_changer")
 private val SEPARATE_SCHEDULES = booleanPreferencesKey("separate_schedules")
+private val ROTATION_ORDER = stringPreferencesKey("rotation_order")
 private val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
 private val HOME_ENABLED = booleanPreferencesKey("home_enabled")
 private val LOCK_ENABLED = booleanPreferencesKey("lock_enabled")
@@ -128,6 +130,7 @@ class SettingsRepositoryImpl @Inject constructor(
     private fun MutablePreferences.writeScheduleSettings(settings: ScheduleSettings) {
         this[ENABLE_CHANGER] = settings.enableChanger
         this[SEPARATE_SCHEDULES] = settings.separateSchedules
+        setOrRemove(ROTATION_ORDER, settings.rotationOrder?.name)
         this[SHUFFLE_ENABLED] = settings.shuffleEnabled
         this[HOME_ENABLED] = settings.homeEnabled
         this[LOCK_ENABLED] = settings.lockEnabled
@@ -156,6 +159,7 @@ class SettingsRepositoryImpl @Inject constructor(
         return ScheduleSettings(
             enableChanger = prefs[ENABLE_CHANGER] ?: defaults.enableChanger,
             separateSchedules = prefs[SEPARATE_SCHEDULES] ?: defaults.separateSchedules,
+            rotationOrder = prefs[ROTATION_ORDER]?.let { name -> SortOption.entries.find { it.name == name } },
             shuffleEnabled = prefs[SHUFFLE_ENABLED] ?: defaults.shuffleEnabled,
             homeEnabled = prefs[HOME_ENABLED] ?: defaults.homeEnabled,
             lockEnabled = prefs[LOCK_ENABLED] ?: defaults.lockEnabled,

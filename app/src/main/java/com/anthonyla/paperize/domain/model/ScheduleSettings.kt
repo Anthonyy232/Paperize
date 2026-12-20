@@ -11,6 +11,7 @@ private const val DEFAULT_INTERVAL_MINUTES = 60
 data class ScheduleSettings(
     val enableChanger: Boolean = false,
     val separateSchedules: Boolean = false,
+    val rotationOrder: SortOption? = null,
     val shuffleEnabled: Boolean = false,
     val homeEnabled: Boolean = false,
     val lockEnabled: Boolean = false,

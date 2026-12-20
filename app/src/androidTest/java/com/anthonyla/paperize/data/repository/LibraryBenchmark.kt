@@ -181,6 +181,19 @@ class LibraryBenchmark {
                     return@runBlocking
                 }
                 if (arguments.getString("queueOnly") == "true") {
+                    measureWork("sorted-first") {
+                        rotation.clearAllQueues()
+                        val first = rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, false, SortOption.NAME_DESC)
+                        assertEquals(images.last().id, first?.id)
+                    }
+                    measureWork("sorted-next") {
+                        checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, false, SortOption.NAME_DESC))
+                    }
+                    measureWork("sorted-midpoint") {
+                        rotation.startSequenceAfter(albumId, ScreenType.HOME, images[size / 2].id, SortOption.NAME_ASC)
+                        val next = rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, false, SortOption.NAME_ASC)
+                        assertEquals(images[size / 2 + 1].id, next?.id)
+                    }
                     measureWork("manual-skip") {
                         rotation.clearAllQueues()
                         rotation.removeWallpaperFromQueue(albumId, ScreenType.HOME, images[size / 2].id, false)

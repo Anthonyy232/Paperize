@@ -104,7 +104,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             val albumId = settings.liveAlbumId ?: return EmptyImageLoader
 
             return try {
-                val loader = wallpaperPreparer.dequeueReadable(albumId, ScreenType.LIVE, settings.shuffleEnabled) { candidate ->
+                val loader = wallpaperPreparer.dequeueReadable(albumId, ScreenType.LIVE, settings.shuffleEnabled, settings.rotationOrder) { candidate ->
                     ContentUriImageLoader.open(contentResolver, candidate.uri.toUri())
                 }
                 if (loader == null) Log.w(TAG, "No readable wallpaper in album $albumId")

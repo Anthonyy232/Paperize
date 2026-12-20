@@ -1,5 +1,7 @@
 package com.anthonyla.paperize.presentation.screens.wallpaper
 
+import com.anthonyla.paperize.presentation.common.components.labelRes
+import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -76,8 +78,18 @@ fun WallpaperScreen(
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
     onRemoveWallpaper: (Wallpaper) -> Unit
 ) {
+    var showRotationOrder by rememberSaveable { mutableStateOf(false) }
     var albumPickerScreen by rememberSaveable { mutableStateOf<ScreenType?>(null) }
     var showEmptyAlbumWarning by rememberSaveable { mutableStateOf(false) }
+
+    if (showRotationOrder) {
+        SortBottomSheet(
+            selectedOption = scheduleSettings.rotationOrder,
+            onSortSelected = { option -> onUpdateScheduleSettings { it.copy(rotationOrder = option) } },
+            onReset = { onUpdateScheduleSettings { it.copy(rotationOrder = null) } },
+            onDismiss = { showRotationOrder = false }
+        )
+    }
 
     val homeEnabled = scheduleSettings.homeEnabled
     val lockEnabled = scheduleSettings.lockEnabled
@@ -220,6 +232,14 @@ fun WallpaperScreen(
                     onUpdateScheduleSettings { it.copy(shuffleEnabled = enabled) }
                 }
             )
+            if (!scheduleSettings.shuffleEnabled) {
+                SettingsRow(onClick = { showRotationOrder = true }) {
+                    SettingText(
+                        title = stringResource(R.string.sort),
+                        description = scheduleSettings.rotationOrder?.let { stringResource(it.labelRes) }
+                    )
+                }
+            }
         }
 
         if (hasAlbumSelected) {

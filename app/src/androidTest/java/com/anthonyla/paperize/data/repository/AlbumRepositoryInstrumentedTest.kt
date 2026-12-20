@@ -92,6 +92,30 @@ class AlbumRepositoryInstrumentedTest {
         }
     }
 
+    @Test fun sortedPlaybackMatchesLibraryAndPreservesSkipsRestoresAndWraparound() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        addImages(listOf("b", "c", "a", "d").mapIndexed { i, name ->
+            testWallpaper(name, "album", "content://$name").copy(
+                fileName = "$name.jpg", addedAt = (i % 2).toLong(), dateModified = (3 - i).toLong()
+            )
+        })
+        for (order in SortOption.entries) {
+            wallpapers.clearAllQueues()
+            val expected = albums.albumContents("album", order).first().wallpapers.load(0, 4).map { it.id }
+            suspend fun next() = wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, false, order)?.id
+            assertEquals(expected.first(), next())
+            wallpapers.removeWallpaperFromQueue("album", ScreenType.HOME, expected[2], false, order)
+            assertEquals(expected[1], next())
+            wallpapers.restoreWallpaperToQueueFront("album", ScreenType.HOME, expected[1])
+            assertEquals(expected[1], next())
+            assertEquals(expected.last(), next())
+            assertEquals(expected.first(), next())
+            wallpapers.startSequenceAfter("album", ScreenType.HOME, expected[1], order)
+            assertEquals(expected[2], next())
+            assertEquals(expected.first(), wallpapers.getAndDequeueWallpaper("album", ScreenType.LIVE, false, order)?.id)
+        }
+    }
+
     @Test fun concurrentAlbumCreationRejectsCaseVariants() = runBlocking {
         val requests = listOf("Été", "ÉTÉ").map { async { albums.createAlbum(it) } }
         assertEquals(1, requests.count { it.await() })

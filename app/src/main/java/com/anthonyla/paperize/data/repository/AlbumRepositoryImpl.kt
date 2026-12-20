@@ -87,15 +87,7 @@ class AlbumRepositoryImpl @Inject constructor(
         where: String,
         removed: Boolean = false
     ): WallpaperPages {
-        val column = when (sort) {
-            SortOption.NAME_ASC -> "w.fileName COLLATE LOCALIZED"
-            SortOption.NAME_DESC -> "w.fileName COLLATE LOCALIZED DESC"
-            SortOption.DATE_ADDED_ASC -> "w.addedAt"
-            SortOption.DATE_ADDED_DESC -> "w.addedAt DESC"
-            SortOption.DATE_MODIFIED_ASC -> "w.dateModified"
-            SortOption.DATE_MODIFIED_DESC -> "w.dateModified DESC"
-        }
-        val order = "ORDER BY $column, w.displayOrder, w.id"
+        val order = "ORDER BY ${sort.wallpaperOrder()}"
         val table = if (removed) "excluded_wallpapers" else "wallpapers"
         val columns = if (removed) "w.*, (SELECT albumId FROM folders WHERE id = w.folderId) AS albumId" else "w.*"
         val select = "SELECT $columns FROM $table w"

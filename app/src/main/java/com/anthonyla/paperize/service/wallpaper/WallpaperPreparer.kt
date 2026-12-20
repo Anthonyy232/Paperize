@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.service.wallpaper
 
+import com.anthonyla.paperize.domain.model.SortOption
 import android.graphics.Bitmap
 import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
@@ -22,9 +23,9 @@ class WallpaperPreparer @Inject constructor(
     private val renderer: WallpaperRenderer
 ) {
     suspend operator fun invoke(albumId: String, screen: StaticScreen, settings: ScheduleSettings): PreparedWallpaper =
-        dequeueReadable(albumId, screen.screenType, settings.shuffleEnabled) { candidate ->
+        dequeueReadable(albumId, screen.screenType, settings.shuffleEnabled, settings.rotationOrder) { candidate ->
             render(candidate, screen, settings)?.let { bitmap ->
-                PreparedWallpaper(bitmap, candidate, screen, settings.shuffleEnabled)
+                PreparedWallpaper(bitmap, candidate, screen, settings.shuffleEnabled, settings.rotationOrder)
             }
         } ?: error("No readable wallpaper in album $albumId")
 
@@ -40,6 +41,7 @@ class WallpaperPreparer @Inject constructor(
         albumId: String,
         screenType: ScreenType,
         shuffle: Boolean,
+        order: SortOption? = null,
         open: suspend (Wallpaper) -> T?
     ): T? {
         val dequeued = mutableListOf<Wallpaper>()
@@ -49,10 +51,15 @@ class WallpaperPreparer @Inject constructor(
         try {
             repeat(MAX_WALLPAPER_LOAD_RETRIES) {
                 currentCoroutineContext().ensureActive()
-                val candidate = wallpaperRepository.getAndDequeueWallpaper(albumId, screenType, shuffle)
+                val candidate = wallpaperRepository.getAndDequeueWallpaper(albumId, screenType, shuffle, order)
                     ?: throw EmptyAlbumException()
                 dequeued += candidate
-                open(candidate)?.let { return it }
+                open(candidate)?.let {
+                    if (screenType == ScreenType.LIVE) withContext(NonCancellable) {
+                        recordCurrent(albumId, screenType, candidate.id)
+                    }
+                    return it
+                }
             }
         } catch (e: Exception) {
             restoreAll()
@@ -67,7 +74,7 @@ class WallpaperPreparer @Inject constructor(
         if (screen == prepared.screen && !prepared.shuffle) {
             recordCurrent(wallpaper.albumId, screen.screenType, wallpaper.id)
         } else {
-            completeSpecific(wallpaper.albumId, screen, wallpaper.id, prepared.shuffle)
+            completeSpecific(wallpaper.albumId, screen, wallpaper.id, prepared.shuffle, order = prepared.order)
         }
     }
 
@@ -81,19 +88,20 @@ class WallpaperPreparer @Inject constructor(
         screen: StaticScreen,
         wallpaperId: String,
         shuffle: Boolean,
-        startSequenceHere: Boolean = false
+        startSequenceHere: Boolean = false,
+        order: SortOption? = null
     ) {
         val screenType = screen.screenType
         if (!recordCurrent(albumId, screenType, wallpaperId)) return
 
         if (startSequenceHere && !shuffle) {
-            runCatchingCancellable { wallpaperRepository.startSequenceAfter(albumId, screenType, wallpaperId) }
+            runCatchingCancellable { wallpaperRepository.startSequenceAfter(albumId, screenType, wallpaperId, order) }
                 .onFailure { Log.w(TAG, "Could not continue the sequence from the picked wallpaper", it) }
             return
         }
 
         runCatchingCancellable {
-            wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId, shuffle)
+            wallpaperRepository.removeWallpaperFromQueue(albumId, screenType, wallpaperId, shuffle, order)
         }.onFailure { Log.w(TAG, "Queue sync failed; it will rebuild on the next change", it) }
     }
 

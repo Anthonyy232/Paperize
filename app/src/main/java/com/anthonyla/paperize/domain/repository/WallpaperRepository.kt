@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.domain.repository
 
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.domain.model.Wallpaper
 import kotlinx.coroutines.flow.Flow
@@ -9,13 +10,14 @@ interface WallpaperRepository {
 
     suspend fun getWallpaperById(wallpaperId: String): Wallpaper?
 
-    suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean): Wallpaper?
+    suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, shuffle: Boolean, order: SortOption? = null): Wallpaper?
 
     suspend fun removeWallpaperFromQueue(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
-        shuffle: Boolean
+        shuffle: Boolean,
+        order: SortOption? = null
     )
 
     suspend fun restoreWallpaperToQueueFront(
@@ -27,7 +29,8 @@ interface WallpaperRepository {
     suspend fun startSequenceAfter(
         albumId: String,
         screenType: ScreenType,
-        wallpaperId: String
+        wallpaperId: String,
+        order: SortOption? = null
     )
 
     suspend fun clearAllQueues()

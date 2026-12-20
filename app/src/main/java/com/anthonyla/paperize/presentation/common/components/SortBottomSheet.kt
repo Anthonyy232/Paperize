@@ -30,7 +30,7 @@ import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
-private val SortOption.labelRes: Int
+internal val SortOption.labelRes: Int
     get() = when (this) {
         SortOption.NAME_ASC -> R.string.sort_name_asc
         SortOption.NAME_DESC -> R.string.sort_name_desc
@@ -43,9 +43,10 @@ private val SortOption.labelRes: Int
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SortBottomSheet(
-    selectedOption: SortOption,
+    selectedOption: SortOption?,
     onSortSelected: (SortOption) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onReset: (() -> Unit)? = null
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -65,6 +66,20 @@ fun SortBottomSheet(
 
             HorizontalDivider()
 
+            if (onReset != null) {
+                ListItem(
+                    content = { Text(stringResource(R.string.reset_to_default)) },
+                    trailingContent = { RadioButton(selected = selectedOption == null, onClick = null) },
+                    modifier = Modifier.selectable(
+                        selected = selectedOption == null,
+                        role = Role.RadioButton,
+                        onClick = {
+                            onReset()
+                            onDismiss()
+                        }
+                    )
+                )
+            }
             SortOption.entries.forEachIndexed { index, option ->
                 if (index > 0 && index % 2 == 0) HorizontalDivider()
                 ListItem(
