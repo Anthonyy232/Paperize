@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -33,8 +35,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,8 +50,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.presentation.common.components.ImportProgressDialog
 import com.anthonyla.paperize.presentation.common.components.SnackbarMessageEffect
 import com.anthonyla.paperize.presentation.common.startFirstAvailable
+import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
 import com.anthonyla.paperize.service.livewallpaper.PaperizeLiveWallpaperService
@@ -71,7 +76,8 @@ private val homeTabs = listOf(
 fun HomeScreen(
     animate: Boolean,
     onNavigateToSettings: () -> Unit,
-    onNavigateToAlbum: (String) -> Unit,
+    onNavigateToAlbum: (String, String?) -> Unit,
+    onNavigateToWallpaperView: (Wallpaper) -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
@@ -158,19 +164,49 @@ fun HomeScreen(
                                 onChangeWallpaperNow = viewModel::changeWallpaperNow,
                                 homeWallpaper = currentHomeWallpaper,
                                 lockWallpaper = currentLockWallpaper,
+                                onNavigateToWallpaperView = onNavigateToWallpaperView,
                                 onRemoveWallpaper = viewModel::removeCurrentWallpaper
                             )
                         }
                     }
                     else -> LibraryScreen(
                         albums = albums,
-                        onNavigateToAlbum = onNavigateToAlbum,
+                        onNavigateToAlbum = { albumId ->
+                            coroutineScope.launch {
+                                onNavigateToAlbum(albumId, viewModel.singleFolderId(albumId))
+                            }
+                        },
+                        onAddSubfolders = viewModel::previewSubfolders,
                         onCreateAlbum = viewModel::createAlbum
                     )
                 }
             }
         }
     }
+
+    val subfolders by viewModel.subfolders.collectAsStateWithLifecycle()
+    subfolders?.let { plan ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissSubfolders,
+            title = { Text(stringResource(R.string.add_album)) },
+            text = {
+                LazyColumn {
+                    items(plan.children, key = { it.uri }) { child ->
+                        Text(child.name, modifier = Modifier.padding(vertical = AppSpacing.small))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::addSubfolders) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissSubfolders) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
+    ImportProgressDialog(progress = importProgress, onCancel = viewModel::cancelImport)
 
     if (showLiveWallpaperPrompt) {
         AlertDialog(

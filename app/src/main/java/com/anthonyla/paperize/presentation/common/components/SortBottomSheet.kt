@@ -27,41 +27,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.anthonyla.paperize.R
-import com.anthonyla.paperize.domain.model.Folder
-import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
-enum class SortOption(val labelRes: Int) {
-    NAME_ASC(R.string.sort_name_asc),
-    NAME_DESC(R.string.sort_name_desc),
-    DATE_ADDED_ASC(R.string.sort_date_added_asc),
-    DATE_ADDED_DESC(R.string.sort_date_added_desc),
-    DATE_MODIFIED_ASC(R.string.sort_date_modified_asc),
-    DATE_MODIFIED_DESC(R.string.sort_date_modified_desc);
-
-    val wallpaperComparator: Comparator<Wallpaper>
-        get() = comparator(Wallpaper::fileName, Wallpaper::addedAt, Wallpaper::dateModified)
-
-    val folderComparator: Comparator<Folder>
-        get() = comparator(Folder::name, Folder::addedAt, Folder::addedAt)
-
-    private fun <T> comparator(name: (T) -> String, addedAt: (T) -> Long, dateModified: (T) -> Long): Comparator<T> =
-        when (this) {
-            NAME_ASC -> compareBy { name(it).lowercase() }
-            NAME_DESC -> compareByDescending { name(it).lowercase() }
-            DATE_ADDED_ASC -> compareBy(addedAt)
-            DATE_ADDED_DESC -> compareByDescending(addedAt)
-            DATE_MODIFIED_ASC -> compareBy(dateModified)
-            DATE_MODIFIED_DESC -> compareByDescending(dateModified)
-        }
-}
+internal val SortOption.labelRes: Int
+    get() = when (this) {
+        SortOption.NAME_ASC -> R.string.sort_name_asc
+        SortOption.NAME_DESC -> R.string.sort_name_desc
+        SortOption.DATE_ADDED_ASC -> R.string.sort_date_added_asc
+        SortOption.DATE_ADDED_DESC -> R.string.sort_date_added_desc
+        SortOption.DATE_MODIFIED_ASC -> R.string.sort_date_modified_asc
+        SortOption.DATE_MODIFIED_DESC -> R.string.sort_date_modified_desc
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SortBottomSheet(
-    selectedOption: SortOption,
+    selectedOption: SortOption?,
     onSortSelected: (SortOption) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onReset: (() -> Unit)? = null
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -81,6 +66,20 @@ fun SortBottomSheet(
 
             HorizontalDivider()
 
+            if (onReset != null) {
+                ListItem(
+                    content = { Text(stringResource(R.string.reset_to_default)) },
+                    trailingContent = { RadioButton(selected = selectedOption == null, onClick = null) },
+                    modifier = Modifier.selectable(
+                        selected = selectedOption == null,
+                        role = Role.RadioButton,
+                        onClick = {
+                            onReset()
+                            onDismiss()
+                        }
+                    )
+                )
+            }
             SortOption.entries.forEachIndexed { index, option ->
                 if (index > 0 && index % 2 == 0) HorizontalDivider()
                 ListItem(

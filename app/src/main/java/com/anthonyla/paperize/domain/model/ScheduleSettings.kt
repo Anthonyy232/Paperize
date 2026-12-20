@@ -11,6 +11,7 @@ private const val DEFAULT_INTERVAL_MINUTES = 60
 data class ScheduleSettings(
     val enableChanger: Boolean = false,
     val separateSchedules: Boolean = false,
+    val rotationOrder: SortOption? = null,
     val shuffleEnabled: Boolean = false,
     val homeEnabled: Boolean = false,
     val lockEnabled: Boolean = false,
@@ -33,14 +34,30 @@ data class ScheduleSettings(
     val liveParallaxIntensity: Int = 50,
     val adaptiveBrightness: Boolean = false
 ) {
+    val playbackOrder: PlaybackOrder
+        get() = when {
+            shuffleEnabled -> PlaybackOrder.Shuffle
+            rotationOrder != null -> PlaybackOrder.Sorted(rotationOrder)
+            else -> PlaybackOrder.Album
+        }
+
     fun activeScreens(mode: WallpaperMode): Set<ScreenType> {
         if (mode == WallpaperMode.LIVE) return if (liveAlbumId != null) setOf(ScreenType.LIVE) else emptySet()
-        val home = homeEnabled && homeAlbumId != null
-        val lock = lockEnabled && lockAlbumId != null
-        if (home && lock && homeAlbumId == lockAlbumId && !separateSchedules) return setOf(ScreenType.BOTH)
-        return buildSet {
-            if (home) add(ScreenType.HOME)
-            if (lock) add(ScreenType.LOCK)
+        val target = activeStaticTarget() ?: return emptySet()
+        if (target == ScreenType.BOTH && (homeAlbumId != lockAlbumId || separateSchedules)) {
+            return setOf(ScreenType.HOME, ScreenType.LOCK)
+        }
+        return setOf(target)
+    }
+
+    fun activeStaticTarget(home: Boolean = true, lock: Boolean = true): ScreenType? {
+        val applyHome = home && albumId(ScreenType.HOME) != null
+        val applyLock = lock && albumId(ScreenType.LOCK) != null
+        return when {
+            applyHome && applyLock -> ScreenType.BOTH
+            applyHome -> ScreenType.HOME
+            applyLock -> ScreenType.LOCK
+            else -> null
         }
     }
 
@@ -50,8 +67,8 @@ data class ScheduleSettings(
     fun isRotating(mode: WallpaperMode): Boolean = enableChanger && activeScreens(mode).isNotEmpty()
 
     fun albumId(screen: ScreenType): String? = when (screen) {
-        ScreenType.HOME, ScreenType.BOTH -> homeAlbumId
-        ScreenType.LOCK -> lockAlbumId
+        ScreenType.HOME, ScreenType.BOTH -> homeAlbumId.takeIf { homeEnabled }
+        ScreenType.LOCK -> lockAlbumId.takeIf { lockEnabled }
         ScreenType.LIVE -> liveAlbumId
     }
 
@@ -99,13 +116,15 @@ data class ScheduleSettings(
                liveIntervalMinutes != other.liveIntervalMinutes
     }
 
-    fun hasDisplayChanges(other: ScheduleSettings): Boolean {
-        return scalingType != other.scalingType ||
-               homeScrollingEnabled != other.homeScrollingEnabled ||
-               blurFitBackground != other.blurFitBackground ||
-               homeEffects != other.homeEffects ||
-               lockEffects != other.lockEffects ||
-               adaptiveBrightness != other.adaptiveBrightness
+    val scrollsHome: Boolean get() = scalingType == ScalingType.FILL && homeScrollingEnabled
+
+    fun changedStaticTarget(previous: ScheduleSettings): ScreenType? {
+        val shared = scalingType != previous.scalingType || adaptiveBrightness != previous.adaptiveBrightness ||
+            (scalingType == ScalingType.FIT && blurFitBackground != previous.blurFitBackground)
+        return activeStaticTarget(
+            home = shared || scrollsHome != previous.scrollsHome || !homeEffects.hasSameEffects(previous.homeEffects),
+            lock = shared || !lockEffects.hasSameEffects(previous.lockEffects)
+        )
     }
 
     /** Below WorkManager's 15-minute minimum: timed by the engine while visible. */

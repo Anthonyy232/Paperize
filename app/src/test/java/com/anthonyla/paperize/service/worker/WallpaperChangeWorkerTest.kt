@@ -2,11 +2,12 @@ package com.anthonyla.paperize.service.worker
 
 import androidx.work.ListenableWorker.Result
 import androidx.work.WorkerParameters
-import androidx.work.workDataOf
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason.AUTOMATIC
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeLock
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeOutcome
 import com.anthonyla.paperize.service.wallpaper.WallpaperController
@@ -19,8 +20,40 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WallpaperChangeWorkerTest {
-    private val settings = ScheduleSettings(homeAlbumId = "a")
+    private val settings = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
     private val coordinator = mockk<SettingsCoordinator>(relaxed = true)
+    private val controller = mockk<WallpaperController>()
+
+    @Test fun `pending work cannot change wallpaper before setup or after a pause`() = runTest {
+        for (screen in ScreenType.entries) {
+            assertEquals(Result.success(), worker(screen, ScheduleSettings()).doWork())
+        }
+        assertEquals(Result.success(), worker(ScreenType.HOME, settings.copy(enableChanger = false)).doWork())
+        coVerify(exactly = 0) { controller.change(any(), any(), any()) }
+    }
+
+    @Test fun `a replaced schedule cannot advance another screen or the visible live timer`() = runTest {
+        assertEquals(Result.success(), worker(ScreenType.BOTH, settings).doWork())
+        val live = ScheduleSettings(enableChanger = true, liveAlbumId = "a", liveIntervalMinutes = 5)
+        assertEquals(Result.success(), worker(ScreenType.LIVE, live, WallpaperMode.LIVE).doWork())
+        coVerify(exactly = 0) { controller.change(any(), any(), any()) }
+    }
+
+    @Test fun `only the shared job can advance a synchronized pair`() = runTest {
+        val paired = settings.copy(lockEnabled = true, lockAlbumId = settings.homeAlbumId)
+        coEvery { controller.change(ScreenType.BOTH, paired, AUTOMATIC) } returns WallpaperChangeOutcome(changed = true)
+        for (screen in ScreenType.entries) {
+            assertEquals(Result.success(), worker(screen, paired).doWork())
+        }
+        coVerify(exactly = 1) { controller.change(ScreenType.BOTH, paired, AUTOMATIC) }
+    }
+
+    @Test fun `an active live schedule runs at the periodic work minimum`() = runTest {
+        val live = ScheduleSettings(enableChanger = true, liveAlbumId = "a", liveIntervalMinutes = 15)
+        coEvery { controller.change(ScreenType.LIVE, live, AUTOMATIC) } returns WallpaperChangeOutcome(changed = true)
+        assertEquals(Result.success(), worker(ScreenType.LIVE, live, WallpaperMode.LIVE).doWork())
+        coVerify(exactly = 1) { controller.change(ScreenType.LIVE, live, AUTOMATIC) }
+    }
 
     @Test fun `an album found empty by a scheduled change is deselected`() = runTest {
         assertEquals(Result.success(), resultOf(WallpaperChangeOutcome(emptyAlbums = setOf("a"))))
@@ -40,16 +73,28 @@ class WallpaperChangeWorkerTest {
     }
 
     private suspend fun resultOf(outcome: WallpaperChangeOutcome, attempt: Int = 0): Result {
-        val settingsRepository = mockk<SettingsRepository> { coEvery { getScheduleSettings() } returns settings }
-        val controller = mockk<WallpaperController> { coEvery { change(ScreenType.HOME, settings) } returns outcome }
+        coEvery { controller.change(ScreenType.HOME, settings, AUTOMATIC) } returns outcome
+        val result = worker(ScreenType.HOME, settings, attempt = attempt).doWork()
+        coVerify(exactly = 1) { controller.change(ScreenType.HOME, settings, AUTOMATIC) }
+        return result
+    }
+
+    private fun worker(
+        screen: ScreenType,
+        schedule: ScheduleSettings,
+        mode: WallpaperMode = WallpaperMode.STATIC,
+        attempt: Int = 0
+    ): WallpaperChangeWorker {
+        val settingsRepository = mockk<SettingsRepository> {
+            coEvery { getScheduleSettings() } returns schedule
+            coEvery { getWallpaperMode() } returns mode
+        }
         val parameters = mockk<WorkerParameters>(relaxed = true) {
-            every { inputData } returns workDataOf("screen_type" to "HOME")
+            every { inputData } returns WallpaperChangeWorker.inputFor(screen)
             every { runAttemptCount } returns attempt
         }
-        val result = WallpaperChangeWorker(
+        return WallpaperChangeWorker(
             mockk(), parameters, settingsRepository, coordinator, WallpaperChangeLock(controller)
-        ).doWork()
-        coVerify(exactly = 1) { controller.change(ScreenType.HOME, settings) }
-        return result
+        )
     }
 }

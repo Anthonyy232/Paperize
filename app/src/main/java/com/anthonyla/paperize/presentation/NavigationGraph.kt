@@ -14,6 +14,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.presentation.common.displayFileName
 import com.anthonyla.paperize.presentation.common.navigation.AlbumRoute
@@ -51,9 +52,9 @@ fun NavigationGraph(
     val exitBackward: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition =
         if (animate) { { exitTransitionBackward() } } else { { ExitTransition.None } }
     val context = LocalContext.current
-    val viewWallpaper: (Wallpaper) -> Unit = { wallpaper ->
+    fun viewWallpaper(wallpaper: Wallpaper, showApply: Boolean = true) {
         navController.navigate(
-            WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName)
+            WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName, showApply)
         )
     }
 
@@ -109,15 +110,19 @@ fun NavigationGraph(
             NotificationPermissionScreen(onContinue = finishOnboarding)
         }
 
-        composable<HomeRoute> {
+        composable<HomeRoute> { home ->
             HomeScreen(
                 animate = animate,
                 onNavigateToSettings = {
                     navController.navigate(SettingsRoute)
                 },
-                onNavigateToAlbum = { albumId ->
-                    navController.navigate(AlbumRoute(albumId))
-                }
+                onNavigateToAlbum = { albumId, folderId ->
+                    if (navController.currentBackStackEntry == home) {
+                        if (folderId == null) navController.navigate(AlbumRoute(albumId))
+                        else navController.navigate(FolderRoute(folderId, albumId))
+                    }
+                },
+                onNavigateToWallpaperView = { viewWallpaper(it, showApply = false) }
             )
         }
 
@@ -127,14 +132,18 @@ fun NavigationGraph(
                 onNavigateToFolder = { folderId ->
                     navController.navigate(FolderRoute(folderId))
                 },
-                onNavigateToWallpaperView = viewWallpaper
+                onNavigateToWallpaperView = ::viewWallpaper
             )
         }
 
         composable<FolderRoute> {
+            val parent = it.toRoute<FolderRoute>().parentAlbumId
             FolderViewScreen(
+                onOpenAlbum = parent?.let { albumId ->
+                    { navController.navigate(AlbumRoute(albumId)) { popUpTo<FolderRoute> { inclusive = true } } }
+                },
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToWallpaperView = viewWallpaper
+                onNavigateToWallpaperView = ::viewWallpaper
             )
         }
 

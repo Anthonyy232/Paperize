@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.domain.usecase
 
+import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -8,7 +9,6 @@ import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -36,11 +37,10 @@ class SettingsCoordinatorTest {
     private val scheduler = mockk<RotationScheduler>(relaxed = true)
     private val albums = mockk<AlbumRepository>(relaxed = true)
     private val actions = mockk<WallpaperActions>(relaxed = true)
-    private val wallpapers = mockk<WallpaperRepository>(relaxed = true)
     private var mode = WallpaperMode.STATIC
     private val history = mutableListOf<ScheduleSettings>()
     private val stored get() = history.last()
-    private val coordinator = SettingsCoordinator(settings, wallpapers, albums, scheduler, actions)
+    private val coordinator = SettingsCoordinator(settings, albums, scheduler, actions)
 
     @Before fun setUp() {
         coEvery { settings.getWallpaperMode() } answers { mode }
@@ -49,6 +49,30 @@ class SettingsCoordinatorTest {
             history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
             stored
         }
+    }
+
+    @Test fun rotationTogglePreservesConfiguredAlbumsAndIntervals() = runTest {
+        val initial = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
+        history += initial
+        coordinator.toggleChanger()
+        assertEquals(initial.copy(enableChanger = false), stored)
+        coordinator.toggleChanger()
+        assertEquals(initial, stored)
+    }
+
+    @Test fun `only visible changes reapply the affected screens`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "a")
+        coordinator.updateScheduleSettings { it.copy(blurFitBackground = true) }
+        coordinator.updateScheduleSettings { it.copy(lockEffects = it.lockEffects.copy(blurPercentage = 20)) }
+        verify(exactly = 0) { actions.reapplyEffects(any()) }
+        coordinator.updateScheduleSettings { it.copy(lockEffects = it.lockEffects.copy(enableBlur = true)) }
+        coordinator.updateScheduleSettings { it.copy(homeScrollingEnabled = true) }
+        coordinator.updateScheduleSettings { it.copy(scalingType = ScalingType.FIT) }
+        coordinator.updateScheduleSettings { it.copy(homeScrollingEnabled = false) }
+        coordinator.updateScheduleSettings { it.copy(blurFitBackground = false) }
+        verify(exactly = 1) { actions.reapplyEffects(ScreenType.LOCK) }
+        verify(exactly = 1) { actions.reapplyEffects(ScreenType.HOME) }
+        verify(exactly = 2) { actions.reapplyEffects(ScreenType.BOTH) }
     }
 
     @Test fun `deselecting the last album stops rotation in the same edit`() = runTest {
@@ -62,13 +86,19 @@ class SettingsCoordinatorTest {
         verify { scheduler.updateSchedules(stored, WallpaperMode.STATIC) }
     }
 
-    @Test fun `turning off the only screen with an album stops rotation for good`() = runTest {
+    @Test fun `switching screens remembers each album without restarting rotation`() = runTest {
         history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a")
         coordinator.updateScheduleSettings { it.copy(homeEnabled = false) }
-        assertEquals(ScheduleSettings(lockEnabled = true), stored)
+        assertFalse(stored.enableChanger)
+        assertNull(stored.albumId(ScreenType.HOME))
         verify { scheduler.updateSchedules(stored, mode) }
 
         coordinator.selectAlbum(ScreenType.LOCK, "b")
+        coordinator.updateScheduleSettings { it.copy(homeEnabled = true, lockEnabled = false) }
+        assertEquals("a", stored.albumId(ScreenType.HOME))
+        assertNull(stored.albumId(ScreenType.LOCK))
+        coordinator.updateScheduleSettings { it.copy(lockEnabled = true) }
+        assertEquals("b", stored.albumId(ScreenType.LOCK))
         assertFalse(stored.isRotating(mode))
         verify(exactly = 0) { actions.change(any()) }
     }
@@ -207,9 +237,9 @@ class SettingsCoordinatorTest {
         verify(exactly = 0) { actions.change(any()) }
     }
 
-    @Test fun `deleting the selected album clears it before deletion and stops rotation`() = runTest {
-        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true, homeAlbumId = "a", lockAlbumId = "a")
-        val cleared = ScheduleSettings(homeEnabled = true, lockEnabled = true)
+    @Test fun `deleting an album clears active and disabled selections before deletion`() = runTest {
+        history += ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = false, homeAlbumId = "a", lockAlbumId = "a")
+        val cleared = ScheduleSettings(homeEnabled = true)
         coEvery { albums.deleteAlbum("a") } answers { assertEquals(cleared, stored) }
         coordinator.deleteAlbum("a")
         assertEquals(cleared, stored)
@@ -275,14 +305,5 @@ class SettingsCoordinatorTest {
         job.join()
         assertEquals(ScheduleSettings(), stored)
         coVerify { settings.resetScheduleForMode(WallpaperMode.LIVE) }
-    }
-
-    @Test fun `switching shuffle drops the queues built in the old order`() = runTest {
-        history += ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
-        coordinator.updateScheduleSettings { it.copy(homeIntervalMinutes = 30) }
-        coVerify(exactly = 0) { wallpapers.clearAllQueues() }
-
-        coordinator.updateScheduleSettings { it.copy(shuffleEnabled = !it.shuffleEnabled) }
-        coVerify(exactly = 1) { wallpapers.clearAllQueues() }
     }
 }

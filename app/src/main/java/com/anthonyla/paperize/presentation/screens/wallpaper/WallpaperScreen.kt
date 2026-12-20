@@ -53,6 +53,8 @@ import com.anthonyla.paperize.presentation.common.components.SettingSwitchItem
 import com.anthonyla.paperize.presentation.common.components.SettingText
 import com.anthonyla.paperize.presentation.common.components.SettingsGroup
 import com.anthonyla.paperize.presentation.common.components.SettingsRow
+import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
+import com.anthonyla.paperize.presentation.common.components.labelRes
 import com.anthonyla.paperize.presentation.common.theme.AppIconSizes
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
@@ -73,10 +75,21 @@ fun WallpaperScreen(
     onChangeWallpaperNow: () -> Unit,
     homeWallpaper: Wallpaper?,
     lockWallpaper: Wallpaper?,
+    onNavigateToWallpaperView: (Wallpaper) -> Unit,
     onRemoveWallpaper: (Wallpaper) -> Unit
 ) {
+    var showRotationOrder by rememberSaveable { mutableStateOf(false) }
     var albumPickerScreen by rememberSaveable { mutableStateOf<ScreenType?>(null) }
     var showEmptyAlbumWarning by rememberSaveable { mutableStateOf(false) }
+
+    if (showRotationOrder) {
+        SortBottomSheet(
+            selectedOption = scheduleSettings.rotationOrder,
+            onSortSelected = { option -> onUpdateScheduleSettings { it.copy(rotationOrder = option) } },
+            onReset = { onUpdateScheduleSettings { it.copy(rotationOrder = null) } },
+            onDismiss = { showRotationOrder = false }
+        )
+    }
 
     val homeEnabled = scheduleSettings.homeEnabled
     val lockEnabled = scheduleSettings.lockEnabled
@@ -120,7 +133,9 @@ fun WallpaperScreen(
             CurrentWallpaperPreview(
                 homeWallpaper = homeWallpaper,
                 lockWallpaper = lockWallpaper,
+                settings = scheduleSettings,
                 animate = animate,
+                onView = onNavigateToWallpaperView,
                 onRemove = onRemoveWallpaper
             )
             MultiChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -218,6 +233,14 @@ fun WallpaperScreen(
                     onUpdateScheduleSettings { it.copy(shuffleEnabled = enabled) }
                 }
             )
+            if (!scheduleSettings.shuffleEnabled) {
+                SettingsRow(onClick = { showRotationOrder = true }) {
+                    SettingText(
+                        title = stringResource(R.string.sort),
+                        description = scheduleSettings.rotationOrder?.let { stringResource(it.labelRes) }
+                    )
+                }
+            }
         }
 
         if (hasAlbumSelected) {

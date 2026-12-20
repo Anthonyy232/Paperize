@@ -1,9 +1,12 @@
 package com.anthonyla.paperize.presentation
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -11,34 +14,58 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.data.AppData
+import com.anthonyla.paperize.data.database.PaperizeDatabase
+import com.anthonyla.paperize.data.database.entities.AlbumEntity
+import com.anthonyla.paperize.data.repository.AlbumRepositoryImpl
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
+import com.anthonyla.paperize.data.settingsStore
+import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
+import com.anthonyla.paperize.domain.usecase.RefreshFolderUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.measureWork
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.album_view.AlbumViewScreen
 import com.anthonyla.paperize.presentation.screens.album_view.AlbumViewViewModel
+import com.anthonyla.paperize.presentation.screens.folder_view.FolderViewScreen
+import com.anthonyla.paperize.presentation.screens.folder_view.FolderViewViewModel
 import com.anthonyla.paperize.presentation.screens.settings.SettingsScreen
 import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
 import com.anthonyla.paperize.presentation.screens.wallpaper_mode_selection.WallpaperModeSelectionScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
-import com.anthonyla.paperize.testAlbum
+import com.anthonyla.paperize.testFolder
+import com.anthonyla.paperize.testWallpaper
+import java.io.File
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -46,7 +73,7 @@ class ScreenStateInstrumentedTest {
     @get:Rule val compose = createComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val mode = MutableStateFlow<WallpaperMode?>(null)
-    private val settings = object : SettingsRepository by SettingsRepositoryImpl(AppData.open(context).settings) {
+    private val settings = object : SettingsRepository by SettingsRepositoryImpl(context.settingsStore) {
         override fun getWallpaperModeFlow(): Flow<WallpaperMode> = mode.filterNotNull()
         override suspend fun getWallpaperMode() = WallpaperMode.STATIC
         override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings) =
@@ -55,7 +82,7 @@ class ScreenStateInstrumentedTest {
     private val coordinator = coordinator(unused())
 
     private fun coordinator(albums: AlbumRepository) =
-        SettingsCoordinator(settings, unused(), albums, WallpaperScheduler(context), unused())
+        SettingsCoordinator(settings, albums, WallpaperScheduler(context), unused())
 
     private fun setContent(content: @Composable () -> Unit) =
         compose.setContent { PaperizeTheme(darkMode = DarkMode.FOLLOW_SYSTEM, dynamicTheming = false, content = content) }
@@ -74,10 +101,76 @@ class ScreenStateInstrumentedTest {
         node(R.string.switch_button).assertIsEnabled()
     }
 
+    @Test fun currentWallpaperViewerShowsFilenameWithoutApplyControls() {
+        mode.value = WallpaperMode.STATIC
+        val viewModel = WallpaperViewViewModel(
+            SavedStateHandle(mapOf(
+                "wallpaperId" to "id", "wallpaperUri" to "content://test/image",
+                "wallpaperName" to "sunset.jpg", "showApply" to false
+            )),
+            settings, unused(), unused()
+        )
+        setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
+
+        compose.onNodeWithText("sunset.jpg").assertExists()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText(context.getString(R.string.wallpaper_not_found))).fetchSemanticsNodes().isNotEmpty()
+        }
+        node(R.string.set_wallpaper).assertDoesNotExist()
+        mode.value = WallpaperMode.LIVE
+        node(R.string.individual_wallpaper_static_only).assertDoesNotExist()
+    }
+
+    @Test fun fillFramingIsTemporaryUntilApplied() {
+        val file = File.createTempFile("preview", ".png", context.cacheDir)
+        val bitmap = Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
+        val uri = file.toURI().toString()
+        val applied = mutableListOf<Float?>()
+        val actions = object : WallpaperActions by unused<WallpaperActions>() {
+            override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean, horizontalBias: Float?) {
+                applied.add(horizontalBias)
+            }
+        }
+        val viewModel = WallpaperViewViewModel(
+            SavedStateHandle(mapOf("wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
+            settings, actions, WallpaperRepositoryImpl(db)
+        )
+        try {
+            runBlocking {
+                db.albumDao().insertAlbum(AlbumEntity("album", "A", null))
+                AlbumRepositoryImpl(AndroidDocumentSource(context), db).addWallpapersToAlbum("album", listOf(testWallpaper("photo", "album", uri))) { _, _ -> }
+            }
+            mode.value = WallpaperMode.STATIC
+            setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
+            fun openDialog() {
+                node(R.string.set_wallpaper).performClick()
+                awaitImage(context.getString(R.string.fill))
+            }
+            openDialog()
+            val preview = compose.onNodeWithContentDescription(context.getString(R.string.fill))
+            preview.performTouchInput { swipeLeft() }
+            node(R.string.reset_to_default).assertIsEnabled()
+            node(R.string.cancel).performClick()
+            assertEquals(0, applied.size)
+            openDialog()
+            node(R.string.reset_to_default).assertIsNotEnabled()
+            preview.performTouchInput { swipeLeft() }
+            node(R.string.lock_screen_btn).performScrollTo().performClick()
+            check(checkNotNull(applied.single()) > 0.5f)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            db.close()
+            file.delete()
+        }
+    }
+
     @Test fun viewerOffersNothingUntilTheModeLoads() {
         val viewModel = WallpaperViewViewModel(
             SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-            settings, unused()
+            settings, unused(), unused()
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
@@ -125,33 +218,148 @@ class ScreenStateInstrumentedTest {
         node(R.string.continue_button).assertIsEnabled()
     }
 
+    private fun awaitImage(name: String) = compose.waitUntil(10_000) {
+        compose.onAllNodes(hasContentDescription(name)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test fun folderGridLoadsDistantPagesAndRestoresRemovedImages() {
+        val database = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
+        val albums = AlbumRepositoryImpl(AndroidDocumentSource(context), database)
+        val viewModel = FolderViewViewModel(
+            SavedStateHandle(mapOf("folderId" to "folder")), albums, RefreshFolderUseCase(albums, unused())
+        )
+        try {
+            val images = List(520) {
+                val uri = "android.resource://${context.packageName}/${R.drawable.ic_notification}#$it"
+                testWallpaper("image-$it", "album", uri, "folder").copy(addedAt = it.toLong(), fileName = "Image $it")
+            }
+            runBlocking {
+                database.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+                albums.addFolderToAlbum(testFolder("folder", "album").copy(wallpapers = images)) { _, _ -> }
+                albums.removeWallpaper("image-0")
+            }
+            var selected: String? = null
+            setContent {
+                FolderViewScreen(onNavigateBack = {}, onNavigateToWallpaperView = { selected = it.id }, viewModel = viewModel)
+            }
+            awaitImage(images.last().fileName)
+            val grid = compose.onNode(hasScrollToIndexAction())
+            val index = 350
+            val target = images.asReversed()[index]
+            grid.performScrollToIndex(index)
+            awaitImage(target.fileName)
+            compose.onNodeWithContentDescription(target.fileName).performClick()
+            assertEquals(target.id, selected)
+            grid.performScrollToIndex(images.size)
+            awaitImage(images.first().fileName)
+            compose.onNodeWithContentDescription(images.first().fileName).performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText(context.getString(R.string.removed_wallpapers))).fetchSemanticsNodes().isEmpty()
+            }
+            awaitImage(images.first().fileName)
+            compose.onNodeWithContentDescription(images.first().fileName).performClick()
+            assertEquals("image-0", selected)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            database.close()
+        }
+    }
+
+    @Test fun selectionBenchmark() {
+        val size = InstrumentationRegistry.getArguments().getString("selectionSize")?.toInt() ?: 0
+        assumeTrue(size > 0)
+        withAlbumView { albums, viewModel ->
+            val prefix = "android.resource://${context.packageName}/${R.drawable.ic_notification}#"
+            val images = List(size) { testWallpaper("image-$it", "album", "$prefix$it") }
+            runBlocking { albums.addWallpapersToAlbum("album", images) { _, _ -> } }
+            measureWork("select-all-state", beforeEach = {
+                compose.runOnIdle { viewModel.clearSelection() }
+                compose.waitForIdle()
+            }) {
+                compose.runOnUiThread { viewModel.selectAll() }
+                runBlocking { withTimeout(10_000) { viewModel.selectedWallpapers.first { it.size == size } } }
+            }
+            val id = images[size / 2].id
+            compose.runOnIdle {
+                measureWork("toggle-selected-pair") {
+                    viewModel.toggleWallpaperSelection(id)
+                    assertEquals(size - 1, viewModel.selectedWallpapers.value.size)
+                    viewModel.toggleWallpaperSelection(id)
+                    assertEquals(size, viewModel.selectedWallpapers.value.size)
+                }
+            }
+        }
+    }
+
+    @Test fun selectingAllIncludesUnloadedDirectImagesAndSkipsNestedOnes() = withAlbumView { albums, viewModel ->
+        val images = List(520) {
+            val uri = "android.resource://${context.packageName}/${R.drawable.ic_notification}#$it"
+            testWallpaper("image-$it", "album", uri).copy(addedAt = it.toLong(), fileName = "Image $it")
+        }
+        runBlocking {
+            val nested = images[0].copy(id = "nested", folderId = "folder")
+            albums.addFolderToAlbum(testFolder("folder", "album").copy(wallpapers = listOf(nested))) { _, _ -> }
+            albums.addWallpapersToAlbum("album", images) { _, _ -> }
+        }
+        awaitImage(images.last().fileName)
+        val index = 350
+        val target = images.asReversed()[index]
+        val folderCount = 1
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(folderCount + index)
+        awaitImage(target.fileName)
+        compose.runOnIdle { viewModel.toggleWallpaperSelection(target.id) }
+        compose.onNodeWithContentDescription(context.getString(R.string.content_desc_select_all)).performClick()
+        compose.waitUntil(10_000) { viewModel.selectedWallpapers.value.size == images.size }
+        val all = viewModel.selectedWallpapers.value
+        assertEquals(images.map { it.id }.toSet(), all)
+        assertEquals(setOf("folder"), viewModel.selectedFolders.value)
+        compose.onNodeWithContentDescription(target.fileName).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.content_desc_select_all)).assertExists()
+        assertEquals(all - target.id, viewModel.selectedWallpapers.value)
+        assertEquals(images.size, all.size)
+    }
+
     @Test fun deleteAlbumClosesOnConfirmAndFailureShowsAMessage() {
         val deletion = CompletableDeferred<Unit>()
-        val albums = object : AlbumRepository by unused() {
-            override fun getAlbumByIdFlow(albumId: String) = flowOf(testAlbum(albumId))
-            override suspend fun deleteAlbum(albumId: String) = deletion.await()
+        withAlbumView(onDelete = { deletion.await() }) { _, _ ->
+            val deleteButton = compose.onNodeWithContentDescription(context.getString(R.string.delete_album))
+            deleteButton.performClick()
+            node(R.string.confirm).performClick()
+            node(R.string.delete_album_question).assertDoesNotExist()
+            deleteButton.performClick()
+            node(R.string.delete_album_question).assertDoesNotExist()
+
+            deletion.completeExceptionally(IllegalStateException())
+            node(R.string.delete_album_failed).assertExists()
+        }
+    }
+
+    private fun withAlbumView(
+        onDelete: suspend () -> Unit = { error("Unexpected deletion") },
+        test: (AlbumRepository, AlbumViewViewModel) -> Unit
+    ) {
+        val database = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
+        val albums = object : AlbumRepository by AlbumRepositoryImpl(AndroidDocumentSource(context), database) {
+            override suspend fun deleteAlbum(albumId: String) = onDelete()
         }
         val viewModel = AlbumViewViewModel(
             SavedStateHandle(mapOf("albumId" to "album")), albums, ImportWallpapersUseCase(unused(), albums),
             coordinator(albums)
         )
-        setContent {
-            AlbumViewScreen(
-                onNavigateBack = {}, onNavigateToFolder = {}, onNavigateToWallpaperView = {}, viewModel = viewModel
-            )
+        try {
+            runBlocking { database.albumDao().insertAlbum(AlbumEntity("album", "Album", null)) }
+            setContent {
+                AlbumViewScreen(
+                    onNavigateBack = {}, onNavigateToFolder = {}, onNavigateToWallpaperView = {}, viewModel = viewModel
+                )
+            }
+            test(albums, viewModel)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            database.close()
         }
-        val deleteButton = compose.onNodeWithContentDescription(context.getString(R.string.delete_album))
-
-        deleteButton.performClick()
-        node(R.string.confirm).performClick()
-        node(R.string.delete_album_question).assertDoesNotExist()
-        deleteButton.performClick()
-        node(R.string.delete_album_question).assertDoesNotExist()
-
-        deletion.completeExceptionally(IllegalStateException())
-        node(R.string.delete_album_failed).assertExists()
     }
 }
 
-private inline fun <reified T> unused(): T =
+internal inline fun <reified T> unused(): T =
     Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error(method.name) } as T

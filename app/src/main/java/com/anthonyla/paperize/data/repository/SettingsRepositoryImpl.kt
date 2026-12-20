@@ -12,11 +12,13 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -33,6 +35,7 @@ private val FIRST_LAUNCH = booleanPreferencesKey("first_launch")
 private val WALLPAPER_MODE = stringPreferencesKey("wallpaper_mode")
 private val ENABLE_CHANGER = booleanPreferencesKey("enable_changer")
 private val SEPARATE_SCHEDULES = booleanPreferencesKey("separate_schedules")
+private val ROTATION_ORDER = stringPreferencesKey("rotation_order")
 private val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
 private val HOME_ENABLED = booleanPreferencesKey("home_enabled")
 private val LOCK_ENABLED = booleanPreferencesKey("lock_enabled")
@@ -42,7 +45,7 @@ private val LIVE_ALBUM_ID = stringPreferencesKey("live_album_id")
 private val HOME_INTERVAL_MINUTES = intPreferencesKey("home_interval_minutes")
 private val LOCK_INTERVAL_MINUTES = intPreferencesKey("lock_interval_minutes")
 private val LIVE_INTERVAL_MINUTES = intPreferencesKey("live_interval_minutes")
-private val HOME_SCALING_TYPE = stringPreferencesKey("home_scaling_type")
+private val STATIC_SCALING_TYPE = stringPreferencesKey("static_scaling_type")
 private val LIVE_SCALING_TYPE = stringPreferencesKey("live_scaling_type")
 private val HOME_SCROLLING_ENABLED = booleanPreferencesKey("home_scrolling_enabled")
 private val BLUR_FIT_BACKGROUND = booleanPreferencesKey("blur_fit_background")
@@ -79,12 +82,12 @@ class SettingsRepositoryImpl @Inject constructor(
             animate = prefs[ANIMATE] ?: defaults.animate,
             firstLaunch = prefs[FIRST_LAUNCH] ?: defaults.firstLaunch
         )
-    }
+    }.distinctUntilChanged()
 
     override suspend fun getWallpaperMode(): WallpaperMode = getWallpaperModeFlow().first()
 
     override fun getWallpaperModeFlow(): Flow<WallpaperMode> =
-        dataStore.data.map { WallpaperMode.fromString(it[WALLPAPER_MODE]) }
+        dataStore.data.map { WallpaperMode.fromString(it[WALLPAPER_MODE]) }.distinctUntilChanged()
 
     override suspend fun resetScheduleForMode(mode: WallpaperMode) {
         dataStore.edit { prefs ->
@@ -95,7 +98,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun getScheduleSettings(): ScheduleSettings = getScheduleSettingsFlow().first()
 
-    override fun getScheduleSettingsFlow(): Flow<ScheduleSettings> = dataStore.data.map(::scheduleSettings)
+    override fun getScheduleSettingsFlow(): Flow<ScheduleSettings> = dataStore.data.map(::scheduleSettings).distinctUntilChanged()
 
     override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {
         val updated = dataStore.edit { prefs ->
@@ -127,6 +130,7 @@ class SettingsRepositoryImpl @Inject constructor(
     private fun MutablePreferences.writeScheduleSettings(settings: ScheduleSettings) {
         this[ENABLE_CHANGER] = settings.enableChanger
         this[SEPARATE_SCHEDULES] = settings.separateSchedules
+        setOrRemove(ROTATION_ORDER, settings.rotationOrder?.name)
         this[SHUFFLE_ENABLED] = settings.shuffleEnabled
         this[HOME_ENABLED] = settings.homeEnabled
         this[LOCK_ENABLED] = settings.lockEnabled
@@ -136,7 +140,7 @@ class SettingsRepositoryImpl @Inject constructor(
         this[HOME_INTERVAL_MINUTES] = settings.homeIntervalMinutes
         this[LOCK_INTERVAL_MINUTES] = settings.lockIntervalMinutes
         this[LIVE_INTERVAL_MINUTES] = settings.liveIntervalMinutes
-        this[HOME_SCALING_TYPE] = settings.scalingType.name
+        this[STATIC_SCALING_TYPE] = settings.scalingType.name
         this[LIVE_SCALING_TYPE] = settings.liveScalingType.name
         this[HOME_SCROLLING_ENABLED] = settings.homeScrollingEnabled
         this[BLUR_FIT_BACKGROUND] = settings.blurFitBackground
@@ -155,6 +159,7 @@ class SettingsRepositoryImpl @Inject constructor(
         return ScheduleSettings(
             enableChanger = prefs[ENABLE_CHANGER] ?: defaults.enableChanger,
             separateSchedules = prefs[SEPARATE_SCHEDULES] ?: defaults.separateSchedules,
+            rotationOrder = prefs[ROTATION_ORDER]?.let { name -> SortOption.entries.find { it.name == name } },
             shuffleEnabled = prefs[SHUFFLE_ENABLED] ?: defaults.shuffleEnabled,
             homeEnabled = prefs[HOME_ENABLED] ?: defaults.homeEnabled,
             lockEnabled = prefs[LOCK_ENABLED] ?: defaults.lockEnabled,
@@ -164,7 +169,7 @@ class SettingsRepositoryImpl @Inject constructor(
             homeIntervalMinutes = prefs[HOME_INTERVAL_MINUTES] ?: defaults.homeIntervalMinutes,
             lockIntervalMinutes = prefs[LOCK_INTERVAL_MINUTES] ?: defaults.lockIntervalMinutes,
             liveIntervalMinutes = prefs[LIVE_INTERVAL_MINUTES] ?: defaults.liveIntervalMinutes,
-            scalingType = ScalingType.fromString(prefs[HOME_SCALING_TYPE]),
+            scalingType = ScalingType.fromString(prefs[STATIC_SCALING_TYPE]),
             liveScalingType = ScalingType.fromString(prefs[LIVE_SCALING_TYPE]),
             homeScrollingEnabled = prefs[HOME_SCROLLING_ENABLED] ?: defaults.homeScrollingEnabled,
             blurFitBackground = prefs[BLUR_FIT_BACKGROUND] ?: defaults.blurFitBackground,

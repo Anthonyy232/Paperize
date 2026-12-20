@@ -14,9 +14,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -32,7 +32,6 @@ class WallpaperChangeService : Service() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var coordinator: SettingsCoordinator
     @Inject lateinit var wallpaperChangeLock: WallpaperChangeLock
-    @Inject lateinit var wallpaperRepository: WallpaperRepository
 
     // In start order, or a later start's stopSelf cancels an earlier one that has not run yet.
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -49,9 +48,11 @@ class WallpaperChangeService : Service() {
                     when (action) {
                         ACTION_CHANGE_WALLPAPER -> controller.changeWallpaper(screen)
                         ACTION_APPLY_SPECIFIC_WALLPAPER -> controller.applySpecificWallpaper(
-                            intent.getStringExtra(EXTRA_WALLPAPER_ID)!!, screen!!, intent.getBooleanExtra(EXTRA_START_SEQUENCE, false)
+                            intent.getStringExtra(EXTRA_WALLPAPER_ID)!!, screen!!,
+                            intent.getBooleanExtra(EXTRA_START_SEQUENCE, false),
+                            intent.getFloatExtra(EXTRA_HORIZONTAL_BIAS, Float.NaN).takeIf { it in 0f..1f }
                         )
-                        ACTION_REAPPLY_EFFECTS -> controller.reapplyEffects()
+                        ACTION_REAPPLY_EFFECTS -> controller.reapplyEffects(screen ?: ScreenType.BOTH)
                     }
                 }.onFailure { e ->
                     Log.e(TAG, "Wallpaper action $action failed", e)
@@ -73,21 +74,28 @@ class WallpaperChangeService : Service() {
         }
     }
 
-    private suspend fun WallpaperController.applySpecificWallpaper(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean) {
-        val wallpaper = wallpaperRepository.getWallpaperById(wallpaperId) ?: return showError(R.string.wallpaper_not_found)
+    private suspend fun WallpaperController.applySpecificWallpaper(
+        wallpaperId: String,
+        screen: ScreenType,
+        startSequenceHere: Boolean,
+        horizontalBias: Float?
+    ) {
         val outcome = applySpecific(
-            wallpaper, screen, settingsRepository.getScheduleSettings(), startSequenceHere
-        )
+            wallpaperId, screen, settingsRepository.getScheduleSettings(), startSequenceHere, horizontalBias
+        ) ?: return showError(R.string.wallpaper_not_found)
         if (outcome.changed) coordinator.resetAfterManualChange(screen)
         report(outcome)
     }
 
-    private suspend fun WallpaperController.reapplyEffects() {
-        val mode = settingsRepository.getWallpaperMode()
-        for (target in settingsRepository.getScheduleSettings().activeScreens(mode)) {
-            val settings = settingsRepository.getScheduleSettings()
-            report(reapply(target, settings))
-        }
+    private suspend fun WallpaperController.reapplyEffects(screen: ScreenType) {
+        if (settingsRepository.getWallpaperMode() != WallpaperMode.STATIC) return
+        val settings = settingsRepository.getScheduleSettings()
+        if (!settings.enableChanger) return
+        val target = settings.activeStaticTarget(
+            home = screen == ScreenType.HOME || screen == ScreenType.BOTH,
+            lock = screen == ScreenType.LOCK || screen == ScreenType.BOTH
+        ) ?: return
+        report(reapply(target, settings))
     }
 
     private fun showError(@StringRes message: Int) = showErrorNotification(getString(R.string.app_name), getString(message))
@@ -137,6 +145,7 @@ class WallpaperChangeService : Service() {
         private const val ACTION_REAPPLY_EFFECTS = "com.anthonyla.paperize.ACTION_REAPPLY_EFFECTS"
         private const val EXTRA_SCREEN_TYPE = "screen_type"
         private const val EXTRA_WALLPAPER_ID = "wallpaper_id"
+        private const val EXTRA_HORIZONTAL_BIAS = "horizontal_bias"
         private const val EXTRA_START_SEQUENCE = "start_sequence_here"
         private const val NOTIFICATION_ID = 1
         private const val ERROR_NOTIFICATION_ID = 2
@@ -152,14 +161,17 @@ class WallpaperChangeService : Service() {
             context: Context,
             wallpaperId: String,
             screen: ScreenType,
-            startSequenceHere: Boolean
+            startSequenceHere: Boolean,
+            horizontalBias: Float?
         ) = start(context, ACTION_APPLY_SPECIFIC_WALLPAPER) {
             putExtra(EXTRA_WALLPAPER_ID, wallpaperId)
             putExtra(EXTRA_SCREEN_TYPE, screen.name)
             putExtra(EXTRA_START_SEQUENCE, startSequenceHere)
+            if (horizontalBias != null) putExtra(EXTRA_HORIZONTAL_BIAS, horizontalBias)
         }
 
-        fun reapplyEffects(context: Context) = start(context, ACTION_REAPPLY_EFFECTS)
+        fun reapplyEffects(context: Context, screen: ScreenType) =
+            start(context, ACTION_REAPPLY_EFFECTS) { putExtra(EXTRA_SCREEN_TYPE, screen.name) }
 
         private fun start(context: Context, action: String, extras: Intent.() -> Unit = {}) {
             context.startForegroundService(

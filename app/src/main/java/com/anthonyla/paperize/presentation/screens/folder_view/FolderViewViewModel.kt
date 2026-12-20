@@ -6,18 +6,20 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.runCatchingCancellable
-import com.anthonyla.paperize.domain.model.Folder
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.usecase.RefreshFolderUseCase
 import com.anthonyla.paperize.presentation.common.launchBusy
 import com.anthonyla.paperize.presentation.common.navigation.FolderRoute
+import com.anthonyla.paperize.presentation.common.sortedContents
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
+import com.anthonyla.paperize.presentation.common.wallpaperPages
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -29,8 +31,11 @@ class FolderViewViewModel @Inject constructor(
 
     private val folderId = savedStateHandle.toRoute<FolderRoute>().folderId
 
-    val folder: StateFlow<Folder?> = albumRepository.getFolderByIdFlow(folderId)
-        .stateWhileSubscribed(viewModelScope, null)
+    val sortOption = savedStateHandle.getMutableStateFlow("sortOption", SortOption.DATE_ADDED_DESC)
+    private val contents = sortOption.sortedContents(viewModelScope) { albumRepository.folderContents(folderId, it) }
+    val folder = contents.map { it.folder }.stateWhileSubscribed(viewModelScope, null)
+    val wallpapers = contents.map { it.wallpapers }.wallpaperPages(viewModelScope)
+    val removedWallpapers = contents.map { it.removed }.wallpaperPages(viewModelScope)
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing = _isRefreshing.asStateFlow()

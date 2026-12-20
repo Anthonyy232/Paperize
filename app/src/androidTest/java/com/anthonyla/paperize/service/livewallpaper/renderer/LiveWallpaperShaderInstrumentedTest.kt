@@ -16,9 +16,14 @@ import android.opengl.GLUtils
 import android.opengl.Matrix
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.anthonyla.paperize.benchmarkJpeg
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.logPeakMemory
+import com.anthonyla.paperize.measureWork
 import com.anthonyla.paperize.service.image.processBitmap
+import com.anthonyla.paperize.service.livewallpaper.gl.GLFrameBuffer
 import com.anthonyla.paperize.service.livewallpaper.gl.GLUtil
 import com.anthonyla.paperize.service.livewallpaper.gl.WallpaperEglConfigChooser
 import java.io.File
@@ -32,6 +37,7 @@ import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,14 +50,23 @@ class LiveWallpaperShaderInstrumentedTest {
     private lateinit var gl: GL10
 
     private val app = ApplicationProvider.getApplicationContext<Context>()
+    private val renderWidth = InstrumentationRegistry.getArguments().getString("renderWidth")?.toInt()
     private val files = mutableListOf<File>()
     private val uploads = LinkedBlockingQueue<() -> Unit>()
+    private val decodes = LinkedBlockingQueue<Pair<ImageLoader, Boolean>>()
+    private var allocations = 0
+    private var failAllocation = 0
     private var renderRequests = 0
     private var nowNanos = TimeUnit.SECONDS.toNanos(10)
     private val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
         override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
         override fun requestRender() { renderRequests++ }
-    }, nanoTime = { nowNanos })
+        override fun onDecodeResult(loader: ImageLoader, success: Boolean) {
+            decodes.offer(loader to success)
+        }
+    }, nanoTime = { nowNanos }, createBuffer = { width, height ->
+        GLFrameBuffer.create(if (++allocations == failAllocation) 0 else width, height)
+    })
 
     @Before
     fun createGlContext() {
@@ -92,7 +107,7 @@ class LiveWallpaperShaderInstrumentedTest {
         surface = EGL14.eglCreatePbufferSurface(
             display,
             config,
-            intArrayOf(EGL14.EGL_WIDTH, SIZE, EGL14.EGL_HEIGHT, SIZE, EGL14.EGL_NONE),
+            intArrayOf(EGL14.EGL_WIDTH, renderWidth ?: SIZE, EGL14.EGL_HEIGHT, renderWidth?.let { it * 20 / 9 } ?: SIZE, EGL14.EGL_NONE),
             0
         )
         assertTrue(EGL14.eglMakeCurrent(display, surface, surface, context))
@@ -117,6 +132,213 @@ class LiveWallpaperShaderInstrumentedTest {
     fun releaseRenderer() {
         renderer.cancelLoading()
         files.forEach(File::delete)
+    }
+
+    @Test
+    fun liveRenderingBenchmark() {
+        assumeTrue(renderWidth != null && renderWidth > 0)
+        val width = checkNotNull(renderWidth)
+        val loader = ContentUriImageLoader(app.contentResolver, Uri.fromFile(benchmarkJpeg(app).also(files::add)))
+        createRendererSurface()
+        renderer.onSurfaceChanged(gl, width, width * 20 / 9)
+        for (crop in listOf(false, true)) {
+            val bitmap = checkNotNull(loader.load(width, width * 20 / 9, ScalingType.FILL, cropToViewport = crop))
+            android.util.Log.i("PaperizeBench", "live-fill crop=$crop decoded bytes=${bitmap.allocationByteCount}")
+            bitmap.recycle()
+        }
+        fun draw() {
+            renderer.onDrawFrame(gl)
+            GLES20.glFinish()
+        }
+        measureWork("live-fill-upload") {
+            renderer.queueWallpaper(loader, skipCrossfade = true)
+            nextUpload().invoke()
+            draw()
+        }
+        logPeakMemory()
+        measureWork("live-fill-frame") { draw() }
+        renderer.updateScalingType(ScalingType.FIT)
+        nextUpload().invoke()
+        measureWork("live-fit-upload") {
+            renderer.queueWallpaper(loader, skipCrossfade = true)
+            nextUpload().invoke()
+            draw()
+        }
+        renderer.updateBlurFitBackground(true)
+        measureWork("live-backdrop-frame") { draw() }
+        renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = 70))
+        measureWork("live-blur-frame") { draw() }
+        renderer.queueWallpaper(loader)
+        nextUpload().invoke()
+        measureWork("live-blur-crossfade") {
+            nowNanos += TimeUnit.MILLISECONDS.toNanos(10)
+            draw()
+        }
+        renderer.updateParallax(true, 75)
+        var offset = 0f
+        measureWork("live-blur-pan") {
+            offset += 0.01f
+            renderer.setNormalOffsetX(offset)
+            draw()
+        }
+        renderer.updateParallax(false, 0)
+        measureWork("live-blur-first-frame") {
+            renderer.queueWallpaper(loader, skipCrossfade = true)
+            nextUpload().invoke()
+            draw()
+        }
+        measureWork("live-blur-transition") {
+            renderer.queueWallpaper(loader)
+            nextUpload().invoke()
+            repeat(10) {
+                nowNanos += TimeUnit.MILLISECONDS.toNanos(75)
+                draw()
+            }
+        }
+        val before = renderRequests
+        repeat(1_000) { renderer.setNormalOffsetX(it / 1_000f) }
+        android.util.Log.i("PaperizeBench", "disabled parallax redraw requests=${renderRequests - before}")
+        GLUtil.checkGLError("live renderer benchmark")
+        logPeakMemory()
+    }
+
+    @Test
+    fun inactiveEffectsAndLauncherScrollDoNotRequestFrames() {
+        createRendererSurface()
+        renderer.updateEffects(WallpaperEffects(blurPercentage = 70, enableDarken = true))
+        renderer.updateBlurFitBackground(true)
+        renderer.updateParallax(false, 80)
+        repeat(1_000) { renderer.setNormalOffsetX(it / 1_000f) }
+        assertEquals(0, renderRequests)
+        renderer.updateParallax(true, 80)
+        renderer.setNormalOffsetX(0.25f)
+        renderer.setNormalOffsetX(0.25f)
+        assertEquals(2, renderRequests)
+    }
+
+    @Test
+    fun enablingParallaxRestoresTheOffscreenPixelsOfTheCurrentPhoto() {
+        val image = Bitmap.createBitmap(3 * SIZE, SIZE, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.GREEN)
+            Canvas(this).apply {
+                drawRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), Paint().apply { color = Color.RED })
+                drawRect(2f * SIZE, 0f, 3f * SIZE, SIZE.toFloat(), Paint().apply { color = Color.BLUE })
+            }
+        }
+        val loader = pngLoader(image)
+        val cropped = checkNotNull(loader.load(SIZE, SIZE, ScalingType.FILL, cropToViewport = true))
+        assertEquals(SIZE, cropped.width)
+        cropped.recycle()
+        createRendererSurface()
+        renderer.queueWallpaper(loader, skipCrossfade = true)
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.GREEN, readPixel(SIZE / 2, SIZE / 2))
+        renderer.updateParallax(true, 100)
+        nextUpload().invoke()
+        renderer.setNormalOffsetX(0f)
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.RED, readPixel(SIZE / 2, SIZE / 2))
+        renderer.setNormalOffsetX(1f)
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.BLUE, readPixel(SIZE / 2, SIZE / 2))
+    }
+
+    @Test
+    fun corruptJpegReportsDecodeFailureAndNextWallpaperUploads() {
+        createRendererSurface()
+        val file = File.createTempFile("corrupt", ".jpg", app.cacheDir).also(files::add)
+        file.writeBytes(byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0))
+        val corrupt = ContentUriImageLoader(app.contentResolver, Uri.fromFile(file))
+        renderer.queueWallpaper(corrupt, skipCrossfade = true)
+        assertEquals(corrupt to false, decodes.poll(5, TimeUnit.SECONDS))
+        val valid = pngLoader(solidBitmap(Color.RED))
+        renderer.queueWallpaper(valid, skipCrossfade = true)
+        nextUpload().invoke()
+        assertEquals(valid to true, decodes.poll(5, TimeUnit.SECONDS))
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 250)
+    }
+
+    @Test
+    fun incompleteFramebufferFallsBackUntilResize() {
+        createRendererSurface()
+        renderer.updateScalingType(ScalingType.FIT)
+        renderer.updateBlurFitBackground(true)
+        renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = 60))
+        renderer.queueWallpaper(pngLoader(solidBitmap(Color.GREEN)), skipCrossfade = true)
+        nextUpload().invoke()
+        failAllocation = 2
+        repeat(3) {
+            renderer.onDrawFrame(gl)
+            assertEquals(2, allocations)
+            val viewport = IntArray(4)
+            GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, viewport, 0)
+            assertEquals(listOf(0, 0, SIZE, SIZE), viewport.toList())
+            assertTrue(Color.green(readPixel(SIZE / 2, SIZE / 2)) >= 250)
+            GLUtil.checkGLError("fallback")
+        }
+        renderer.onSurfaceChanged(gl, SIZE - 1, SIZE)
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertTrue(allocations > 2)
+        GLUtil.checkGLError("resize")
+    }
+
+    @Test
+    fun cachedBlurTracksPanEffectsAndBothLayersOfTheFade() {
+        val image = Bitmap.createBitmap(2 * SIZE, SIZE, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.RED)
+            Canvas(this).drawRect(SIZE.toFloat(), 0f, 2f * SIZE, SIZE.toFloat(), Paint().apply { color = Color.BLUE })
+        }
+        createRendererSurface()
+        val blur = WallpaperEffects(enableBlur = true, blurPercentage = 60)
+        renderer.updateEffects(blur)
+        renderer.updateParallax(true, 100)
+        renderer.setNormalOffsetX(0f)
+        renderer.queueWallpaper(pngLoader(image), skipCrossfade = true)
+        nextUpload().invoke()
+        fun center(): Int {
+            renderer.onDrawFrame(gl)
+            return readPixel(SIZE / 2, SIZE / 2)
+        }
+        assertTrue(Color.red(center()) >= 250)
+        renderer.setNormalOffsetX(1f)
+        assertTrue(Color.blue(center()) >= 250)
+        renderer.updateEffects(blur.copy(enableDarken = true, darkenPercentage = 50))
+        assertTrue(Color.blue(center()) in 125..130)
+        renderer.updateEffects(blur)
+        renderer.queueWallpaper(pngLoader(solidBitmap(Color.GREEN)))
+        nextUpload().invoke()
+        assertTrue(Color.blue(center()) >= 250)
+        nowNanos += TimeUnit.MILLISECONDS.toNanos(375)
+        val middle = center()
+        assertTrue(Color.green(middle) in 125..130 && Color.blue(middle) in 125..130)
+        nowNanos += TimeUnit.MILLISECONDS.toNanos(375)
+        assertTrue(Color.green(center()) >= 250)
+        assertTrue(Color.green(center()) >= 250)
+        GLUtil.checkGLError("blurred crossfade")
+    }
+
+    @Test
+    fun strongBlurPreservesAverageBrightnessOfFineStripes() {
+        createRendererSurface()
+        for (stripe in listOf(1, 2, 3, 4)) {
+            val bitmap = solidBitmap(Color.BLACK)
+            for (y in 0 until SIZE) for (x in 0 until SIZE) {
+                if ((x / stripe) % 2 == 0) bitmap.setPixel(x, y, Color.WHITE)
+            }
+            renderer.queueWallpaper(pngLoader(bitmap), skipCrossfade = true)
+            nextUpload().invoke()
+            for (amount in listOf(25, 35, 50, 70, 100)) {
+                renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = amount))
+                renderer.onDrawFrame(gl)
+                for (x in 24 until 40) {
+                    val value = Color.red(readPixel(x, SIZE / 2))
+                    assertTrue("stripe=$stripe blur=$amount x=$x value=$value", value in 116..139)
+                }
+            }
+        }
     }
 
     @Test
@@ -175,6 +397,31 @@ class LiveWallpaperShaderInstrumentedTest {
     }
 
     @Test
+    fun fitMarginsFadeToBlackAlongsideTheNewPicture() {
+        createRendererSurface()
+        renderer.updateScalingType(ScalingType.FIT)
+        renderer.queueWallpaper(pngLoader(solidBitmap(Color.RED)), skipCrossfade = true)
+        nextUpload().invoke()
+        val wide = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        renderer.queueWallpaper(pngLoader(wide))
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.RED, readPixel(SIZE / 2, SIZE - 2))
+
+        val halfFade = TimeUnit.MILLISECONDS.toNanos(CROSSFADE_DURATION_MS.toLong()) / 2
+        nowNanos += halfFade
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE - 2)) in 126..129)
+        val center = readPixel(SIZE / 2, SIZE / 2)
+        assertTrue(Color.red(center) in 126..129 && Color.blue(center) in 126..129)
+
+        nowNanos += halfFade
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.BLACK, readPixel(SIZE / 2, SIZE - 2))
+        assertEquals(Color.BLUE, readPixel(SIZE / 2, SIZE / 2))
+    }
+
+    @Test
     fun blurredFitBackgroundFillsTheBarsTheRightWayUpWithAndWithoutBlur() {
         val bitmap = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.BLUE)
@@ -224,6 +471,9 @@ class LiveWallpaperShaderInstrumentedTest {
         val program = GLUtil.createProgram(GLShaders.VERTEX_SHADER, GLShaders.EFFECTS_FRAGMENT_SHADER)
 
         try {
+            val attached = IntArray(1)
+            GLES20.glGetProgramiv(program, GLES20.GL_ATTACHED_SHADERS, attached, 0)
+            assertEquals(0, attached[0])
             drawEffects(program, texture)
             val baseline = readPixel(SIZE / 2, SIZE / 2)
             assertTrue(Color.red(baseline) in 195..205)

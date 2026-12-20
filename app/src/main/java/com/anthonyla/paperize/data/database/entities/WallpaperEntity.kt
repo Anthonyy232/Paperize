@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.data.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -22,9 +23,9 @@ import androidx.room.PrimaryKey
         )
     ],
     indices = [
-        Index(value = ["albumId"]),
-        Index(value = ["folderId"]),
-        Index(value = ["uri"])
+        Index(value = ["albumId", "displayOrder", "id"]),
+        Index(value = ["folderId", "albumId", "addedAt", "displayOrder"]),
+        Index(value = ["uriHash"])
     ]
 )
 data class WallpaperEntity(
@@ -39,5 +40,8 @@ data class WallpaperEntity(
     val fileName: String,
     val dateModified: Long,
     val displayOrder: Int,
-    val addedAt: Long
-)
+    val addedAt: Long,
+    @ColumnInfo(defaultValue = "0.5") val horizontalBias: Float = 0.5f
+) {
+    var uriHash: Int = uri.hashCode()
+}

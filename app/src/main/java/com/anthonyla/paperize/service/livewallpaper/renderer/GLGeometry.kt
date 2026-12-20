@@ -21,7 +21,6 @@ object GLGeometry {
         imageWidth: Float,
         imageHeight: Float,
         scalingType: ScalingType,
-        parallaxEnabled: Boolean,
         parallaxIntensity: Int,
         normalizedOffsetX: Float
     ): WallpaperTransform {
@@ -36,7 +35,7 @@ object GLGeometry {
 
         var effectiveScaleX = baseScaleX
         var effectiveScaleY = baseScaleY
-        val intensity = if (parallaxEnabled) parallaxIntensity / 100f else 0f
+        val intensity = parallaxIntensity / 100f
 
         if (intensity > 0f) {
             val currentWidth = imageWidth * effectiveScaleX

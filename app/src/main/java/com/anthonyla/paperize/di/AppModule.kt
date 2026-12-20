@@ -4,11 +4,13 @@ import android.app.WallpaperManager
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import com.anthonyla.paperize.data.AppData
+import androidx.room.Room
+import com.anthonyla.paperize.data.DATABASE_NAME
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.repository.AlbumRepositoryImpl
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
 import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
+import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.WallpaperActions
@@ -23,16 +25,19 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
 
     @Provides
-    fun providePaperizeDatabase(@ApplicationContext context: Context): PaperizeDatabase = AppData.open(context).database
+    @Singleton
+    fun providePaperizeDatabase(@ApplicationContext context: Context): PaperizeDatabase =
+        Room.databaseBuilder(context, PaperizeDatabase::class.java, DATABASE_NAME).build()
 
     @Provides
-    fun provideSettingsStore(@ApplicationContext context: Context): DataStore<Preferences> = AppData.open(context).settings
+    fun provideSettingsStore(@ApplicationContext context: Context): DataStore<Preferences> = context.settingsStore
 
     @Provides
     fun provideWallpaperManager(@ApplicationContext context: Context): WallpaperManager =

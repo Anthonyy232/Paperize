@@ -5,20 +5,46 @@ import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.FolderSummary
+import com.anthonyla.paperize.domain.model.SortOption
+import com.anthonyla.paperize.domain.source.ChildDirectory
+import com.anthonyla.paperize.domain.source.SourceImage
 import kotlinx.coroutines.flow.Flow
 
+class WallpaperPages(val count: Int, val load: suspend (offset: Int, limit: Int) -> List<Wallpaper>)
+
+class AlbumContents(val album: Album?, val wallpapers: WallpaperPages)
+
+class FolderContents(val folder: FolderSummary?, val wallpapers: WallpaperPages, val removed: WallpaperPages)
+
+class FolderAlbumPlan(
+    val children: List<ChildDirectory>,
+    val save: suspend (Folder, (Int, Int) -> Unit) -> Boolean
+)
+
 interface AlbumRepository {
+    suspend fun getAlbumIds(): List<String>
+
     fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>>
 
-    fun getAlbumByIdFlow(albumId: String): Flow<Album?>
+    suspend fun singleFolderId(albumId: String): String?
 
-    fun getFolderByIdFlow(folderId: String): Flow<Folder?>
+    fun albumContents(albumId: String, sort: SortOption): Flow<AlbumContents>
 
-    suspend fun getFolderSummaries(albumId: String): List<FolderSummary>
+    suspend fun getDirectWallpaperIds(albumId: String): Set<String>
+
+    fun folderContents(folderId: String, sort: SortOption): Flow<FolderContents>
+
+    suspend fun getAllFolders(): List<FolderSummary>
 
     suspend fun getFolderSummary(folderId: String): FolderSummary?
 
-    suspend fun createAlbum(name: String)
+    suspend fun matchingFolderUri(albumId: String, uri: String): String?
+
+    suspend fun newDirectUris(albumId: String, uris: List<String>): Set<String>
+
+    suspend fun planFolderAlbums(parentUri: String, children: List<ChildDirectory>): FolderAlbumPlan
+
+    suspend fun createAlbum(name: String): Boolean
 
     suspend fun deleteAlbum(albumId: String)
 
@@ -29,20 +55,19 @@ interface AlbumRepository {
     ): Int
 
     suspend fun addFolderToAlbum(
-        albumId: String,
         folder: Folder,
         onProgress: (saved: Int, total: Int) -> Unit
     ): Boolean
 
-    suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<Wallpaper>)
+    suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<SourceImage>)
 
-    suspend fun removeWallpapersFromAlbum(albumId: String, wallpaperIds: List<String>)
+    suspend fun removeWallpapersFromAlbum(albumId: String, wallpaperIds: Collection<String>)
 
     suspend fun removeWallpaper(wallpaperId: String): Wallpaper?
 
     suspend fun restoreWallpaper(wallpaper: Wallpaper)
 
-    suspend fun removeFolderFromAlbum(albumId: String, folderId: String)
+    suspend fun removeFoldersFromAlbum(albumId: String, folderIds: Collection<String>)
 
     suspend fun deleteAllAlbums()
 

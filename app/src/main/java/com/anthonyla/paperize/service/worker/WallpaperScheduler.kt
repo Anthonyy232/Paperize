@@ -50,7 +50,6 @@ class WallpaperScheduler @Inject constructor(
             }
             .build()
 
-        // UPDATE, not REPLACE: replaced periodic work starts a new first period.
         workManager.enqueueUniquePeriodicWork(workName(screenType), update.policy, workRequest)
     }
 
@@ -116,7 +115,7 @@ class WallpaperScheduler @Inject constructor(
 
 internal fun ScheduleUpdate.initialDelayMinutes(interval: Long): Long = if (this == ScheduleUpdate.ChangerToggled) 0 else interval
 
-private fun ScheduleSettings.periodicScreens(mode: WallpaperMode): Set<ScreenType> =
+internal fun ScheduleSettings.periodicScreens(mode: WallpaperMode): Set<ScreenType> =
     if (!enableChanger || visibleLiveInterval(mode) != null) emptySet() else activeScreens(mode)
 
 internal fun scheduledScreensToReset(

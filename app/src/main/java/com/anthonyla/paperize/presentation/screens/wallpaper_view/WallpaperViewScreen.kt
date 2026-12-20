@@ -1,14 +1,22 @@
 package com.anthonyla.paperize.presentation.screens.wallpaper_view
 
 import android.app.Activity
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -27,14 +35,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,10 +62,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.service.image.getDeviceScreenSize
 import net.engawapg.lib.zoomable.rememberZoomState
 import net.engawapg.lib.zoomable.zoomable
 
@@ -61,10 +79,11 @@ fun WallpaperViewScreen(
     viewModel: WallpaperViewViewModel = hiltViewModel()
 ) {
     val zoomState = rememberZoomState()
-    val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
-    val shuffleEnabled by viewModel.shuffleEnabled.collectAsStateWithLifecycle()
     var showApplyDialog by rememberSaveable { mutableStateOf(false) }
-    var continueFromHere by rememberSaveable { mutableStateOf(false) }
+    var imageState by remember(viewModel.wallpaperUri) {
+        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+    }
+    val unavailable = imageState is AsyncImagePainter.State.Error
 
     LightBarIconsWhileResumed(themeColors = MaterialTheme.colorScheme)
 
@@ -102,7 +121,9 @@ fun WallpaperViewScreen(
                 }
             )
         },
-        bottomBar = {
+        bottomBar = bar@{
+            if (!viewModel.showApply) return@bar
+            val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
             BottomAppBar(
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
@@ -110,6 +131,7 @@ fun WallpaperViewScreen(
                     when (wallpaperMode) {
                         WallpaperMode.STATIC -> Button(
                             onClick = { showApplyDialog = true },
+                            enabled = !unavailable,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = AppSpacing.large)
@@ -140,23 +162,54 @@ fun WallpaperViewScreen(
                     .padding(padding)
                     .zoomable(zoomState)
             ) {
-                AsyncImage(
-                    model = viewModel.wallpaperUri.toUri(),
-                    contentDescription = viewModel.wallpaperName,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (unavailable) {
+                    Text(stringResource(R.string.wallpaper_not_found), color = Color.White)
+                } else {
+                    AsyncImage(
+                        model = viewModel.wallpaperUri.toUri(),
+                        onState = { imageState = it },
+                        contentDescription = viewModel.wallpaperName,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }
 
-    if (showApplyDialog) {
+    if (showApplyDialog && !unavailable) {
+        val schedule by viewModel.schedule.collectAsStateWithLifecycle()
+        var continueFromHere by rememberSaveable { mutableStateOf(false) }
+        var bias by rememberSaveable { mutableStateOf<Float?>(null) }
+        val image = (imageState as? AsyncImagePainter.State.Success)?.painter
         AlertDialog(
             onDismissRequest = { showApplyDialog = false },
             title = { Text(stringResource(R.string.set_wallpaper)) },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (shuffleEnabled == false) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (schedule?.scalingType == ScalingType.FILL && image != null) {
+                        val context = LocalContext.current
+                        val size = remember(context) { getDeviceScreenSize(context) }
+                        val ratio = size.width.toFloat() / size.height
+                        if (image.intrinsicSize.width > image.intrinsicSize.height * ratio) {
+                            LaunchedEffect(Unit) {
+                                if (bias == null) bias = viewModel.savedBias()
+                            }
+                            bias?.let { position ->
+                                if (schedule?.scrollsHome == true) Text(stringResource(R.string.lock_screen_btn))
+                                FillPreview(image, ratio, position) { delta ->
+                                    bias = (checkNotNull(bias) + delta).coerceIn(0f, 1f)
+                                }
+                                TextButton(onClick = { bias = 0.5f }, enabled = position != 0.5f) {
+                                    Text(stringResource(R.string.reset_to_default))
+                                }
+                            }
+                        }
+                    }
+                    if (schedule?.shuffleEnabled == false) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -190,7 +243,7 @@ fun WallpaperViewScreen(
                         TextButton(
                             onClick = {
                                 showApplyDialog = false
-                                viewModel.applyTo(screenType, startSequenceHere = continueFromHere)
+                                viewModel.applyTo(screenType, continueFromHere, bias)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -221,4 +274,27 @@ private fun LightBarIconsWhileResumed(themeColors: ColorScheme) {
             controller.isAppearanceLightNavigationBars = themeLightBars
         }
     }
+}
+
+@Composable
+private fun FillPreview(image: Painter, ratio: Float, bias: Float, onDrag: (Float) -> Unit) {
+    var overflow by remember { mutableFloatStateOf(0f) }
+    Image(
+        painter = image,
+        contentDescription = stringResource(R.string.fill),
+        contentScale = ContentScale.Crop,
+        alignment = BiasAbsoluteAlignment(bias * 2 - 1, 0f),
+        modifier = Modifier
+            .height(180.dp)
+            .aspectRatio(ratio)
+            .onSizeChanged { size ->
+                overflow = size.height * image.intrinsicSize.width / image.intrinsicSize.height - size.width
+            }
+            .draggable(
+                orientation = Orientation.Horizontal,
+                state = rememberDraggableState { delta ->
+                    if (overflow > 0f) onDrag(-delta / overflow)
+                }
+            )
+    )
 }

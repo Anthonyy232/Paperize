@@ -16,22 +16,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.size.Size
-import com.anthonyla.paperize.domain.model.Folder
+import com.anthonyla.paperize.domain.model.FolderSummary
 import com.anthonyla.paperize.presentation.common.components.SelectableGridCard
+import com.anthonyla.paperize.presentation.common.components.rememberThumbnailRequest
 import com.anthonyla.paperize.presentation.common.displayName
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 
 @Composable
 fun FolderItem(
-    folder: Folder,
+    folder: FolderSummary,
     isSelected: Boolean,
     isSelectionMode: Boolean,
     onClick: () -> Unit,
@@ -61,10 +58,7 @@ fun FolderItem(
             )
         } else {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(coverUri.toUri())
-                    .size(Size(AppThumbnails.GRID_WIDTH, AppThumbnails.GRID_HEIGHT))
-                    .build(),
+                model = rememberThumbnailRequest(coverUri, AppThumbnails.GRID_WIDTH, AppThumbnails.GRID_HEIGHT),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

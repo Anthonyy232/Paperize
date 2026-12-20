@@ -1,6 +1,6 @@
 package com.anthonyla.paperize.presentation.common
 
-import com.anthonyla.paperize.testFolder
+import com.anthonyla.paperize.domain.model.FolderSummary
 import com.anthonyla.paperize.testWallpaper
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -13,7 +13,7 @@ class DisplayNameInstrumentedTest {
             "Pictures/Summer+Sun.jpg" to "Summer+Sun.jpg",
             "" to ""
         ).forEach { (stored, displayed) ->
-            assertEquals(displayed, testFolder().copy(name = stored).displayName)
+            assertEquals(displayed, FolderSummary("folder", "album", stored, "uri").displayName)
             assertEquals(displayed, testWallpaper().copy(fileName = stored).displayFileName)
         }
     }

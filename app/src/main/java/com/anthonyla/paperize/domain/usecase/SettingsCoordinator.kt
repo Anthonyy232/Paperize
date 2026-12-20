@@ -1,16 +1,13 @@
 package com.anthonyla.paperize.domain.usecase
 
-import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
-import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.NonCancellable
@@ -21,7 +18,6 @@ import kotlinx.coroutines.withContext
 @Singleton
 class SettingsCoordinator @Inject constructor(
     private val settingsRepository: SettingsRepository,
-    private val wallpaperRepository: WallpaperRepository,
     private val albumRepository: AlbumRepository,
     private val scheduler: RotationScheduler,
     private val actions: WallpaperActions
@@ -46,9 +42,15 @@ class SettingsCoordinator @Inject constructor(
         editAlbums(settingsRepository.getWallpaperMode()) { albumIds.fold(it, ScheduleSettings::withoutAlbum) }
     }
 
-    suspend fun setChangerEnabled(enabled: Boolean): Boolean = runEditUncancellable {
+    suspend fun setChangerEnabled(enabled: Boolean): Boolean = editChanger { enabled }
+
+    suspend fun toggleChanger() = editChanger { !it }
+
+    private suspend fun editChanger(enabled: (Boolean) -> Boolean): Boolean = runEditUncancellable {
         val mode = settingsRepository.getWallpaperMode()
-        val settings = settingsRepository.updateScheduleSettings { it.copy(enableChanger = enabled).stoppedIfIdle(mode) }
+        val settings = settingsRepository.updateScheduleSettings {
+            it.copy(enableChanger = enabled(it.enableChanger)).stoppedIfIdle(mode)
+        }
         scheduler.updateSchedules(settings, mode, ScheduleUpdate.ChangerToggled)
         settings.isRotating(mode) && mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive()
     }
@@ -58,22 +60,14 @@ class SettingsCoordinator @Inject constructor(
         lateinit var previous: ScheduleSettings
         val updated = settingsRepository.updateScheduleSettings { current ->
             previous = current
-            val edited = edit(current)
-            edited.copy(
-                homeAlbumId = edited.homeAlbumId.takeIf { edited.homeEnabled },
-                lockAlbumId = edited.lockAlbumId.takeIf { edited.lockEnabled }
-            ).stoppedIfIdle(mode)
-        }
-        if (previous.shuffleEnabled != updated.shuffleEnabled) {
-            runCatchingCancellable { wallpaperRepository.clearAllQueues() }
-                .onFailure { Log.w(TAG, "Could not clear queues after shuffle change", it) }
+            edit(current).stoppedIfIdle(mode)
         }
         if (updated.hasSchedulingChanges(previous)) {
             val changedIntervals = ScreenType.entries.filterTo(mutableSetOf()) { updated.intervalMinutes(it) != previous.intervalMinutes(it) }
             scheduler.updateSchedules(updated, mode, ScheduleUpdate.Edit(changedIntervals))
         }
-        if (updated.hasDisplayChanges(previous) && updated.isRotating(mode) && mode == WallpaperMode.STATIC) {
-            actions.reapplyEffects()
+        if (mode == WallpaperMode.STATIC && updated.enableChanger) {
+            updated.changedStaticTarget(previous)?.let(actions::reapplyEffects)
         }
     }
 
@@ -113,9 +107,5 @@ class SettingsCoordinator @Inject constructor(
         }
         if (settings != previous) scheduler.updateSchedules(settings, mode)
         return settings
-    }
-
-    private companion object {
-        const val TAG = "SettingsCoordinator"
     }
 }

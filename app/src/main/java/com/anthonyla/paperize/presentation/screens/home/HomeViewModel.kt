@@ -11,10 +11,13 @@ import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
+import com.anthonyla.paperize.domain.repository.FolderAlbumPlan
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
-import com.anthonyla.paperize.domain.usecase.CreateAlbumUseCase
+import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.presentation.common.ImportProgress
+import com.anthonyla.paperize.presentation.common.LibraryImport
 import com.anthonyla.paperize.presentation.common.launchWrite
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -36,13 +40,10 @@ class HomeViewModel @Inject constructor(
     private val albumRepository: AlbumRepository,
     settingsRepository: SettingsRepository,
     private val wallpaperRepository: WallpaperRepository,
-    private val createAlbumUseCase: CreateAlbumUseCase,
     private val coordinator: SettingsCoordinator,
-    private val actions: WallpaperActions
+    private val actions: WallpaperActions,
+    private val imports: ImportWallpapersUseCase
 ) : ViewModel() {
-
-    val albums: StateFlow<List<AlbumSummary>> =
-        albumRepository.getAlbumSummariesFlow().stateWhileSubscribed(viewModelScope, emptyList())
 
     val scheduleSettings: StateFlow<ScheduleSettings> =
         settingsRepository.getScheduleSettingsFlow().stateWhileSubscribed(viewModelScope, ScheduleSettings())
@@ -51,9 +52,9 @@ class HomeViewModel @Inject constructor(
         settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
     /** Last applied source image: reading the wallpaper back needs a storage permission. */
-    val currentHomeWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.HOME) { it.homeAlbumId }
+    val currentHomeWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.HOME)
 
-    val currentLockWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.LOCK) { it.lockAlbumId }
+    val currentLockWallpaper: StateFlow<Wallpaper?> = currentWallpaper(ScreenType.LOCK)
 
     private val _removedWallpaper = MutableStateFlow<Wallpaper?>(null)
     val removedWallpaper: StateFlow<Wallpaper?> = _removedWallpaper.asStateFlow()
@@ -68,11 +69,46 @@ class HomeViewModel @Inject constructor(
         launchWrite { coordinator.reconcileOnOpen() }
     }
 
+    private val importer = LibraryImport(viewModelScope) { _message.value = it }
+    val importProgress = importer.progress
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val albums: StateFlow<List<AlbumSummary>> = importProgress
+        .map { it == ImportProgress.Idle }
+        .distinctUntilChanged()
+        .flatMapLatest { idle -> if (idle) albumRepository.getAlbumSummariesFlow() else emptyFlow() }
+        .stateWhileSubscribed(viewModelScope, emptyList())
+
+    private val _subfolders = MutableStateFlow<FolderAlbumPlan?>(null)
+    val subfolders = _subfolders.asStateFlow()
+
+    fun previewSubfolders(uri: String) {
+        importer.start(ImportProgress.Scanning(0), R.string.no_albums_found) {
+            val plan = imports.newSubfolders(uri).takeIf { it.children.isNotEmpty() }
+            _subfolders.value = plan
+            plan != null
+        }
+    }
+
+    fun dismissSubfolders() { _subfolders.value = null }
+
+    fun addSubfolders() {
+        val plan = _subfolders.value ?: return
+        dismissSubfolders()
+        importer.start(ImportProgress.Scanning(0), R.string.no_albums_found) {
+            imports.addSubfolders(plan, importer::scanning, importer::saving)
+        }
+    }
+
+    fun cancelImport() = importer.cancel()
+
     fun dismissLiveWallpaperPrompt() {
         _showLiveWallpaperPrompt.value = false
     }
 
-    suspend fun createAlbum(name: String): Int? = runCatchingCancellable { createAlbumUseCase(name) }.fold(
+    suspend fun singleFolderId(albumId: String) = albumRepository.singleFolderId(albumId)
+
+    suspend fun createAlbum(name: String): Int? = runCatchingCancellable { albumRepository.createAlbum(name) }.fold(
         onSuccess = { created -> if (created) null else R.string.album_name_exists_error },
         onFailure = { R.string.album_create_failed }
     )
@@ -120,9 +156,9 @@ class HomeViewModel @Inject constructor(
     fun dismissMessage() { _message.value = null }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun currentWallpaper(screen: ScreenType, albumId: (ScheduleSettings) -> String?): StateFlow<Wallpaper?> =
+    private fun currentWallpaper(screen: ScreenType): StateFlow<Wallpaper?> =
         scheduleSettings
-            .map(albumId)
+            .map { it.albumId(screen) }
             .distinctUntilChanged()
             .flatMapLatest { id -> if (id == null) flowOf(null) else currentWallpaperFlow(id, screen) }
             .stateWhileSubscribed(viewModelScope, null)

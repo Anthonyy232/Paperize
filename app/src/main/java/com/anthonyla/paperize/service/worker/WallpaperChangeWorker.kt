@@ -10,6 +10,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason.AUTOMATIC
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeLock
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -27,7 +28,11 @@ class WallpaperChangeWorker @AssistedInject constructor(
         val screenType = ScreenType.fromString(inputData.getString(KEY_SCREEN_TYPE))
         val retry = runCatchingCancellable {
             wallpaperChangeLock.withController { wallpaperController ->
-                val outcome = wallpaperController.change(screenType, settingsRepository.getScheduleSettings())
+                val settings = settingsRepository.getScheduleSettings()
+                val mode = settingsRepository.getWallpaperMode()
+                if (screenType !in settings.periodicScreens(mode)) return@withController false
+
+                val outcome = wallpaperController.change(screenType, settings, AUTOMATIC)
                 // Last: rescheduling can cancel this worker.
                 if (outcome.emptyAlbums.isNotEmpty()) coordinator.clearEmptyAlbums(outcome.emptyAlbums)
                 outcome.failed && !outcome.changed

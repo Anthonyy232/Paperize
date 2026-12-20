@@ -39,10 +39,12 @@ import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.library.LibraryScreen
 import com.anthonyla.paperize.presentation.screens.library.components.AlbumItem
 import com.anthonyla.paperize.presentation.screens.wallpaper.WallpaperScreen
+import com.anthonyla.paperize.presentation.screens.wallpaper.components.CurrentWallpaperPreview
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.DEBOUNCE_DELAY_MS
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.SLIDER_EFFECT_STEPS
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeIntervalPicker
 import com.anthonyla.paperize.testAlbumSummary
+import com.anthonyla.paperize.testWallpaper
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -64,16 +66,41 @@ class AlbumUiInstrumentedTest {
                 albums = emptyList(), scheduleSettings = settings(),
                 animate = true, wallpaperMode = mode(),
                 onToggleChanger = {}, onSelectAlbum = { _, _ -> }, onUpdateScheduleSettings = onEdit,
-                onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null, onRemoveWallpaper = {}
+                onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null,
+                onNavigateToWallpaperView = {}, onRemoveWallpaper = {}
             )
         }
+    }
+
+    @Test fun currentWallpaperImagesAndRemoveButtonsTargetTheirOwnWallpaper() {
+        val home = testWallpaper("home", uri = "content://test/home")
+        val lock = testWallpaper("lock", uri = "content://test/lock")
+        val viewed = mutableListOf<String>()
+        val removed = mutableListOf<String>()
+        compose.setContent {
+            PaperizeTheme(DarkMode.LIGHT, false) {
+                CurrentWallpaperPreview(
+                    home, lock, ScheduleSettings(), animate = false,
+                    onView = { viewed.add(it.id) },
+                    onRemove = { removed.add(it.id) }
+                )
+            }
+        }
+
+        fun tap(description: Int) = compose.onNodeWithContentDescription(context.getString(description)).performClick()
+        tap(R.string.content_desc_current_home_wallpaper)
+        tap(R.string.content_desc_current_lock_wallpaper)
+        tap(R.string.content_desc_remove_lock_wallpaper)
+        tap(R.string.content_desc_remove_home_wallpaper)
+        assertEquals(listOf(home.id, lock.id), viewed)
+        assertEquals(listOf(lock.id, home.id), removed)
     }
 
     private fun slider(index: Int = 0) =
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[index].performScrollTo()
 
     private fun slide(index: Int, percentage: Float) {
-        slider(index).performSemanticsAction(SemanticsActions.SetProgress) { it(percentage) }
+        slider(index).performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(percentage)) }
     }
 
     @Test fun effectSlidersRouteReleasedValuesToEnabledScreensAndLiveMode() {
@@ -154,7 +181,7 @@ class AlbumUiInstrumentedTest {
         var attempts = 0
         compose.setContent {
             PaperizeTheme(DarkMode.LIGHT, false) {
-                LibraryScreen(emptyList(), {}, { name ->
+                LibraryScreen(emptyList(), {}, onAddSubfolders = {}, onCreateAlbum = { name ->
                     assertEquals("Mountains", name)
                     attempts++
                     if (attempts == 1) pending.await() else null

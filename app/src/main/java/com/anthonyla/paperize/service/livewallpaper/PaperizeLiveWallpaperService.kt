@@ -1,35 +1,30 @@
 package com.anthonyla.paperize.service.livewallpaper
 
 import android.app.WallpaperManager
-import android.content.BroadcastReceiver
 import android.content.ComponentName
-import android.content.ContentResolver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.content.res.Configuration
-import android.net.Uri
-import android.os.Build
 import android.os.PowerManager
 import android.util.Log
-import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.SurfaceHolder
-import android.widget.Toast
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
-import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.livewallpaper.gl.GLWallpaperService
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
 import com.anthonyla.paperize.service.livewallpaper.renderer.EmptyImageLoader
 import com.anthonyla.paperize.service.livewallpaper.renderer.ImageLoader
+import com.anthonyla.paperize.service.livewallpaper.renderer.LiveSelection
 import com.anthonyla.paperize.service.livewallpaper.renderer.PaperizeRenderController
 import com.anthonyla.paperize.service.livewallpaper.renderer.PaperizeWallpaperRenderer
 import com.anthonyla.paperize.service.wallpaper.EmptyAlbumException
 import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason
+import com.anthonyla.paperize.service.wallpaper.MAX_WALLPAPER_LOAD_RETRIES
 import com.anthonyla.paperize.service.wallpaper.WallpaperPreparer
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -46,7 +41,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 @AndroidEntryPoint
@@ -74,86 +68,54 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         private lateinit var renderController: PaperizeRenderController
         private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private var currentAlbumId: String? = null
-        private var hasShownParallaxWarning = false
         private var liveIntervalMinutes: Int? = null
         private var liveIntervalJob: Job? = null
-        private var screenOffChangeJob: Job? = null
         private val engineVisible = MutableStateFlow(false)
 
-        private val gestureDetector = GestureDetector(
-            this@PaperizeLiveWallpaperService,
-            object : GestureDetector.SimpleOnGestureListener() {
-                override fun onDoubleTap(e: MotionEvent): Boolean {
-                    handleDoubleTap()
-                    return true
-                }
-            }
-        )
-
-        private val screenOffReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                handleScreenOff()
-            }
-        }
+        private lateinit var events: LiveWallpaperEvents
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
 
-            setTouchEventsEnabled(true)
-
             renderer = PaperizeWallpaperRenderer(applicationContext, this)
-            renderController =
-                PaperizeRenderController(renderer::queueWallpaper, engineScope, ::openNextWallpaper)
+            renderController = PaperizeRenderController(
+                renderer::queueWallpaper, engineScope, ::openWallpaper,
+                cancelPending = renderer::cancelPending
+            )
+
+            events = LiveWallpaperEvents(
+                applicationContext, ::setTouchEventsEnabled, ::setOffsetNotificationsEnabled,
+                doubleTap = {
+                    renderController.reload(Reason.MANUAL)
+                    restartLiveIntervalTimer()
+                },
+                screenOff = ::handleScreenOff
+            )
 
             setRenderer(renderer)
             engines += this
 
             observeSettings()
 
-            engineScope.launch {
+            if (!isPreview) engineScope.launch {
                 liveWallpaperReload.requests.collect {
-                    renderController.reloadCurrentArtwork()
+                    renderController.reload(it)
                     restartLiveIntervalTimer()
                 }
             }
-
-            val screenOffFilter = IntentFilter(Intent.ACTION_SCREEN_OFF)
-            ContextCompat.registerReceiver(
-                applicationContext,
-                screenOffReceiver,
-                screenOffFilter,
-                ContextCompat.RECEIVER_NOT_EXPORTED
-            )
         }
 
-        private suspend fun openNextWallpaper(): ImageLoader? {
-            if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return EmptyImageLoader
+        private suspend fun openWallpaper(reason: Reason, sampleIndex: Int?): LiveSelection? {
+            if (settingsRepository.getWallpaperMode() != WallpaperMode.LIVE) return LiveSelection(EmptyImageLoader)
             val settings = settingsRepository.getScheduleSettings()
-            val albumId = settings.liveAlbumId ?: return EmptyImageLoader
-
             return try {
-                val loader = withContext(Dispatchers.IO) {
-                    wallpaperPreparer.dequeueReadable(albumId, ScreenType.LIVE, settings.shuffleEnabled) { candidate ->
-                        val uri = candidate.uri.toUri()
-                        if (isReadable(uri)) {
-                            ContentUriImageLoader(contentResolver, uri)
-                        } else {
-                            null
-                        }
-                    }
+                wallpaperPreparer.selectLive(settings, reason, isPreview, sampleIndex) {
+                    ContentUriImageLoader.open(contentResolver, it.uri.toUri())
                 }
-                if (loader == null) Log.w(TAG, "No readable wallpaper in album $albumId")
-                loader
             } catch (_: EmptyAlbumException) {
-                Log.w(TAG, "No wallpapers in album $albumId")
-                EmptyImageLoader
+                Log.w(TAG, "No wallpapers in album ${settings.liveAlbumId}")
+                LiveSelection(EmptyImageLoader)
             }
-        }
-
-        private fun isReadable(uri: Uri): Boolean = uri.scheme == ContentResolver.SCHEME_CONTENT && try {
-            contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-        } catch (_: Exception) {
-            false
         }
 
         private fun observeSettings() {
@@ -170,7 +132,10 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                         restartLiveIntervalTimer()
                     }
 
+                    renderController.rotationEnabled = !isPreview && settings.isRotating(mode) && mode == WallpaperMode.LIVE
+                    events.update(settings, mode, isPreview)
                     if (mode != WallpaperMode.LIVE) {
+                        currentAlbumId = null
                         return@collect
                     }
 
@@ -181,18 +146,9 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
                     renderer.updateAdaptiveBrightness(settings.adaptiveBrightness)
                     renderer.updateBlurFitBackground(settings.blurFitBackground)
 
-                    if (settings.liveParallax && !hasShownParallaxWarning && launcherMayIgnoreParallax()) {
-                        hasShownParallaxWarning = true
-                        Toast.makeText(
-                            applicationContext,
-                            R.string.parallax_may_not_work,
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-
                     if (albumId != currentAlbumId) {
                         currentAlbumId = albumId
-                        renderController.reloadCurrentArtwork()
+                        renderController.reload(Reason.RESTORE)
                     }
                 }
             }
@@ -218,13 +174,13 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         }
 
         override fun onTouchEvent(event: MotionEvent) {
-            gestureDetector.onTouchEvent(event)
+            events.onTouchEvent(event)
             super.onTouchEvent(event)
         }
 
         override fun onDestroy() {
             engines -= this
-            applicationContext.unregisterReceiver(screenOffReceiver)
+            events.close()
 
             renderer.cancelLoading()
 
@@ -232,31 +188,19 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             super.onDestroy()
         }
 
+        override fun onDecodeResult(loader: ImageLoader, success: Boolean) =
+            renderController.onDecodeResult(loader, success)
+
         override fun queueEventOnGlThread(event: () -> Unit): Boolean = queueEvent(event)
 
-        private fun handleDoubleTap() {
-            engineScope.launch {
-                if (settingsRepository.getScheduleSettings().liveDoubleTap) {
-                    renderController.reloadCurrentArtwork()
-                    restartLiveIntervalTimer()
-                }
+        private fun handleScreenOff() = engineScope.launch {
+            // Some skins draw through the screen-off animation; an always-on display never hides it
+            val hidden = withTimeoutOrNull(2.seconds) { engineVisible.first { !it } } != null
+            if (!hidden && getSystemService(PowerManager::class.java).isInteractive) {
+                Log.d(TAG, "Screen turned back on before wallpaper hid - skipping change")
+                return@launch
             }
-        }
-
-        private fun handleScreenOff() {
-            screenOffChangeJob?.cancel()
-            screenOffChangeJob = engineScope.launch {
-                val settings = settingsRepository.getScheduleSettings()
-                if (settings.liveChangeOnScreenOff) {
-                    // Some skins draw through the screen-off animation; an always-on display never hides it
-                    val hidden = withTimeoutOrNull(2.seconds) { engineVisible.first { !it } } != null
-                    if (!hidden && getSystemService(PowerManager::class.java).isInteractive) {
-                        Log.d(TAG, "Screen turned back on before wallpaper hid - skipping change")
-                        return@launch
-                    }
-                    renderController.forceReloadCurrentArtwork()
-                }
-            }
+            renderController.reload(Reason.AUTOMATIC, skipCrossfade = true)
         }
 
         private fun restartLiveIntervalTimer() {
@@ -269,7 +213,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             liveIntervalJob = engineScope.launch {
                 while (isActive) {
                     delay(intervalMinutes.minutes)
-                    renderController.reloadCurrentArtwork()
+                    renderController.reload(Reason.AUTOMATIC)
                 }
             }
         }
@@ -278,15 +222,40 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
     companion object {
         private const val TAG = "PaperizeLiveWallpaperService"
 
-        // Stock launchers that often report no scroll offsets
-        private val PARALLAX_ISSUE_MANUFACTURERS =
-            setOf("SAMSUNG", "XIAOMI", "HUAWEI", "OPPO", "VIVO", "REALME", "ONEPLUS")
-
-        private fun launcherMayIgnoreParallax(): Boolean =
-            Build.MANUFACTURER.uppercase().let { maker -> PARALLAX_ISSUE_MANUFACTURERS.any(maker::contains) }
-
         fun isActive(context: Context): Boolean =
             WallpaperManager.getInstance(context).wallpaperInfo?.component ==
                 ComponentName(context, PaperizeLiveWallpaperService::class.java)
+    }
+}
+
+internal suspend fun WallpaperPreparer.selectLive(
+    settings: ScheduleSettings,
+    reason: Reason,
+    preview: Boolean,
+    sampleIndex: Int? = null,
+    open: suspend (Wallpaper) -> ImageLoader?
+): LiveSelection? {
+    val albumId = settings.liveAlbumId ?: return LiveSelection(EmptyImageLoader)
+    if (preview || reason == Reason.RESTORE) {
+        if (sampleIndex == null) current(albumId, ScreenType.LIVE)?.let { wallpaper ->
+            open(wallpaper)?.let { return LiveSelection(it) }
+        }
+        if (preview || !settings.enableChanger) {
+            for (index in (sampleIndex ?: 0) until MAX_WALLPAPER_LOAD_RETRIES) {
+                val sample = sampleWallpaper(albumId, index) ?: break
+                open(sample)?.let { return LiveSelection(it, nextSampleIndex = index + 1) }
+            }
+            return LiveSelection(EmptyImageLoader)
+        }
+    }
+    if (reason == Reason.AUTOMATIC && !settings.enableChanger) return LiveSelection(EmptyImageLoader)
+    val order = settings.playbackOrder
+    return dequeueReadable(albumId, ScreenType.LIVE, order) { candidate ->
+        val loader = open(candidate) ?: return@dequeueReadable null
+        LiveSelection(
+            loader,
+            applied = { recordCurrent(albumId, ScreenType.LIVE, candidate.id) },
+            restore = { restoreToQueueFront(albumId, ScreenType.LIVE, candidate.id, order) }
+        )
     }
 }

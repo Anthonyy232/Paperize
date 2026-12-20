@@ -18,13 +18,14 @@ object HomeRoute
 data class AlbumRoute(val albumId: String)
 
 @Serializable
-data class FolderRoute(val folderId: String)
+data class FolderRoute(val folderId: String, val parentAlbumId: String? = null)
 
 @Serializable
 data class WallpaperViewRoute(
     val wallpaperId: String,
     val wallpaperUri: String,
-    val wallpaperName: String
+    val wallpaperName: String,
+    val showApply: Boolean = true
 )
 
 @Serializable
