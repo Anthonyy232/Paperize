@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
-        // the call above drops the scrim behind three-button navigation
+        // Edge-to-edge removes the scrim behind three-button navigation.
         window.isNavigationBarContrastEnforced = true
 
         setContent {

@@ -41,9 +41,8 @@ class WallpaperScheduler @Inject constructor(
         val workRequest = PeriodicWorkRequestBuilder<WallpaperChangeWorker>(interval, TimeUnit.MINUTES)
             .setInputData(WallpaperChangeWorker.inputFor(screenType))
             .apply {
-                // Otherwise new work runs at once; UPDATE counts this from the first enqueue, keeping a countdown
+                // UPDATE measures the initial delay from the original enqueue time.
                 setInitialDelay(update.initialDelayMinutes(interval), TimeUnit.MINUTES)
-                // Restarts the countdown of existing work; UPDATE keeps a pending one until it runs or is replaced
                 if (update is ScheduleUpdate.Edit && screenType in update.resetCountdowns) {
                     setNextScheduleTimeOverride(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(interval))
                 }

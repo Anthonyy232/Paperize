@@ -266,7 +266,7 @@ class AlbumRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<SourceImage>) {
-        // Empty can also mean an unavailable provider: check each image
+        // An unavailable provider can return an empty scan.
         if (completeScan.isEmpty()) return pruneMissingFolderImages(folderId)
         database.withTransaction {
             val albumId = folderDao.getFolderById(folderId)?.albumId ?: return@withTransaction

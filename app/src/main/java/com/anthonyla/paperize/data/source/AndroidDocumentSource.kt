@@ -171,7 +171,7 @@ private suspend fun Uri.scanFolderImages(
                 val documentId = cursor.requiredString(idColumn)
                 if (!visitedDocuments.add(documentId)) continue
                 val name = cursor.requiredString(nameColumn)
-                // Galleries rename deleted files in place (.trashed-…, .Trash-…); id too, as HyperOS keeps the old display name
+                // HyperOS can keep the old display name after a gallery adds a trash prefix to the document ID.
                 val fileStart = maxOf(documentId.lastIndexOf('/'), documentId.lastIndexOf(':')) + 1
                 if (name.startsWith(".trash", ignoreCase = true) ||
                     documentId.startsWith(".trash", fileStart, ignoreCase = true)

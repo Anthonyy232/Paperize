@@ -208,7 +208,6 @@ class WallpaperController @Inject constructor(
             StaticScreen.LOCK -> WallpaperManager.FLAG_LOCK
         }
 
-    /** Zero is setBitmap's documented failure result. */
     private fun setBitmap(bitmap: Bitmap, screens: List<StaticScreen>) {
         val flags = screens.fold(0) { acc, screen -> acc or screen.flag }
         if (wallpaperManager.setBitmap(bitmap, null, true, flags) == 0) {
