@@ -2,6 +2,8 @@
 
 An Android app that changes the home and lock screen wallpaper on a schedule. `./gradlew testDebugUnitTest lintDebug` needs Java 17 and the Android SDK, and must pass with zero warnings.
 
+- CI runs `ruby .github/check-workflows.rb` to check job timeouts and action pins.
+- In a clone without custom Git hooks, `git config --local core.hooksPath .githooks` enables commit message checks.
 - Pushing, amending and force-pushing are allowed. Ask before publishing a release or submitting to a store.
 - The README is for users: update it only for a feature big enough that they would care.
 - F-Droid pins the commit of every version: never rewrite a released commit, move or rename a tag, or rename a release asset. `crowdin-translations` and `media` are live branches, not stale ones.

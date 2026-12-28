@@ -1,18 +1,24 @@
 #!/bin/sh
+set -e
+
 hooks=$(dirname "$0")
-[ -f .pre-commit-config.yaml ] || git config core.hooksPath .githooks
-base=${COMMIT_BASE:-origin/main}
-git rev-parse --verify --quiet "$base^{commit}" > /dev/null || base=HEAD~1
-commits=$(git rev-list --no-merges "$base..HEAD" 2> /dev/null) || {
-    echo "check-commits: $base is not in this clone; commits not checked" >&2
-    exit 0
-}
-status=0
+base=${COMMIT_BASE:-}
+if [ -z "$base" ]; then
+    base=$(git rev-parse --quiet --verify 'origin/main^{commit}' || :)
+fi
+case "$base" in
+    ''|0000000000000000000000000000000000000000)
+        base=$(git rev-parse --quiet --verify HEAD^ || :) ;;
+esac
+
+commits=$(git rev-list --no-merges "${base:+$base..}HEAD")
 message=$(mktemp)
+trap 'rm -f "$message"' EXIT
+status=0
 for commit in $commits; do
-    case $(git log -1 --format=%an "$commit") in *'[bot]') continue ;; esac
+    author=$(git log -1 --format=%an "$commit")
+    case "$author" in *'[bot]') continue ;; esac
     git log -1 --format=%B "$commit" > "$message"
     "$hooks/commit-msg" "$message" || status=1
 done
-rm -f "$message"
-exit $status
+exit "$status"

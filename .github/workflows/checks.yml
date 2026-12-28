@@ -25,6 +25,9 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
+      - name: Check GitHub workflows
+        run: ruby .github/check-workflows.rb
+
       - name: Set up JDK 17 and Gradle
         uses: ./.github/actions/setup
         with:

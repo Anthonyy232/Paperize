@@ -101,8 +101,6 @@ tasks.withType<Test>().configureEach {
         "settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/src/main/AndroidManifest.xml"
     ))
     inputs.files(fileTree("src/main") { include("**/*.kt") })
-    inputs.dir(rootProject.file(".github/workflows"))
-    inputs.dir(rootProject.file(".github/actions"))
 }
 
 kotlin {

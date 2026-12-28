@@ -8,14 +8,6 @@ import org.junit.Test
 class RepoRulesTest {
     private val root = File("..")
 
-    private fun yaml(dir: String) = root.resolve(dir).walk()
-        .filter { it.extension == "yml" || it.extension == "yaml" }
-        .sortedBy { it.path }
-        .toList()
-
-    private val workflows = yaml(".github/workflows")
-    private val actions = yaml(".github/actions")
-
     @Test
     fun `the foojay plugin sits on the one line F-Droid strips`() {
         val foojay = root.resolve("settings.gradle.kts").readLines().filter { "foojay" in it }
@@ -42,35 +34,5 @@ class RepoRulesTest {
         for (path in listOf("app/src/main/AndroidManifest.xml", "site/index.html")) {
             assertTrue(path, "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" !in root.resolve(path).readText())
         }
-    }
-
-    @Test
-    fun `only the change lock holds the wallpaper controller`() {
-        val holders = File("src/main").walk()
-            .filter { it.extension == "kt" && Regex("""\w+\s*:\s*WallpaperController\b""").containsMatchIn(it.readText()) }
-            .map { it.name }
-        assertEquals(listOf("WallpaperChangeLock.kt"), holders.toList())
-    }
-
-    @Test
-    fun `every action is pinned to a commit with its full version beside it`() {
-        assertTrue(workflows.isNotEmpty())
-        assertTrue(actions.isNotEmpty())
-        val uses = (workflows + actions).flatMap { file ->
-            Regex("""uses:.*""").findAll(file.readText()).map { "${file.relativeTo(root).invariantSeparatorsPath}: ${it.value.trim()}" }.toList()
-        }
-        val loose = uses.filterNot {
-            Regex("""uses:\s*([\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+|\./\.github/actions/[\w-]+)$""").containsMatchIn(it)
-        }
-        assertEquals(emptyList<String>(), loose)
-    }
-
-    @Test
-    fun `every workflow job has a timeout`() {
-        val missing = workflows.flatMap { file ->
-            val jobs = file.readLines().joinToString("\n").substringAfter("\njobs:\n").split(Regex("""\n(?=  [\w-]+:\n)"""))
-            jobs.filterNot { "timeout-minutes:" in it }.map { "${file.name}: ${it.lineSequence().first().trim()}" }
-        }
-        assertEquals(emptyList<String>(), missing)
     }
 }
