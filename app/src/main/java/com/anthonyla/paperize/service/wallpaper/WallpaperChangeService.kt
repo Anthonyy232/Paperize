@@ -33,7 +33,7 @@ class WallpaperChangeService : Service() {
     @Inject lateinit var coordinator: SettingsCoordinator
     @Inject lateinit var wallpaperChangeLock: WallpaperChangeLock
 
-    // In start order, or a later start's stopSelf cancels an earlier one that has not run yet.
+    // A later stopSelf(startId) can cancel an earlier request before it starts.
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
@@ -41,18 +41,22 @@ class WallpaperChangeService : Service() {
             this, NOTIFICATION_ID, createNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
         val action = intent.action
-        val screen = intent.getStringExtra(EXTRA_SCREEN_TYPE)?.let(ScreenType::fromString)
         serviceScope.launch {
             wallpaperChangeLock.withController { controller ->
                 runCatchingCancellable {
+                    if (action == ACTION_CHANGE_WALLPAPER && !intent.hasExtra(EXTRA_SCREEN_TYPE)) {
+                        return@runCatchingCancellable controller.changeWallpaper(null)
+                    }
+                    val screen = ScreenType.fromString(intent.getStringExtra(EXTRA_SCREEN_TYPE)) ?: return@runCatchingCancellable
                     when (action) {
                         ACTION_CHANGE_WALLPAPER -> controller.changeWallpaper(screen)
                         ACTION_APPLY_SPECIFIC_WALLPAPER -> controller.applySpecificWallpaper(
-                            intent.getStringExtra(EXTRA_WALLPAPER_ID)!!, screen!!,
+                            intent.getStringExtra(EXTRA_WALLPAPER_ID) ?: return@runCatchingCancellable,
+                            screen,
                             intent.getBooleanExtra(EXTRA_START_SEQUENCE, false),
                             intent.getFloatExtra(EXTRA_HORIZONTAL_BIAS, Float.NaN).takeIf { it in 0f..1f }
                         )
-                        ACTION_REAPPLY_EFFECTS -> controller.reapplyEffects(screen ?: ScreenType.BOTH)
+                        ACTION_REAPPLY_EFFECTS -> controller.reapplyEffects(screen)
                     }
                 }.onFailure { e ->
                     Log.e(TAG, "Wallpaper action $action failed", e)
@@ -173,7 +177,7 @@ class WallpaperChangeService : Service() {
         fun reapplyEffects(context: Context, screen: ScreenType) =
             start(context, ACTION_REAPPLY_EFFECTS) { putExtra(EXTRA_SCREEN_TYPE, screen.name) }
 
-        private fun start(context: Context, action: String, extras: Intent.() -> Unit = {}) {
+        private fun start(context: Context, action: String, extras: Intent.() -> Unit) {
             context.startForegroundService(
                 Intent(context, WallpaperChangeService::class.java).setAction(action).apply(extras)
             )

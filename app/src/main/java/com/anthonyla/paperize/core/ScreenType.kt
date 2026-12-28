@@ -7,8 +7,6 @@ enum class ScreenType {
     LIVE;
 
     companion object {
-        fun fromString(value: String?): ScreenType {
-            return entries.find { it.name.equals(value, ignoreCase = true) } ?: BOTH
-        }
+        fun fromString(value: String?): ScreenType? = entries.find { it.name.equals(value, ignoreCase = true) }
     }
 }

@@ -1,7 +1,9 @@
 package com.anthonyla.paperize.service.worker
 
+import androidx.work.Data
 import androidx.work.ListenableWorker.Result
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -36,6 +38,14 @@ class WallpaperChangeWorkerTest {
         assertEquals(Result.success(), worker(ScreenType.BOTH, settings).doWork())
         val live = ScheduleSettings(enableChanger = true, liveAlbumId = "a", liveIntervalMinutes = 5)
         assertEquals(Result.success(), worker(ScreenType.LIVE, live, WallpaperMode.LIVE).doWork())
+        coVerify(exactly = 0) { controller.change(any(), any(), any()) }
+    }
+
+    @Test fun `missing or unknown targets cannot advance a synchronized pair`() = runTest {
+        val paired = settings.copy(lockEnabled = true, lockAlbumId = settings.homeAlbumId)
+        for (input in listOf(Data.EMPTY, workDataOf("screen_type" to "unknown"))) {
+            assertEquals(Result.failure(), worker(input, paired).doWork())
+        }
         coVerify(exactly = 0) { controller.change(any(), any(), any()) }
     }
 
@@ -84,13 +94,20 @@ class WallpaperChangeWorkerTest {
         schedule: ScheduleSettings,
         mode: WallpaperMode = WallpaperMode.STATIC,
         attempt: Int = 0
+    ) = worker(WallpaperChangeWorker.inputFor(screen), schedule, mode, attempt)
+
+    private fun worker(
+        input: Data,
+        schedule: ScheduleSettings,
+        mode: WallpaperMode = WallpaperMode.STATIC,
+        attempt: Int = 0
     ): WallpaperChangeWorker {
         val settingsRepository = mockk<SettingsRepository> {
             coEvery { getScheduleSettings() } returns schedule
             coEvery { getWallpaperMode() } returns mode
         }
         val parameters = mockk<WorkerParameters>(relaxed = true) {
-            every { inputData } returns WallpaperChangeWorker.inputFor(screen)
+            every { inputData } returns input
             every { runAttemptCount } returns attempt
         }
         return WallpaperChangeWorker(
