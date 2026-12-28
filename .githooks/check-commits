@@ -14,9 +14,5 @@ for commit in $commits; do
     git log -1 --format=%B "$commit" > "$message"
     "$hooks/commit-msg" "$message" || status=1
 done
-if [ -n "$PR_TITLE" ]; then
-    printf '%s\n' "$PR_TITLE" > "$message"
-    "$hooks/commit-msg" "$message" || status=1
-fi
 rm -f "$message"
 exit $status

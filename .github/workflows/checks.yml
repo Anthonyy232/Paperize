@@ -23,6 +23,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
 
       - name: Set up JDK 17 and Gradle
         uses: ./.github/actions/setup
@@ -33,7 +34,6 @@ jobs:
         run: ./gradlew testDebugUnitTest lintDebug
         env:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
 
       - name: Check the build left the tree clean
         run: test -z "$(git status --porcelain)" || { git status --short; exit 1; }
