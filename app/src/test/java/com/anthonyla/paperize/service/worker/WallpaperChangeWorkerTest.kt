@@ -17,14 +17,30 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class WallpaperChangeWorkerTest {
     private val settings = ScheduleSettings(enableChanger = true, homeEnabled = true, homeAlbumId = "a")
     private val coordinator = mockk<SettingsCoordinator>(relaxed = true)
     private val controller = mockk<WallpaperController>()
+    private val changeLock = WallpaperChangeLock(controller)
+
+    @Test fun `scheduled work waits for a manual change and resumes if it is cancelled`() = runTest {
+        val manual = launch { changeLock.withController { awaitCancellation() } }
+        val scheduled = async { resultOf(WallpaperChangeOutcome(changed = true)) }
+        testScheduler.runCurrent()
+        assertFalse(scheduled.isCompleted)
+
+        manual.cancelAndJoin()
+        assertEquals(Result.success(), scheduled.await())
+    }
 
     @Test fun `pending work cannot change wallpaper before setup or after a pause`() = runTest {
         for (screen in ScreenType.entries) {
@@ -110,8 +126,6 @@ class WallpaperChangeWorkerTest {
             every { inputData } returns input
             every { runAttemptCount } returns attempt
         }
-        return WallpaperChangeWorker(
-            mockk(), parameters, settingsRepository, coordinator, WallpaperChangeLock(controller)
-        )
+        return WallpaperChangeWorker(mockk(), parameters, settingsRepository, coordinator, changeLock)
     }
 }

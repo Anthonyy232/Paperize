@@ -14,7 +14,6 @@ import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.service.image.processBitmap
 import java.io.IOException
-import javax.inject.Inject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -26,7 +25,7 @@ data class WallpaperChangeOutcome(
     val failed: Boolean = false
 )
 
-class WallpaperController @Inject constructor(
+class WallpaperController internal constructor(
     private val wallpaperManager: WallpaperManager,
     private val prepare: WallpaperPreparer,
     private val wallpapers: WallpaperRepository,

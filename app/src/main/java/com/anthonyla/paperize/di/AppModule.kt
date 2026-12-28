@@ -19,6 +19,10 @@ import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.service.AndroidWallpaperActions
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload
+import com.anthonyla.paperize.service.wallpaper.WallpaperChangeLock
+import com.anthonyla.paperize.service.wallpaper.WallpaperController
+import com.anthonyla.paperize.service.wallpaper.WallpaperPreparer
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import dagger.Module
 import dagger.Provides
@@ -42,6 +46,15 @@ object AppModule {
     @Provides
     fun provideWallpaperManager(@ApplicationContext context: Context): WallpaperManager =
         WallpaperManager.getInstance(context)
+
+    @Provides
+    @Singleton
+    fun provideWallpaperChangeLock(
+        manager: WallpaperManager,
+        preparer: WallpaperPreparer,
+        wallpapers: WallpaperRepository,
+        reload: LiveWallpaperReload
+    ): WallpaperChangeLock = WallpaperChangeLock(WallpaperController(manager, preparer, wallpapers, reload))
 
     @Provides
     fun provideDocumentSource(source: AndroidDocumentSource): DocumentSource = source
