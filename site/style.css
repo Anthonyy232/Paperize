@@ -1,5 +1,9 @@
-@font-face { font-family: 'Instrument Serif'; src: url(fonts/instrument-serif.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Instrument Serif'; font-style: italic; src: url(fonts/instrument-serif-italic.woff2) format('woff2'); font-display: swap; }
+@font-face {
+  font-family: Figtree;
+  font-weight: 300 900;
+  src: url(fonts/figtree-latin.woff2) format('woff2');
+  font-display: swap;
+}
 
 :root {
   color-scheme: light dark;
@@ -12,13 +16,13 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 1.0625rem/1.55 system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1.0625rem/1.55 Figtree, system-ui, sans-serif; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: 0.2em; }
 a:hover { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-h1, h2 { margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -0.01em; line-height: 1; text-wrap: balance; }
-h1 i, h2 i { color: var(--accent); }
+h1, h2 { margin: 0; font-weight: 600; letter-spacing: -0.035em; line-height: 1.06; text-wrap: balance; }
+h1 i, h2 i { font-style: normal; color: var(--accent); }
 p { margin: 0; text-wrap: pretty; }
 
 .wrap { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
@@ -32,7 +36,7 @@ nav { display: flex; gap: 1.25rem; font-size: 0.95rem; }
 nav a { text-decoration: none; padding-block: 0.5rem; }
 
 .hero { padding-top: clamp(2rem, 6vw, 4.5rem); text-align: center; }
-.hero h1 { font-size: clamp(3.25rem, 11vw, 7.5rem); }
+.hero h1 { font-size: clamp(2rem, 9.25vw, 6.25rem); }
 .lede { max-width: 34rem; margin: 1.5rem auto 0; font-size: clamp(1.1rem, 2.2vw, 1.3rem); color: var(--muted); line-height: 1.45; }
 .install { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin: 2rem 0 0; padding: 0; list-style: none; }
 .install a {
@@ -50,14 +54,14 @@ nav a { text-decoration: none; padding-block: 0.5rem; }
 .phone { display: block; flex: none; border: 0.4rem solid var(--frame); border-radius: 13% / 5.9%; background: var(--frame); box-shadow: 0 1.8rem 4rem -1.2rem #0009; }
 .phone img { width: 100%; border-radius: 11% / 5%; }
 
-.hero .stage { display: flex; justify-content: center; align-items: center; gap: clamp(0.75rem, 4vw, 3rem); margin-top: clamp(2.5rem, 6vw, 4rem); padding: clamp(1.25rem, 4vw, 2.5rem); }
+.hero .stage { display: flex; justify-content: center; align-items: center; gap: clamp(0.75rem, 4vw, 3rem); margin-top: clamp(2rem, 4.5vw, 3.375rem); padding: clamp(1.25rem, 4vw, 2.5rem); }
 .hero .phone { width: min(29%, 15rem); }
 
 .features { display: grid; gap: 1.25rem; padding-block: clamp(3rem, 8vw, 6rem) 0; }
 .feature { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 1.5rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1.75rem; }
 .feature > div:first-child { padding: 1rem clamp(0.5rem, 3vw, 2.5rem); }
 .num { font: 500 0.9rem ui-monospace, 'Cascadia Code', monospace; color: var(--muted); }
-.feature h2 { margin-top: 0.875rem; font-size: clamp(2.5rem, 5.5vw, 4rem); }
+.feature h2 { margin-top: 0.875rem; font-size: clamp(2rem, 4.5vw, 3.375rem); }
 .feature p { margin-top: 1.25rem; color: var(--muted); }
 .feature .stage { display: flex; justify-content: center; align-items: center; gap: clamp(0.75rem, 3vw, 1.5rem); padding: clamp(1.25rem, 4vw, 2.5rem); }
 .feature .phone { width: min(44%, 14rem); }
@@ -70,7 +74,7 @@ nav a { text-decoration: none; padding-block: 0.5rem; }
 
 .privacy { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid var(--line); }
 .privacy > * { max-width: 42rem; }
-.privacy h2 { font-size: clamp(2.5rem, 5.5vw, 4rem); }
+.privacy h2 { font-size: clamp(2rem, 4.5vw, 3.375rem); }
 .privacy h3 { margin: 2.25rem 0 0; font-size: 1.1rem; }
 .privacy p, .privacy ul { margin-top: 0.6rem; color: var(--muted); }
 .privacy ul { padding-left: 1.2rem; }
