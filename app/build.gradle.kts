@@ -32,7 +32,7 @@ android {
         sourceSets.getByName(it).kotlin.directories.add("$projectDir/src/sharedTest/java")
     }
 
-    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 
     defaultConfig {
         applicationId = "com.anthonyla.paperize"
