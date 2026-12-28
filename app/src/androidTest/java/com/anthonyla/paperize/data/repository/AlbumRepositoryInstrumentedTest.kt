@@ -269,7 +269,8 @@ class AlbumRepositoryInstrumentedTest {
         addImages(listOf(testWallpaper("existing", "album", "content://old")))
         val images = List(537) { index ->
             testWallpaper("image-$index", "album", "content://image-$index").copy(
-                fileName = "Photo $index.jpg", dateModified = 1000L + index, addedAt = 2000L + index
+                fileName = "Photo $index.jpg", dateModified = 1000L + index, addedAt = 2000L + index,
+                horizontalBias = if (index % 2 == 0) 0.25f else 0.75f
             )
         }
         val progress = mutableListOf<Pair<Int, Int>>()
@@ -730,6 +731,17 @@ class AlbumRepositoryInstrumentedTest {
             if (++checked == 2) throw CancellationException()
             true
         }
+    }
+
+    @Test fun aTemporaryCountMismatchDoesNotPoisonSubsequentPageLoads() = runBlocking {
+        db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
+        val images = List(3) { testWallpaper("image-$it", "album", "content://photo-$it") }
+        addImages(images)
+        val pages = albums.albumContents("album", SortOption.NAME_ASC).first().wallpapers
+        val removed = checkNotNull(albums.removeWallpaper(images.last().id))
+        assertTrue(pages.load(1, 2).isEmpty())
+        albums.restoreWallpaper(removed)
+        assertEquals(images.drop(1).map { it.id }, pages.load(1, 2).map { it.id })
     }
 
     @Test fun sameSizeReplacementInvalidatesCachedPages() = runBlocking {

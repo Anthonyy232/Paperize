@@ -315,6 +315,20 @@ class DocumentAccessInstrumentedTest {
         assertEquals(setOf("photo.jpg", "wall.png"), found.map { it.name }.toSet())
     }
 
+    @Test fun previewNeedsNoFileMetadataOrModificationTimes() = runBlocking {
+        provider.answer = {
+            MatrixCursor(arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            )).apply {
+                addRow(arrayOf<Any?>("file", null, "image/png"))
+                addRow(arrayOf<Any>("child", "Trips", DocumentsContract.Document.MIME_TYPE_DIR))
+            }
+        }
+        assertEquals("Trips", documents.childDirectories(treeUri.toString()).single().name)
+    }
+
     @Test fun folderImagesAreReadInUriOrder() = runBlocking {
         provider.answer = { uri ->
             directoryCursor().apply {

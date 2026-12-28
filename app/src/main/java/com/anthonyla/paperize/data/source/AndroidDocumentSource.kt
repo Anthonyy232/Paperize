@@ -162,10 +162,12 @@ private suspend fun Uri.scanFolderImages(
             val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
-            val modifiedColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            val modifiedColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
 
             while (cursor.moveToNext()) {
                 currentCoroutineContext().ensureActive()
+                val isDirectory = cursor.requiredString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR
+                if (onDirectory != null && !isDirectory) continue
                 val documentId = cursor.requiredString(idColumn)
                 if (!visitedDocuments.add(documentId)) continue
                 val name = cursor.requiredString(nameColumn)
@@ -174,9 +176,9 @@ private suspend fun Uri.scanFolderImages(
                 if (name.startsWith(".trash", ignoreCase = true) ||
                     documentId.startsWith(".trash", fileStart, ignoreCase = true)
                 ) continue
-                if (cursor.requiredString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                if (isDirectory) {
                     if (onDirectory == null) pendingDirs.addLast(documentId) else onDirectory(documentId, name)
-                } else if (onDirectory == null && SUPPORTED_IMAGE_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }) {
+                } else if (SUPPORTED_IMAGE_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }) {
                     val uri = if (documentId.length == childPrefix.length + name.length &&
                         documentId.startsWith(childPrefix) && documentId.endsWith(name)
                     ) childUriPrefix.documentUri(name) else documentPrefix.documentUri(documentId)
@@ -184,7 +186,7 @@ private suspend fun Uri.scanFolderImages(
                         SourceImage(
                             uri = uri,
                             name = name,
-                            modifiedAt = if (cursor.isNull(modifiedColumn)) 0L else cursor.getLong(modifiedColumn)
+                            modifiedAt = if (modifiedColumn < 0 || cursor.isNull(modifiedColumn)) 0L else cursor.getLong(modifiedColumn)
                         )
                     )
                     if (results.size - lastReported >= PROGRESS_REPORT_INTERVAL) {

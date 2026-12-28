@@ -99,7 +99,9 @@ class AlbumRepositoryImpl @Inject constructor(
         var rowIds: LongArray? = null
         return WallpaperPages(count) { offset, limit ->
             val rows = mutex.withLock {
-                if (offset > 0 && rowIds == null) rowIds = sortedRowIds(rowIdQuery, id, count)
+                if (offset > 0 && rowIds == null) {
+                    rowIds = sortedRowIds(rowIdQuery, id, count) ?: return@WallpaperPages emptyList()
+                }
                 rowIds
             }
             if (rows == null) {
@@ -119,14 +121,18 @@ class AlbumRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun sortedRowIds(query: String, id: String, count: Int): LongArray =
+    private suspend fun sortedRowIds(query: String, id: String, count: Int): LongArray? =
         database.useReaderConnection { connection ->
+            val context = currentCoroutineContext()
             connection.usePrepared(query) { statement ->
                 statement.bindText(1, id)
                 val rows = LongArray(count)
                 var i = 0
-                while (i < count && statement.step()) rows[i++] = statement.getLong(0)
-                if (i == count && !statement.step()) rows else LongArray(0)
+                while (i < count && statement.step()) {
+                    context.ensureActive()
+                    rows[i++] = statement.getLong(0)
+                }
+                rows.takeIf { i == count && !statement.step() }
             }
         }
 

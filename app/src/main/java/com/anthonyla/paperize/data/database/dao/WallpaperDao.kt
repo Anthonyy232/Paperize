@@ -101,10 +101,10 @@ interface WallpaperDao {
     suspend fun getOrderedWallpaperIdsByAlbum(albumId: String): List<String>
 }
 
-private const val INSERT_BATCH_SIZE = 100
-private const val INSERT_ROW = "(?,?,?,?,?,?,?,?,?)"
-private const val INSERT_COLUMNS = "INSERT INTO wallpapers(id,albumId,folderId,uri,fileName,dateModified,displayOrder,addedAt,uriHash) VALUES "
-private const val PROGRESS_INTERVAL = 500
+private const val INSERT_BATCH_SIZE = 90
+private const val INSERT_ROW = "(?,?,?,?,?,?,?,?,?,?)"
+private const val INSERT_COLUMNS = "INSERT INTO wallpapers(id,albumId,folderId,uri,fileName,dateModified,displayOrder,addedAt,uriHash,horizontalBias) VALUES "
+private const val PROGRESS_INTERVAL = 5 * INSERT_BATCH_SIZE
 
 internal suspend fun SupportSQLiteDatabase.insertBatches(
     wallpapers: List<Wallpaper>,
@@ -130,6 +130,7 @@ internal suspend fun SupportSQLiteDatabase.insertBatches(
                     statement.bindLong(field++, (firstOrder + saved).toLong())
                     statement.bindLong(field++, photo.addedAt)
                     statement.bindLong(field++, photo.uri.hashCode().toLong())
+                    statement.bindDouble(field++, photo.horizontalBias.toDouble())
                     saved++
                 }
                 statement.execute()
