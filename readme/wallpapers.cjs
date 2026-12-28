@@ -1,6 +1,4 @@
-// Demo wallpapers for the screenshots: two albums of abstract 1080x2400 JPEGs, into readme/wallpapers/<Album>/.
-//   node readme/wallpapers.cjs
-const { chromium } = require('playwright');
+const { launch } = require('../lib.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -20,7 +18,6 @@ const sky = (top, bottom) => `<defs><linearGradient id="sky" x2="0" y2="1"><stop
 const rings = (cx, cy, colors, step) => colors.map((c, i) => `<circle cx="${cx}" cy="${cy}" r="${step * (colors.length - i)}" fill="${c}"/>`).join('');
 const blobs = (bg, list) => `<defs><filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="150"/></filter></defs>
   <rect width="${W}" height="${H}" fill="${bg}"/><g filter="url(#blur)">${list.map(([cx, cy, r, c]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}"/>`).join('')}</g>`;
-// A rounded sheet, a band over it and a dark ground.
 const sheets = (bg, light, mid, dark) => `<rect width="${W}" height="${H}" fill="${bg}"/>
   <path fill="${light}" stroke="${light}" stroke-width="200" stroke-linejoin="round" d="M-200 820L820 360L1240 1240L-200 1240Z"/>
   <path fill="${mid}" d="M0 940L1080 650L1080 2400L0 2400Z"/>
@@ -62,7 +59,7 @@ const albums = {
 };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch();
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   for (const [album, designs] of Object.entries(albums)) {
     const dir = path.join(__dirname, 'wallpapers', album);

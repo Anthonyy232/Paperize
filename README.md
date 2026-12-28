@@ -5,7 +5,7 @@ Generated images for [Paperize](https://github.com/Anthonyy232/Paperize), kept o
 | Path | What |
 | --- | --- |
 | `lib.cjs` | Fonts and rendering shared by the scripts |
-| `fonts/` | Instrument Serif, under the SIL Open Font License (`OFL.txt`) |
+| `fonts/` | Figtree, under the SIL Open Font License (`fonts/OFL.txt`) |
 | `readme/wallpapers.cjs` | Writes the two demo albums, Paper and Dusk, into `readme/wallpapers/` (abstract shapes, six 1080x2400 JPEGs each) |
 | `readme/DemoMode.kt` | An instrumentation "test" that puts the emulator's status bar in demo mode: clock 12:00, full battery, Wi-Fi only, no notification icons |
 | `readme/inputs/` | The raw emulator screenshots, 1080x2400, light and dark |
@@ -20,13 +20,16 @@ From a Paperize checkout of `main`:
 ```bash
 git worktree add ../paperize-media media
 cd ../paperize-media
-npm ci && npx playwright install chromium
+npm ci && npx playwright install --only-shell chromium
 ```
+
+The commands below use [OxiPNG](https://github.com/oxipng/oxipng/releases/tag/v10.2.1) for lossless compression. The bundled Latin font comes from `@fontsource-variable/figtree` 6.0.0 and matches `site/fonts/figtree-latin.woff2` in the app checkout.
 
 ## README, site and store images
 
 ```bash
-node readme/build.cjs ../Paperize    # the path of the main checkout
+node readme/build.cjs ../Paperize
+oxipng -o 4 ../Paperize/.github/readme/*.png social-preview.png ../Paperize/metadata/en-US/images/featureGraphic.png
 ```
 
 Commit the changed images on `main`, and `social-preview.png` here. GitHub has no API for the social preview: upload `social-preview.png` in the repository settings under Social preview. Re-capture the inputs first when the screens they show have changed.
@@ -68,6 +71,7 @@ Every image follows the shared layout: a 1280 CSS px card at scale 1.6 with 28 p
 
 ```bash
 node releases/banner.cjs ../Paperize v4.3.0 "One short highlight"
+oxipng -o 4 releases/v4.3.0.png
 ```
 
 That records the highlight in `releases/highlights.json` and writes `releases/v4.3.0.png` (1280x640 at 2x). Without a tag it redraws every banner. Commit, push, and use the raw URL in the release notes:

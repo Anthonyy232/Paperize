@@ -4,7 +4,7 @@ import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 
-// Not a test: puts the status bar in demo mode for the store screenshots.
+// Instrumentation gives the screenshot setup permission to change the status bar.
 class DemoMode {
     @Test
     fun enter() {
