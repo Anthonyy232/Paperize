@@ -135,12 +135,17 @@ class WallpaperController internal constructor(
         }
         val home = current[StaticScreen.HOME]?.getOrNull()
         val shared = home != null && home == current[StaticScreen.LOCK]?.getOrNull() && settings.canShareDecode()
-        return attemptEach(if (shared) listOf(screens) else screens.map(::listOf)) { targets ->
+        val missing = mutableListOf<StaticScreen>()
+        val reapplied = attemptEach(if (shared) listOf(screens) else screens.map(::listOf)) { targets ->
             val first = targets.first()
             val bitmap = current.getValue(first).getOrThrow()?.let { prepare.render(it, first, settings) }
-            if (bitmap == null) return@attemptEach changeEach(targets, settings)
-            applyBitmap(bitmap, targets, settings)
+            if (bitmap != null) return@attemptEach applyBitmap(bitmap, targets, settings)
+            missing += targets
+            WallpaperChangeOutcome()
         }
+        if (missing.isEmpty()) return reapplied
+        val replacement = missing.singleOrNull()?.screenType ?: ScreenType.BOTH
+        return combine(reapplied, change(replacement, settings))
     }
 
     private suspend fun attemptEach(

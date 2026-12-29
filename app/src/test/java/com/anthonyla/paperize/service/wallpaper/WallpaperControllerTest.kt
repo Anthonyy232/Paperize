@@ -335,6 +335,75 @@ class WallpaperControllerTest {
         verify { bitmap.recycle() }
     }
 
+    @Test fun `missing displayed images take one synchronized pick even when the queues differ`() = runTest {
+        every { repository.displayedWallpaper(any()) } returns flowOf(null)
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns next
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.LOCK, any()) } returns image
+        coEvery { renderer.render(next, StaticScreen.HOME, settings) } returns bitmap
+        coEvery { renderer.render(image, StaticScreen.LOCK, settings) } returns lockBitmap
+        every { manager.setBitmap(any(), null, true, any()) } returns 1
+
+        assertEquals(WallpaperChangeOutcome(changed = true), controller.reapply(ScreenType.BOTH, settings))
+
+        verify(exactly = 1) { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) }
+        coVerify(exactly = 1) { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) }
+        coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), ScreenType.LOCK, any()) }
+        coVerify { repository.setCurrentWallpaper("album", ScreenType.HOME, "next") }
+        coVerify { repository.startSequenceAfter("album", ScreenType.LOCK, "next", PlaybackOrder.Album) }
+    }
+
+    @Test fun `missing images on separate schedules keep independent picks from the same album`() = runTest {
+        val separate = settings.copy(separateSchedules = true)
+        every { repository.displayedWallpaper(any()) } returns flowOf(null)
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns image
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.LOCK, any()) } returns next
+        coEvery { renderer.render(image, StaticScreen.HOME, separate) } returns bitmap
+        coEvery { renderer.render(next, StaticScreen.LOCK, separate) } returns lockBitmap
+        every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
+        every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
+
+        assertEquals(WallpaperChangeOutcome(changed = true), controller.reapply(ScreenType.BOTH, separate))
+
+        verify(exactly = 1) { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) }
+        verify(exactly = 1) { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) }
+        coVerify(exactly = 1) { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) }
+        coVerify(exactly = 1) { repository.getAndDequeueWallpaper("album", ScreenType.LOCK, any()) }
+    }
+
+    @Test fun `unreadable images still share a synchronized replacement with separate effects`() = runTest {
+        val scrolling = settings.copy(homeScrollingEnabled = true)
+        every { repository.displayedWallpaper(any()) } returns flowOf(image)
+        coEvery { renderer.render(image, any(), scrolling) } returns null
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns next
+        coEvery { renderer.render(next, StaticScreen.HOME, scrolling) } returns bitmap
+        coEvery { renderer.render(next, StaticScreen.LOCK, scrolling) } returns lockBitmap
+        every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
+        every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
+
+        assertEquals(WallpaperChangeOutcome(changed = true), controller.reapply(ScreenType.BOTH, scrolling))
+
+        verify(exactly = 1) { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) }
+        verify(exactly = 1) { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) }
+        coVerify { repository.startSequenceAfter("album", ScreenType.LOCK, "next", PlaybackOrder.Album) }
+    }
+
+    @Test fun `a missing lock image does not replace a valid manual home pick`() = runTest {
+        val picked = testWallpaper("manual", "other")
+        every { repository.displayedWallpaper(StaticScreen.HOME) } returns flowOf(picked)
+        every { repository.displayedWallpaper(StaticScreen.LOCK) } returns flowOf(null)
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.LOCK, any()) } returns next
+        coEvery { renderer.render(picked, StaticScreen.HOME, settings) } returns bitmap
+        coEvery { renderer.render(next, StaticScreen.LOCK, settings) } returns lockBitmap
+        every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
+        every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
+
+        assertEquals(WallpaperChangeOutcome(changed = true), controller.reapply(ScreenType.BOTH, settings))
+
+        verify(exactly = 1) { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) }
+        coVerify { repository.setCurrentWallpaper("album", ScreenType.LOCK, "next") }
+        coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), ScreenType.HOME, any()) }
+    }
+
     @Test fun `reapplying an unreadable current image applies the next one`() = runTest {
         every { repository.displayedWallpaper(StaticScreen.HOME) } returns flowOf(image)
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns next
