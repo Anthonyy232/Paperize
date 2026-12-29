@@ -127,6 +127,16 @@ class AlbumUiInstrumentedTest {
         slider(index).performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(percentage)) }
     }
 
+    @Test fun perScreenEffectsRequireAnEnabledScreenInStaticMode() {
+        val mode = mutableStateOf(WallpaperMode.STATIC)
+        showWallpaperScreen({ ScheduleSettings() }, {}, { mode.value })
+        val blur = context.getString(R.string.change_blur)
+        compose.onNodeWithText(blur).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.adaptive_brightness)).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { mode.value = WallpaperMode.LIVE }
+        compose.onNodeWithText(blur).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun effectSlidersRouteReleasedValuesToEnabledScreensAndLiveMode() {
         val settings = mutableStateOf(ScheduleSettings(
             homeEnabled = true, lockEnabled = true,

@@ -95,6 +95,7 @@ fun WallpaperScreen(
     val homeEnabled = scheduleSettings.homeEnabled
     val lockEnabled = scheduleSettings.lockEnabled
 
+    val visibleEffects = if (wallpaperMode == WallpaperMode.LIVE || homeEnabled || lockEnabled) imageEffects else emptyList()
     val primaryEffects = when {
         wallpaperMode == WallpaperMode.LIVE -> scheduleSettings.liveEffects
         homeEnabled -> scheduleSettings.homeEffects
@@ -303,7 +304,7 @@ fun WallpaperScreen(
         }
 
         SettingsGroup(title = stringResource(R.string.visual_effects)) {
-            imageEffects.forEach { effect ->
+            visibleEffects.forEach { effect ->
                 SettingSwitchWithSlider(
                     title = effect.title,
                     description = effect.description,
