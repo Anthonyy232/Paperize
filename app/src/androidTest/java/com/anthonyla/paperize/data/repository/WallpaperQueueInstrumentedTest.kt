@@ -114,6 +114,18 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(ids.first(), next(HOME))
     }
 
+    @Test fun skippingTheSecondRestoredImagePreservesTheHeadAndWrapsInAlbumOrder() = runBlocking {
+        repository.startSequenceAfter("album", HOME, ids[6])
+        assertEquals(ids[7], next(HOME))
+        assertEquals(ids[8], next(HOME))
+        repository.restoreWallpaperToQueueFront("album", HOME, ids[8])
+        repository.restoreWallpaperToQueueFront("album", HOME, ids[7])
+        assertEquals(listOf(ids[7], ids[8]), pending(HOME))
+
+        repository.recordAppliedAndSkip("album", HOME, ids[8], PlaybackOrder.Album)
+        assertEquals(listOf(ids[7], ids[0], ids[1]), List(3) { next(HOME) })
+    }
+
     @Test fun orderedEditsMatchAListThroughRandomPicksRestoresAndReopens() = runBlocking {
         val random = Random(42)
         val expected = mutableListOf<String>()
