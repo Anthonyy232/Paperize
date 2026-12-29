@@ -140,6 +140,7 @@ async function webp(browser, name, file) {
   await render(browser, featureGraphic, path.join(listing, 'featureGraphic.png'), { width: 1024, height: 500 });
   await render(browser, `<body style="margin:0">${icon(paperize).replace('viewBox="0 0 108 108"', 'viewBox="18 18 72 72" width="512" height="512" style="display:block"')}`,
     path.join(listing, 'icon.png'), { width: 512, height: 512 });
-  await render(browser, social, path.join(__dirname, '../social-preview.png'), { width: 1280, height: 640 });
+  await render(browser, social, out('site/img/social.png'), { width: 1280, height: 640 });
+  fs.copyFileSync(out('site/img/social.png'), path.join(__dirname, '../social-preview.png'));
   await browser.close();
 })();

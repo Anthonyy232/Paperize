@@ -10,7 +10,7 @@ Generated images for [Paperize](https://github.com/Anthonyy232/Paperize), kept o
 | `readme/DemoMode.kt` | An instrumentation "test" that puts the emulator's status bar in demo mode: clock 12:00, full battery, Wi-Fi only, no notification icons |
 | `readme/inputs/` | The raw emulator screenshots, 1080x2400, light and dark |
 | `readme/build.cjs` | Writes `.github/readme/*.png`, `site/img/*.webp` and `metadata/en-US/images/` (`icon.png`, `featureGraphic.png`, `phoneScreenshots/1-5.png`) in the checkout from `readme/inputs/`, and `social-preview.png` here |
-| `social-preview.png` | The 1280x640 GitHub social preview |
+| `social-preview.png` | The 1280x640 GitHub social preview, also written to `site/img/social.png` in the app checkout |
 | `releases/banner.cjs` | Writes `releases/<tag>.png` from `releases/highlights.json` |
 
 ## Setup
@@ -29,7 +29,7 @@ The commands below use [OxiPNG](https://github.com/oxipng/oxipng/releases/tag/v1
 
 ```bash
 node readme/build.cjs ../Paperize
-oxipng -o 4 ../Paperize/.github/readme/*.png social-preview.png ../Paperize/metadata/en-US/images/featureGraphic.png
+oxipng -o 4 ../Paperize/.github/readme/*.png social-preview.png ../Paperize/site/img/social.png ../Paperize/metadata/en-US/images/featureGraphic.png
 ```
 
 Commit the changed images on `main`, and `social-preview.png` here. GitHub has no API for the social preview: upload `social-preview.png` in the repository settings under Social preview. Re-capture the inputs first when the screens they show have changed.
