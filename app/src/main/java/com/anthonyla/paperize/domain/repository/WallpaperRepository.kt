@@ -5,7 +5,11 @@ import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.Wallpaper
 import kotlinx.coroutines.flow.Flow
 
+data class WallpaperAlbums(val selectedId: String, val selectedName: String, val currentName: String?)
+
 interface WallpaperRepository {
+    fun getWallpaperAlbums(wallpaperId: String, currentAlbumId: String?): Flow<WallpaperAlbums?>
+
     suspend fun setHorizontalBias(wallpaperId: String, bias: Float)
 
     suspend fun getWallpaperById(wallpaperId: String): Wallpaper?

@@ -72,8 +72,8 @@ class SystemBarsInstrumentedTest {
     }
 
     private fun viewModel() = WallpaperViewViewModel(
-        SavedStateHandle(mapOf("albumId" to "album", "wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-        settings, unused(), unused(), SettingsCoordinator(settings, unused(), unused(), unused(), unused()), unused()
+        SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
+        settings, unused(), unused(), SettingsCoordinator(settings, unused(), unused(), unused(), unused())
     )
 
     @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {

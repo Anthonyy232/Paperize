@@ -9,8 +9,10 @@ import androidx.room.RoomRawQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.repository.WallpaperAlbums
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WallpaperDao {
@@ -90,6 +92,14 @@ interface WallpaperDao {
 
     @Query("UPDATE wallpapers SET horizontalBias = :bias WHERE id = :wallpaperId")
     suspend fun setHorizontalBias(wallpaperId: String, bias: Float)
+
+    @Query("""
+        SELECT a.id AS selectedId, a.name AS selectedName,
+               (SELECT name FROM albums WHERE id = :currentAlbumId) AS currentName
+        FROM wallpapers w JOIN albums a ON a.id = w.albumId
+        WHERE w.id = :wallpaperId
+    """)
+    fun getWallpaperAlbums(wallpaperId: String, currentAlbumId: String?): Flow<WallpaperAlbums?>
 
     @Query("SELECT * FROM wallpapers WHERE id = :wallpaperId")
     suspend fun getWallpaperById(wallpaperId: String): WallpaperEntity?

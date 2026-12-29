@@ -108,10 +108,10 @@ class ScreenStateInstrumentedTest {
         mode.value = WallpaperMode.STATIC
         val viewModel = WallpaperViewViewModel(
             SavedStateHandle(mapOf(
-                "albumId" to "album", "wallpaperId" to "id", "wallpaperUri" to "content://test/image",
+                "wallpaperId" to "id", "wallpaperUri" to "content://test/image",
                 "wallpaperName" to "sunset.jpg", "showApply" to false
             )),
-            settings, unused(), unused(), coordinator, unused()
+            settings, unused(), unused(), coordinator
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
@@ -138,8 +138,8 @@ class ScreenStateInstrumentedTest {
             }
         }
         val viewModel = WallpaperViewViewModel(
-            SavedStateHandle(mapOf("albumId" to "album", "wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
-            settings, actions, WallpaperRepositoryImpl(db), coordinator, unused()
+            SavedStateHandle(mapOf("wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
+            settings, actions, WallpaperRepositoryImpl(db), coordinator
         )
         try {
             runBlocking {
@@ -194,8 +194,8 @@ class ScreenStateInstrumentedTest {
             override fun updateSchedules(settings: ScheduleSettings, mode: WallpaperMode, update: ScheduleUpdate) = Unit
         }
         val viewModel = WallpaperViewViewModel(
-            SavedStateHandle(mapOf("albumId" to "new", "wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
-            liveSettings, actions, wallpapers, SettingsCoordinator(liveSettings, albums, scheduler, actions, wallpapers), albums
+            SavedStateHandle(mapOf("wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
+            liveSettings, actions, wallpapers, SettingsCoordinator(liveSettings, albums, scheduler, actions, wallpapers)
         )
         try {
             runBlocking {
@@ -229,8 +229,8 @@ class ScreenStateInstrumentedTest {
 
     @Test fun viewerOffersNothingUntilTheModeLoads() {
         val viewModel = WallpaperViewViewModel(
-            SavedStateHandle(mapOf("albumId" to "album", "wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-            settings, unused(), unused(), coordinator, unused()
+            SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
+            settings, unused(), unused(), coordinator
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 

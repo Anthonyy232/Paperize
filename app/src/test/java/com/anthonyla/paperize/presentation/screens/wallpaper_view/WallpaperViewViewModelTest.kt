@@ -34,8 +34,8 @@ class WallpaperViewViewModelTest {
         }
         val savedState = SavedStateHandle()
         mockkStatic("androidx.navigation.SavedStateHandleKt")
-        every { savedState.toRoute<WallpaperViewRoute>() } returns WallpaperViewRoute("id", "", "", "album")
-        val viewModel = WallpaperViewViewModel(savedState, settings, mockk(), mockk(), mockk(), mockk())
+        every { savedState.toRoute<WallpaperViewRoute>() } returns WallpaperViewRoute("id", "", "")
+        val viewModel = WallpaperViewViewModel(savedState, settings, mockk(), mockk(), mockk())
         viewModelRule.store.put("viewer", viewModel)
 
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.schedule.collect() }

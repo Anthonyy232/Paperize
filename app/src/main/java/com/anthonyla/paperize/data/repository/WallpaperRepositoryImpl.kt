@@ -30,6 +30,9 @@ class WallpaperRepositoryImpl @Inject constructor(
     override suspend fun setHorizontalBias(wallpaperId: String, bias: Float) =
         wallpaperDao.setHorizontalBias(wallpaperId, bias)
 
+    override fun getWallpaperAlbums(wallpaperId: String, currentAlbumId: String?) =
+        wallpaperDao.getWallpaperAlbums(wallpaperId, currentAlbumId)
+
     override suspend fun getWallpaperById(wallpaperId: String): Wallpaper? =
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
 

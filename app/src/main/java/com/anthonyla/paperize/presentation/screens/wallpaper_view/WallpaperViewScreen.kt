@@ -68,8 +68,8 @@ import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
-import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.repository.WallpaperAlbums
 import com.anthonyla.paperize.presentation.common.openLiveWallpaperPicker
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.service.image.getDeviceScreenSize
@@ -177,12 +177,10 @@ fun WallpaperViewScreen(
     if (applyMode != null && !unavailable) {
         val live = applyMode == WallpaperMode.LIVE
         val schedule by viewModel.schedule.collectAsStateWithLifecycle()
-        val albums = if (live) viewModel.liveAlbums.collectAsStateWithLifecycle(emptyList()).value else emptyList()
         ApplyWallpaperDialog(
             live = live,
             schedule = schedule,
-            selectedAlbum = albums.find { it.id == viewModel.albumId },
-            currentAlbum = albums.find { it.id == schedule?.liveAlbumId },
+            albums = if (live) viewModel.liveAlbums.collectAsStateWithLifecycle(null).value else null,
             savedBias = viewModel::savedBias,
             applyTo = viewModel::applyTo,
             applyLive = viewModel::applyLive,
@@ -196,8 +194,7 @@ fun WallpaperViewScreen(
 private fun ApplyWallpaperDialog(
     live: Boolean,
     schedule: ScheduleSettings?,
-    selectedAlbum: AlbumSummary?,
-    currentAlbum: AlbumSummary?,
+    albums: WallpaperAlbums?,
     savedBias: suspend () -> Float?,
     applyTo: (ScreenType, Boolean, Float?) -> Unit,
     applyLive: suspend (Boolean) -> Boolean,
@@ -208,7 +205,7 @@ private fun ApplyWallpaperDialog(
     val context = LocalContext.current
     var applying by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val switching = currentAlbum != null && currentAlbum.id != selectedAlbum?.id
+    val switching = albums?.currentName != null && albums.selectedId != schedule?.liveAlbumId
     var continueFromHere by rememberSaveable { mutableStateOf(false) }
     var bias by rememberSaveable { mutableStateOf<Float?>(null) }
     AlertDialog(
@@ -219,16 +216,16 @@ private fun ApplyWallpaperDialog(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (selectedAlbum != null) {
+                if (albums != null) {
                     if (switching) {
                         Text(stringResource(R.string.currently_selected_album), style = MaterialTheme.typography.labelMedium)
-                        Text(currentAlbum.name, modifier = Modifier.padding(bottom = AppSpacing.small))
+                        Text(albums.currentName, modifier = Modifier.padding(bottom = AppSpacing.small))
                     }
                     Text(
-                        stringResource(if (currentAlbum?.id == selectedAlbum.id) R.string.currently_selected_album else R.string.select_album),
+                        stringResource(if (schedule?.liveAlbumId == albums.selectedId) R.string.currently_selected_album else R.string.select_album),
                         style = MaterialTheme.typography.labelMedium
                     )
-                    Text(selectedAlbum.name, modifier = Modifier.padding(bottom = AppSpacing.small))
+                    Text(albums.selectedName, modifier = Modifier.padding(bottom = AppSpacing.small))
                 }
                 if (failed) {
                     Text(stringResource(R.string.error_no_valid_wallpaper_after_retries), color = MaterialTheme.colorScheme.error)
@@ -298,7 +295,7 @@ private fun ApplyWallpaperDialog(
         confirmButton = {
             if (live) {
                 TextButton(
-                    enabled = schedule != null && selectedAlbum != null && image != null && !applying,
+                    enabled = schedule != null && albums != null && image != null && !applying,
                     onClick = {
                         applying = true
                         scope.launch {
