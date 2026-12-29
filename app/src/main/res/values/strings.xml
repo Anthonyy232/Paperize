@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
   <string name="album_create_failed">Could not create the album. Please try again.</string>
   <string name="app_name" translatable="false">Paperize</string>
   <string name="continue_rotation_from_here">Continue rotation from here</string>
@@ -61,6 +61,7 @@
   <string name="privacy_data_security_title">Data Security</string>
   <string name="privacy_data_security_content">On-Device Storage: All data used by %1$s remains on your device. We do not transmit or store any data externally.</string>
   <string name="no_albums_found">No albums found</string>
+  <string name="share_no_albums_hint" tools:ignore="MissingTranslation">Open Paperize and create an album in Library first.</string>
   <string name="empty_album">Empty Album</string>
   <string name="empty_album_message">This album has no wallpapers. Please add wallpapers to the album before selecting it.</string>
   <string name="ok">OK</string>
@@ -130,6 +131,7 @@
   <string name="sort_date_added_desc">Date Added (Newest First)</string>
   <string name="sort_date_modified_asc">Date Modified (Oldest First)</string>
   <string name="sort_date_modified_desc">Date Modified (Newest First)</string>
+  <string name="sort_folders_hint" tools:ignore="MissingTranslation">Date Modified sorts wallpapers by modification date and folders by date added.</string>
 
   <string name="mins">Mins</string>
   <string name="total_interval">Total: %1$s</string>

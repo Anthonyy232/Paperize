@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.MIN_INTERVAL_MINUTES
 import com.anthonyla.paperize.domain.model.ScheduleSettings
@@ -47,6 +48,7 @@ import com.anthonyla.paperize.testAlbumSummary
 import com.anthonyla.paperize.testWallpaper
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -228,6 +230,25 @@ class AlbumUiInstrumentedTest {
     @Test fun changerToggleShowsWhenOnlyOneOfTwoScreensHasAnAlbum() {
         showWallpaperScreen({ ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album") }, {})
         compose.onNodeWithText(context.getString(R.string.wallpaper_changer)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun sharePickerWaitsForAlbumsAndOnlySuggestsCreationWhenNoneExist() {
+        val album = testAlbumSummary("album", "Mountains")
+        val albums = MutableSharedFlow<List<AlbumSummary>>(replay = 1)
+        val hint = context.getString(R.string.share_no_albums_hint)
+        var selected: String? = null
+        compose.setContent {
+            PaperizeTheme(DarkMode.LIGHT, false) {
+                ShareAlbumPicker(albums, onSelect = { selected = it }, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText(hint).assertDoesNotExist()
+        compose.runOnIdle { albums.tryEmit(emptyList()) }
+        compose.onNodeWithText(hint).assertIsDisplayed()
+        compose.runOnIdle { albums.tryEmit(listOf(album)) }
+        compose.onNodeWithText(hint).assertDoesNotExist()
+        compose.onNodeWithText(album.name).performClick()
+        assertEquals(album.id, selected)
     }
 
     @Test fun failedAlbumCreationKeepsNameAndAllowsRetryAfterPendingSave() {

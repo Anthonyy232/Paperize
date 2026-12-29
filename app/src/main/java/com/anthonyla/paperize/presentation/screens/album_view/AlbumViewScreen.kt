@@ -169,6 +169,7 @@ fun AlbumViewScreen(
     if (showSortSheet) {
         SortBottomSheet(
             selectedOption = sortOption,
+            hint = if (folders.isNotEmpty()) stringResource(R.string.sort_folders_hint) else null,
             onSortSelected = { viewModel.sortOption.value = it },
             onDismiss = { showSortSheet = false }
         )

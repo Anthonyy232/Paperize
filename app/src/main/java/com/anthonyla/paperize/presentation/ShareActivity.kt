@@ -7,10 +7,12 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.IntentCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -20,6 +22,7 @@ import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.data.source.SharedImages
 import com.anthonyla.paperize.data.source.importAuthority
+import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -31,6 +34,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -54,14 +58,11 @@ class ShareActivity : ComponentActivity() {
                         model.cancelImport()
                         finish()
                     }
-                    else -> model.albums.collectAsStateWithLifecycle(null).value?.let {
-                        AlbumSelectionBottomSheet(
-                            albums = it,
-                            selectedAlbumId = null,
-                            onAlbumSelect = { album -> model.importInto(album.id, sources) },
-                            onDismiss = ::finish
-                        )
-                    }
+                    else -> ShareAlbumPicker(
+                        albums = model.albums,
+                        onSelect = { model.importInto(it, sources) },
+                        onDismiss = ::finish
+                    )
                 }
             }
         }
@@ -71,6 +72,22 @@ class ShareActivity : ComponentActivity() {
         Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
         finish()
     }
+}
+
+@Composable
+internal fun ShareAlbumPicker(
+    albums: Flow<List<AlbumSummary>>,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val loaded = albums.collectAsStateWithLifecycle(null).value ?: return
+    AlbumSelectionBottomSheet(
+        albums = loaded,
+        selectedAlbumId = null,
+        emptyMessage = stringResource(R.string.share_no_albums_hint),
+        onAlbumSelect = { onSelect(it.id) },
+        onDismiss = onDismiss
+    )
 }
 
 @HiltViewModel

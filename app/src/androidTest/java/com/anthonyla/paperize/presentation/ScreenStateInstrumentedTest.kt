@@ -4,8 +4,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -361,6 +364,26 @@ class ScreenStateInstrumentedTest {
                 }
             }
         }
+    }
+
+    @Test fun folderOnlyAlbumExplainsDateModifiedAndKeepsTheSelection() = withAlbumView { albums, _ ->
+        val sort = compose.onNodeWithContentDescription(context.getString(R.string.sort))
+        sort.performClick()
+        node(R.string.sort_folders_hint).assertDoesNotExist()
+        node(R.string.sort_date_modified_desc).performScrollTo().performClick()
+
+        runBlocking {
+            albums.addFolderToAlbum(testFolder("folder", "album").copy(name = "Mountains")) { _, _ -> }
+        }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Mountains")).fetchSemanticsNodes().isNotEmpty() }
+        sort.performClick()
+        listOf(
+            R.string.sort_name_asc, R.string.sort_name_desc,
+            R.string.sort_date_added_asc, R.string.sort_date_added_desc,
+            R.string.sort_date_modified_asc, R.string.sort_date_modified_desc
+        ).forEach { node(it).assertHasClickAction().assertIsEnabled() }
+        node(R.string.sort_date_modified_desc).assertIsSelected()
+        node(R.string.sort_folders_hint).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun selectingAllIncludesUnloadedDirectImagesAndSkipsNestedOnes() = withAlbumView { albums, viewModel ->

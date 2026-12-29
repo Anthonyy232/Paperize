@@ -45,7 +45,8 @@ fun AlbumSelectionBottomSheet(
     albums: List<AlbumSummary>,
     selectedAlbumId: String?,
     onAlbumSelect: (AlbumSummary) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    emptyMessage: String = stringResource(R.string.no_albums_found)
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
@@ -81,7 +82,7 @@ fun AlbumSelectionBottomSheet(
             if (albums.isEmpty()) {
                 Spacer(modifier = Modifier.height(AppSpacing.extraLarge))
                 Text(
-                    text = stringResource(R.string.no_albums_found),
+                    text = emptyMessage,
                     modifier = Modifier
                         .padding(AppSpacing.extraLarge)
                         .align(Alignment.CenterHorizontally),

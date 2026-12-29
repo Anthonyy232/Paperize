@@ -46,7 +46,8 @@ fun SortBottomSheet(
     selectedOption: SortOption?,
     onSortSelected: (SortOption) -> Unit,
     onDismiss: () -> Unit,
-    onReset: (() -> Unit)? = null
+    onReset: (() -> Unit)? = null,
+    hint: String? = null
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -102,6 +103,14 @@ fun SortBottomSheet(
                             onDismiss()
                         }
                     )
+                )
+            }
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = AppSpacing.large, vertical = AppSpacing.medium)
                 )
             }
             Spacer(modifier = Modifier.height(AppSpacing.medium))
