@@ -16,10 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.EFFECT_PERCENTAGES
 import com.anthonyla.paperize.presentation.common.components.SettingSwitchRow
-import com.anthonyla.paperize.presentation.common.components.SettingText
 import com.anthonyla.paperize.presentation.common.components.SettingsRow
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import kotlin.math.roundToInt
@@ -27,65 +25,32 @@ import kotlin.math.roundToInt
 internal val SLIDER_EFFECT_STEPS = EFFECT_PERCENTAGES.count() - 2
 
 @Composable
-fun SettingSwitchWithSlider(
+internal fun SettingSwitchWithSlider(
     @StringRes title: Int,
     @StringRes description: Int,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    bothEnabled: Boolean,
     percentage: Int,
-    onPercentageChange: (Int) -> Unit,
-    homeChecked: Boolean = checked,
-    lockChecked: Boolean = checked,
-    onHomeCheckedChange: (Boolean) -> Unit = onCheckedChange,
-    onLockCheckedChange: (Boolean) -> Unit = onCheckedChange,
-    homePercentage: Int = percentage,
-    lockPercentage: Int = percentage,
-    onHomePercentageChange: (Int) -> Unit = onPercentageChange,
-    onLockPercentageChange: (Int) -> Unit = onPercentageChange
+    onPercentageChange: (Int) -> Unit
 ) {
     SettingsRow(
         contentModifier = Modifier.animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
     ) {
-        if (bothEnabled) {
-            SettingText(title = stringResource(title), description = stringResource(description))
-
-            ScreenEffectControl(
-                label = R.string.home,
-                checked = homeChecked,
-                onCheckedChange = onHomeCheckedChange,
-                value = homePercentage,
-                onValueChange = onHomePercentageChange
-            )
-            ScreenEffectControl(
-                label = R.string.lock,
-                checked = lockChecked,
-                onCheckedChange = onLockCheckedChange,
-                value = lockPercentage,
-                onValueChange = onLockPercentageChange
-            )
-        } else {
-            SettingSwitchRow(
-                title = stringResource(title),
-                description = if (checked) null else stringResource(description),
-                checked = checked,
-                onCheckedChange = onCheckedChange
-            )
-
-            if (checked) {
-                PercentageSlider(
-                    label = description,
-                    value = percentage,
-                    onValueChange = onPercentageChange
-                )
-            }
+        SettingSwitchRow(
+            title = stringResource(title),
+            description = if (checked) null else stringResource(description),
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+        if (checked) {
+            PercentageSlider(label = description, value = percentage, onValueChange = onPercentageChange)
         }
     }
 }
 
 @Composable
-private fun ScreenEffectControl(
+internal fun ScreenEffectControl(
     @StringRes label: Int,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,

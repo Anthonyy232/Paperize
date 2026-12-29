@@ -1,6 +1,7 @@
 package com.anthonyla.paperize.presentation.screens.wallpaper
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.AlbumSelectionBottomSheet
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.CurrentWallpaperPreview
+import com.anthonyla.paperize.presentation.screens.wallpaper.components.ScreenEffectControl
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.SettingSwitchWithSlider
 import com.anthonyla.paperize.presentation.screens.wallpaper.components.TimeIntervalPicker
 
@@ -305,31 +307,18 @@ fun WallpaperScreen(
 
         SettingsGroup(title = stringResource(R.string.visual_effects)) {
             visibleEffects.forEach { effect ->
-                SettingSwitchWithSlider(
-                    title = effect.title,
-                    description = effect.description,
-                    checked = effect.enabled(primaryEffects),
-                    onCheckedChange = { enabled -> updateEffects { effect.withEnabled(it, enabled) } },
-                    homeChecked = effect.enabled(scheduleSettings.homeEffects),
-                    lockChecked = effect.enabled(scheduleSettings.lockEffects),
-                    onHomeCheckedChange = { enabled ->
-                        onUpdateScheduleSettings { it.copy(homeEffects = effect.withEnabled(it.homeEffects, enabled)) }
-                    },
-                    onLockCheckedChange = { enabled ->
-                        onUpdateScheduleSettings { it.copy(lockEffects = effect.withEnabled(it.lockEffects, enabled)) }
-                    },
-                    bothEnabled = bothEnabled,
-                    percentage = effect.percentage(primaryEffects),
-                    onPercentageChange = { percentage -> updateEffects { effect.withPercentage(it, percentage) } },
-                    homePercentage = effect.percentage(scheduleSettings.homeEffects),
-                    lockPercentage = effect.percentage(scheduleSettings.lockEffects),
-                    onHomePercentageChange = { percentage ->
-                        onUpdateScheduleSettings { it.copy(homeEffects = effect.withPercentage(it.homeEffects, percentage)) }
-                    },
-                    onLockPercentageChange = { percentage ->
-                        onUpdateScheduleSettings { it.copy(lockEffects = effect.withPercentage(it.lockEffects, percentage)) }
-                    }
-                )
+                if (bothEnabled) {
+                    PairedEffectSetting(effect, scheduleSettings, onUpdateScheduleSettings)
+                } else {
+                    SettingSwitchWithSlider(
+                        title = effect.title,
+                        description = effect.description,
+                        checked = effect.enabled(primaryEffects),
+                        onCheckedChange = { enabled -> updateEffects { effect.withEnabled(it, enabled) } },
+                        percentage = effect.percentage(primaryEffects),
+                        onPercentageChange = { percentage -> updateEffects { effect.withPercentage(it, percentage) } }
+                    )
+                }
             }
             SettingSwitchItem(
                 title = stringResource(R.string.adaptive_brightness),
@@ -365,7 +354,6 @@ fun WallpaperScreen(
                     onCheckedChange = { enabled ->
                         onUpdateScheduleSettings { it.copy(liveParallax = enabled) }
                     },
-                    bothEnabled = false,
                     percentage = scheduleSettings.liveParallaxIntensity,
                     onPercentageChange = { percentage ->
                         onUpdateScheduleSettings { it.copy(liveParallaxIntensity = percentage) }
@@ -467,6 +455,34 @@ private fun AlbumSelector(albumId: String?, albums: List<AlbumSummary>, label: S
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun PairedEffectSetting(
+    effect: ImageEffect,
+    settings: ScheduleSettings,
+    onUpdate: ((ScheduleSettings) -> ScheduleSettings) -> Unit
+) {
+    SettingsRow(
+        contentModifier = Modifier.animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
+    ) {
+        SettingText(title = stringResource(effect.title), description = stringResource(effect.description))
+        ScreenEffectControl(
+            label = R.string.home,
+            checked = effect.enabled(settings.homeEffects),
+            onCheckedChange = { enabled -> onUpdate { it.copy(homeEffects = effect.withEnabled(it.homeEffects, enabled)) } },
+            value = effect.percentage(settings.homeEffects),
+            onValueChange = { value -> onUpdate { it.copy(homeEffects = effect.withPercentage(it.homeEffects, value)) } }
+        )
+        ScreenEffectControl(
+            label = R.string.lock,
+            checked = effect.enabled(settings.lockEffects),
+            onCheckedChange = { enabled -> onUpdate { it.copy(lockEffects = effect.withEnabled(it.lockEffects, enabled)) } },
+            value = effect.percentage(settings.lockEffects),
+            onValueChange = { value -> onUpdate { it.copy(lockEffects = effect.withPercentage(it.lockEffects, value)) } }
+        )
     }
 }
 

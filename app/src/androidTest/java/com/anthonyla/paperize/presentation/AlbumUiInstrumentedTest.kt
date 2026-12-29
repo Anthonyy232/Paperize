@@ -167,6 +167,20 @@ class AlbumUiInstrumentedTest {
         }
     }
 
+    @Test fun liveParallaxEditsLeaveImageEffectsAlone() {
+        val original = ScheduleSettings(
+            liveEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
+            liveParallax = true,
+            liveParallaxIntensity = 65
+        )
+        val settings = mutableStateOf(original)
+        showWallpaperScreen({ settings.value }, { settings.value = it(settings.value) }, { WallpaperMode.LIVE })
+
+        slide(1, 25f)
+
+        compose.runOnIdle { assertEquals(original.copy(liveParallaxIntensity = 25), settings.value) }
+    }
+
     @Test fun effectSliderCommitsOnReleaseAndFollowsOutsideChanges() {
         val settings = mutableStateOf(ScheduleSettings(
             homeEnabled = true, homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45)
@@ -191,15 +205,21 @@ class AlbumUiInstrumentedTest {
         slider().assertRangeInfoEquals(ProgressBarRangeInfo(70f, 0f..100f, SLIDER_EFFECT_STEPS))
     }
 
-    @Test fun sliderEditSurvivesAnOutsideChangeAndAnotherEdit() {
-        var store = ScheduleSettings(homeEnabled = true, homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45))
-        val shown = store
+    @Test fun pairedSliderEditsPreserveChangesMadeSinceTheLastRender() {
+        val shown = ScheduleSettings(
+            homeEnabled = true, lockEnabled = true,
+            homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
+            lockEffects = WallpaperEffects(enableBlur = true, blurPercentage = 65)
+        )
+        var store = shown
         showWallpaperScreen({ shown }, { store = it(store) })
         slide(0, 20f)
         compose.runOnIdle { store = store.copy(enableChanger = true) }
+        slide(1, 35f)
         compose.onNodeWithText(context.getString(R.string.shuffle)).performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(20, store.homeEffects.blurPercentage)
+            assertEquals(35, store.lockEffects.blurPercentage)
             assertTrue(store.shuffleEnabled)
             assertTrue(store.enableChanger)
         }
