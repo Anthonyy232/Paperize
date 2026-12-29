@@ -86,7 +86,10 @@ for link in Page(text).links + re.findall(r"\]\(([^)\s]+)\)", text):
     check_link(readme, link, readme.parent)
 
 image = site / "img/social.png"
-header = image.read_bytes()[:24] if image.is_file() else b""
+header = b""
+if image.is_file():
+    with image.open("rb") as stream:
+        header = stream.read(24)
 if not header.startswith(b"\x89PNG\r\n\x1a\n") or header[16:24] != struct.pack(">II", 1280, 640):
     errors.append("Expected a 1280x640 PNG at site/img/social.png")
 
