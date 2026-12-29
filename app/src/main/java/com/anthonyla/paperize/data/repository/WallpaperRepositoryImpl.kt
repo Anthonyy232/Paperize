@@ -2,8 +2,10 @@ package com.anthonyla.paperize.data.repository
 
 import androidx.room.withTransaction
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.dao.otherScreen
+import com.anthonyla.paperize.data.database.entities.DisplayedWallpaper
 import com.anthonyla.paperize.data.database.entities.OrderedQueuePosition
 import com.anthonyla.paperize.data.database.entities.QueuePolicy
 import com.anthonyla.paperize.data.database.entities.WallpaperCurrentEntity
@@ -74,8 +76,14 @@ class WallpaperRepositoryImpl @Inject constructor(
         if (previous == null && database.albumDao().getAlbumById(albumId) == null) return@withTransaction null
         if (previous != order.key) {
             resetQueue(albumId, screenType, order)
-            if (order != PlaybackOrder.Shuffle) {
+            if (order !is PlaybackOrder.Shuffled) {
                 wallpaperCurrentDao.currentId(albumId, screenType)?.let { resumeAfter(albumId, screenType, it, order) }
+            }
+        }
+        if (order == PlaybackOrder.SingleScreenShuffle && specificId == null) {
+            val other = screenType.otherScreen
+            if (other != null && wallpaperQueueDao.policy(albumId, other) == order.key) {
+                invalidateQueue(albumId, other)
             }
         }
         if (specificId != null) {
@@ -89,6 +97,7 @@ class WallpaperRepositoryImpl @Inject constructor(
                     albumId, screenType, wallpaperQueueDao.getNextOrderedWallpaper(albumId, screenType), specificId
                 )
                 PlaybackOrder.Shuffle -> fillShuffledQueue(albumId, screenType)
+                PlaybackOrder.SingleScreenShuffle -> wallpaperQueueDao.fillShuffledQueue(albumId, screenType)
                 is PlaybackOrder.Sorted -> fillSortedQueue(albumId, screenType, order.option)
             }
             queued = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: return@withTransaction null
@@ -157,20 +166,22 @@ class WallpaperRepositoryImpl @Inject constructor(
         screenType: ScreenType,
         wallpaperId: String,
         order: PlaybackOrder,
-        frame: WallpaperFrame?
+        frame: WallpaperFrame?,
+        advanceHome: Boolean
     ) {
         database.withTransaction {
-            require(order != PlaybackOrder.Shuffle)
+            require(order !is PlaybackOrder.Shuffled)
             val picked = wallpaperDao.getWallpaperById(wallpaperId)?.takeIf { it.albumId == albumId }
             if (picked != null) {
                 if (frame != null) setFrame(wallpaperId, frame)
                 setCurrentWallpaper(albumId, screenType, wallpaperId)
+                if (advanceHome) {
+                    wallpaperCurrentDao.upsertCurrentWallpaper(WallpaperCurrentEntity(albumId, ScreenType.HOME, wallpaperId))
+                    invalidateQueue(albumId, ScreenType.HOME)
+                }
             }
             if (order is PlaybackOrder.Sorted) {
-                if (wallpaperQueueDao.policy(albumId, screenType) != null) {
-                    clearScreenQueue(albumId, screenType)
-                    wallpaperQueueDao.clearPolicy(albumId, screenType)
-                }
+                if (wallpaperQueueDao.policy(albumId, screenType) != null) invalidateQueue(albumId, screenType)
             } else {
                 resetQueue(albumId, screenType, order)
                 wallpaperQueueDao.startOrderedQueue(picked?.position(screenType) ?: OrderedQueuePosition(albumId, screenType))
@@ -181,13 +192,18 @@ class WallpaperRepositoryImpl @Inject constructor(
     private val PlaybackOrder.key: String
         get() = when (this) {
             PlaybackOrder.Album -> "ALBUM"
-            PlaybackOrder.Shuffle -> "SHUFFLE"
+            is PlaybackOrder.Shuffled -> "SHUFFLE"
             is PlaybackOrder.Sorted -> option.name
         }
 
     private suspend fun resetQueue(albumId: String, screen: ScreenType, order: PlaybackOrder) {
         clearScreenQueue(albumId, screen)
         wallpaperQueueDao.savePolicy(QueuePolicy(albumId, screen, order.key))
+    }
+
+    private suspend fun invalidateQueue(albumId: String, screen: ScreenType) {
+        clearScreenQueue(albumId, screen)
+        wallpaperQueueDao.clearPolicy(albumId, screen)
     }
 
     private suspend fun clearScreenQueue(albumId: String, screen: ScreenType) {
@@ -215,9 +231,15 @@ class WallpaperRepositoryImpl @Inject constructor(
     override fun getCurrentWallpaperFlow(albumId: String, screenType: ScreenType): Flow<Wallpaper?> =
         wallpaperCurrentDao.getCurrentWallpaperFlow(albumId, screenType).map { it?.toDomainModel() }
 
+    override fun displayedWallpaper(screen: StaticScreen): Flow<Wallpaper?> =
+        wallpaperCurrentDao.displayedWallpaper(screen.screenType).map { it?.toDomainModel() }
+
     override suspend fun setCurrentWallpaper(albumId: String, screenType: ScreenType, wallpaperId: String) {
-        wallpaperCurrentDao.upsertCurrentWallpaper(
-            WallpaperCurrentEntity(albumId = albumId, screenType = screenType, wallpaperId = wallpaperId)
-        )
+        database.withTransaction {
+            wallpaperCurrentDao.upsertCurrentWallpaper(WallpaperCurrentEntity(albumId, screenType, wallpaperId))
+            if (screenType == ScreenType.HOME || screenType == ScreenType.LOCK) {
+                wallpaperCurrentDao.setDisplayedWallpaper(DisplayedWallpaper(screenType, wallpaperId))
+            }
+        }
     }
 }

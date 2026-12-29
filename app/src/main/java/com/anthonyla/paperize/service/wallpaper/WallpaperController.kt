@@ -20,6 +20,7 @@ import java.io.IOException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 data class WallpaperChangeOutcome(
@@ -108,10 +109,13 @@ class WallpaperController internal constructor(
         }
         val selected = newFrame?.let(wallpaper::withFrame) ?: wallpaper
         val targets = if (settings.canShareDecode()) listOf(screens) else screens.map(::listOf)
+        val order = settings.staticPlaybackOrder(selected.albumId)
+        val advanceHome = screen == ScreenType.LOCK && settings.homeAlbumId == selected.albumId &&
+            ScreenType.BOTH in settings.activeScreens(WallpaperMode.STATIC)
         val outcome = attemptEach(targets) { target ->
             val bitmap = renderOrThrow(selected, target.first(), settings)
             applyBitmap(bitmap, target, settings) {
-                prepare.completeSpecific(selected.albumId, it, selected.id, settings.playbackOrder, startSequenceHere)
+                prepare.completeSpecific(selected.albumId, it, selected.id, order, startSequenceHere, advanceHome)
             }
         }
         if (newFrame == null || !outcome.changed || outcome.failed) return outcome
@@ -127,7 +131,7 @@ class WallpaperController internal constructor(
     suspend fun reapply(screen: ScreenType, settings: ScheduleSettings): WallpaperChangeOutcome {
         val screens = screen.staticScreens
         val current = screens.associateWith { target ->
-            runCatchingCancellable { settings.albumId(target.screenType)?.let { prepare.current(it, target.screenType) } }
+            runCatchingCancellable { wallpapers.displayedWallpaper(target).first() }
         }
         val home = current[StaticScreen.HOME]?.getOrNull()
         val shared = home != null && home == current[StaticScreen.LOCK]?.getOrNull() && settings.canShareDecode()

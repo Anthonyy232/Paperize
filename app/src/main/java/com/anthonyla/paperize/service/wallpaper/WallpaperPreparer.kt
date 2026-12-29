@@ -23,12 +23,14 @@ class WallpaperPreparer @Inject constructor(
     private val wallpaperRepository: WallpaperRepository,
     private val renderer: WallpaperRenderer
 ) {
-    suspend operator fun invoke(albumId: String, screen: StaticScreen, settings: ScheduleSettings): PreparedWallpaper =
-        dequeueReadable(albumId, screen.screenType, settings.playbackOrder) { candidate ->
+    suspend operator fun invoke(albumId: String, screen: StaticScreen, settings: ScheduleSettings): PreparedWallpaper {
+        val order = settings.staticPlaybackOrder(albumId)
+        return dequeueReadable(albumId, screen.screenType, order) { candidate ->
             render(candidate, screen, settings)?.let { bitmap ->
-                PreparedWallpaper(bitmap, candidate, screen, settings.playbackOrder)
+                PreparedWallpaper(bitmap, candidate, screen, order)
             }
         } ?: error("No readable wallpaper in album $albumId")
+    }
 
     suspend fun render(wallpaper: Wallpaper, screen: StaticScreen, settings: ScheduleSettings): Bitmap? =
         runCatchingCancellable { renderer.render(wallpaper, screen, settings) }
@@ -47,9 +49,6 @@ class WallpaperPreparer @Inject constructor(
         open: suspend (Wallpaper) -> T?
     ): T? {
         val dequeued = mutableListOf<Wallpaper>()
-        suspend fun restoreAll() = withContext(NonCancellable) {
-            dequeued.asReversed().forEach { restoreToQueueFront(albumId, screenType, it.id, order) }
-        }
         try {
             repeat(MAX_WALLPAPER_LOAD_RETRIES) {
                 currentCoroutineContext().ensureActive()
@@ -58,17 +57,19 @@ class WallpaperPreparer @Inject constructor(
                 dequeued += candidate
                 open(candidate)?.let { return it }
             }
+            currentCoroutineContext().ensureActive()
+            return null
         } catch (e: Exception) {
-            restoreAll()
+            withContext(NonCancellable) {
+                dequeued.asReversed().forEach { restoreToQueueFront(albumId, screenType, it.id, order) }
+            }
             throw e
         }
-        restoreAll()
-        return null
     }
 
     suspend fun complete(prepared: PreparedWallpaper, screen: StaticScreen) {
         val wallpaper = prepared.wallpaper
-        if (screen == prepared.screen && prepared.order != PlaybackOrder.Shuffle) {
+        if (screen == prepared.screen && prepared.order !is PlaybackOrder.Shuffled) {
             recordCurrent(wallpaper.albumId, screen.screenType, wallpaper.id)
         } else {
             completeSpecific(wallpaper.albumId, screen, wallpaper.id, prepared.order, startSequenceHere = true)
@@ -85,10 +86,13 @@ class WallpaperPreparer @Inject constructor(
         screen: StaticScreen,
         wallpaperId: String,
         order: PlaybackOrder,
-        startSequenceHere: Boolean = false
+        startSequenceHere: Boolean = false,
+        advanceHome: Boolean = false
     ) {
         runCatchingCancellable {
-            wallpaperRepository.recordSelection(albumId, screen.screenType, wallpaperId, order, startSequenceHere)
+            wallpaperRepository.recordSelection(
+                albumId, screen.screenType, wallpaperId, order, startSequenceHere, advanceHome = advanceHome
+            )
         }.onFailure { Log.w(TAG, "Could not record the applied wallpaper and update its queue", it) }
     }
 

@@ -1,6 +1,7 @@
 package com.anthonyla.paperize.domain.repository
 
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.WallpaperFrame
@@ -37,10 +38,13 @@ interface WallpaperRepository {
         screenType: ScreenType,
         wallpaperId: String,
         order: PlaybackOrder = PlaybackOrder.Album,
-        frame: WallpaperFrame? = null
+        frame: WallpaperFrame? = null,
+        advanceHome: Boolean = false
     )
 
     suspend fun sampleWallpaper(albumId: String, offset: Int): Wallpaper?
+
+    fun displayedWallpaper(screen: StaticScreen): Flow<Wallpaper?>
 
     fun getCurrentWallpaperFlow(albumId: String, screenType: ScreenType): Flow<Wallpaper?>
 
@@ -53,10 +57,11 @@ suspend fun WallpaperRepository.recordSelection(
     wallpaperId: String,
     order: PlaybackOrder,
     startSequenceHere: Boolean,
-    frame: WallpaperFrame? = null
+    frame: WallpaperFrame? = null,
+    advanceHome: Boolean = false
 ) {
-    if (startSequenceHere && order != PlaybackOrder.Shuffle) {
-        startSequenceAfter(albumId, screen, wallpaperId, order, frame)
+    if (startSequenceHere && order !is PlaybackOrder.Shuffled) {
+        startSequenceAfter(albumId, screen, wallpaperId, order, frame, advanceHome)
     } else {
         recordAppliedAndSkip(albumId, screen, wallpaperId, order, frame)
     }

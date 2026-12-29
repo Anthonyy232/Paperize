@@ -2,12 +2,16 @@ package com.anthonyla.paperize.data.repository
 
 import androidx.room.withTransaction
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.dao.WallpaperDao
 import com.anthonyla.paperize.data.database.dao.WallpaperQueueDao
 import com.anthonyla.paperize.data.database.entities.OrderedQueuePosition
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.domain.model.PlaybackOrder
+import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.service.wallpaper.WallpaperPreparer
+import com.anthonyla.paperize.service.wallpaper.WallpaperRenderer
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -47,6 +51,31 @@ class WallpaperRepositoryImplTest {
     }
 
     @After fun tearDown() = unmockkAll()
+
+    @Test fun singleScreenShuffleUsesAFreshOrderAndSkipsTheLastAppliedImage() = runTest {
+        val settings = ScheduleSettings(
+            shuffleEnabled = true, homeEnabled = true, homeAlbumId = "album",
+            lockEnabled = true, lockAlbumId = "other"
+        )
+        val renderer = mockk<WallpaperRenderer>()
+        coEvery { renderer.render(any(), StaticScreen.HOME, settings) } returns mockk()
+        val preparer = WallpaperPreparer(WallpaperRepositoryImpl(database), renderer)
+        coEvery { queueDao.policy("album", ScreenType.HOME) } returns "SHUFFLE"
+        coEvery { queueDao.policy("album", ScreenType.LOCK) } returns null
+        queue += listOf("a", "b", "c", "d")
+        coEvery { queueDao.fillShuffledQueue("album", ScreenType.HOME) } answers {
+            queue += listOf("c", "d", "b", "a")
+        }
+
+        suspend fun change(): String {
+            val prepared = preparer("album", StaticScreen.HOME, settings)
+            preparer.complete(prepared, StaticScreen.HOME)
+            return prepared.wallpaper.id
+        }
+
+        assertEquals(listOf("a", "b", "c", "d"), List(4) { change() })
+        assertEquals(listOf("c", "b", "a"), List(3) { change() })
+    }
 
     @Test fun dequeueContinuesFromTheHeadAndRefillsOnlyAfterTheLastItem() = runTest {
         queue += listOf("c", "b")

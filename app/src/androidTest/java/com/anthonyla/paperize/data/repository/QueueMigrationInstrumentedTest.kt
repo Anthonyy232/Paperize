@@ -7,12 +7,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anthonyla.paperize.core.ScreenType.HOME
 import com.anthonyla.paperize.core.ScreenType.LOCK
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.domain.model.frame
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -64,5 +66,20 @@ class QueueMigrationInstrumentedTest {
         assertEquals(WallpaperFrame(0.25f), repository.getWallpaperById("b")?.frame)
         val order = PlaybackOrder.Sorted(SortOption.NAME_ASC)
         assertEquals("c", repository.getAndDequeueWallpaper("album", HOME, order)?.id)
+    }
+
+    @Test fun versionFourKeepsTheLastAppliedImagePerScreenAcrossAlbums() = runBlocking {
+        migration.createDatabase(name, 4).use { old ->
+            for (id in listOf("a", "b")) {
+                old.execSQL("INSERT INTO albums VALUES ('$id', '$id', NULL, 0)")
+                old.execSQL("INSERT INTO wallpapers VALUES ('$id', '$id', NULL, '$id', '$id', 0, 0, 0, 0.5, 0.5, 1, 0)")
+            }
+            old.execSQL("INSERT INTO wallpaper_current VALUES ('a', 'HOME', 'a'), ('b', 'HOME', 'b'), ('b', 'LOCK', 'b')")
+            old.execSQL("INSERT OR REPLACE INTO wallpaper_current VALUES ('a', 'HOME', 'a')")
+        }
+        val repository = WallpaperRepositoryImpl(db)
+        assertEquals("a", repository.displayedWallpaper(StaticScreen.HOME).first()?.id)
+        assertEquals("b", repository.displayedWallpaper(StaticScreen.LOCK).first()?.id)
+        assertEquals("b", db.wallpaperCurrentDao().currentId("b", HOME))
     }
 }

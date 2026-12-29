@@ -2,6 +2,7 @@ package com.anthonyla.paperize.presentation.screens.home
 
 import android.util.Log
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
@@ -62,6 +63,7 @@ class HomeViewModelTest {
         every { settings.getScheduleSettingsFlow() } returns stored
         every { settings.getWallpaperModeFlow() } returns mode
         every { wallpapers.getCurrentWallpaperFlow(any(), any()) } returns flowOf(null)
+        every { wallpapers.displayedWallpaper(any()) } returns flowOf(null)
         viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions, imports)
         viewModelRule.store.put("home", viewModel)
     }
@@ -101,39 +103,124 @@ class HomeViewModelTest {
         }
     }
 
-    @Test fun `effect edits do not restart preview subscriptions but album changes do`() = runTest {
+    @Test fun `a manual pick remains visible across effect and scheduled album changes until replaced`() = runTest {
+        val shown = MutableStateFlow<Wallpaper?>(testWallpaper("initial", "old"))
+        every { wallpapers.displayedWallpaper(StaticScreen.HOME) } returns shown
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentHomeWallpaper.collect() }
+        runCurrent()
+        shown.value = testWallpaper("picked", "other")
         runCurrent()
         stored.value = stored.value.copy(homeEffects = stored.value.homeEffects.copy(blurPercentage = 60))
         runCurrent()
-        verify(exactly = 1) { wallpapers.getCurrentWallpaperFlow("old", ScreenType.HOME) }
-
         stored.value = stored.value.copy(homeAlbumId = "new")
         runCurrent()
-        verify(exactly = 1) { wallpapers.getCurrentWallpaperFlow("new", ScreenType.HOME) }
+        assertEquals("picked", viewModel.currentHomeWallpaper.value?.id)
+        verify(exactly = 1) { wallpapers.displayedWallpaper(StaticScreen.HOME) }
+
+        shown.value = testWallpaper("scheduled", "new")
+        runCurrent()
+        assertEquals("scheduled", viewModel.currentHomeWallpaper.value?.id)
     }
 
-    @Test fun `preview keeps the removed wallpaper until its replacement is applied`() = runTest {
-        val current = MutableStateFlow<Wallpaper?>(testWallpaper("shown", "old"))
-        every { wallpapers.getCurrentWallpaperFlow("old", ScreenType.HOME) } returns current
+    @Test fun `a manual pick without a schedule can be removed without requesting a replacement`() = runTest {
+        stored.value = ScheduleSettings()
+        val picked = testWallpaper("picked", "other")
+        val current = MutableStateFlow<Wallpaper?>(picked)
+        every { wallpapers.displayedWallpaper(StaticScreen.HOME) } returns current
+        coEvery { albums.removeWallpaper(picked.id) } returns picked
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentHomeWallpaper.collect() }
+        runCurrent()
+        assertEquals(picked, viewModel.currentHomeWallpaper.value)
+        viewModel.removeCurrentWallpaper(picked, WallpaperMode.STATIC)
+        advanceUntilIdle()
+        current.value = null
+        runCurrent()
+        assertEquals(picked, viewModel.removedWallpaper.value)
+        assertEquals(null, viewModel.currentHomeWallpaper.value)
+        verify(exactly = 0) { actions.change(any()) }
+    }
+
+    @Test fun `preview keeps an explicitly removed wallpaper until its replacement is applied`() = runTest {
+        val shown = testWallpaper("shown", "old")
+        val current = MutableStateFlow<Wallpaper?>(shown)
+        val removal = CompletableDeferred<Wallpaper>()
+        coEvery { albums.removeWallpaper(shown.id) } coAnswers { removal.await() }
+        every { wallpapers.displayedWallpaper(StaticScreen.HOME) } returns current
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentHomeWallpaper.collect() }
         runCurrent()
 
+        viewModel.removeCurrentWallpaper(shown, WallpaperMode.STATIC)
+        runCurrent()
         current.value = null
         runCurrent()
-        assertEquals("shown", viewModel.currentHomeWallpaper.value?.id)
+        assertEquals(shown, viewModel.currentHomeWallpaper.value)
+        removal.complete(shown)
+        advanceUntilIdle()
+        verify(exactly = 1) { actions.change(ScreenType.HOME) }
+        assertEquals(shown, viewModel.currentHomeWallpaper.value)
 
         current.value = testWallpaper("next", "old")
         runCurrent()
         assertEquals("next", viewModel.currentHomeWallpaper.value?.id)
     }
 
+    @Test fun `deleting the manual source elsewhere clears its preview even with a scheduled album`() = runTest {
+        val shown = testWallpaper("shown", "manual")
+        val current = MutableStateFlow<Wallpaper?>(shown)
+        every { wallpapers.displayedWallpaper(StaticScreen.HOME) } returns current
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentHomeWallpaper.collect() }
+        runCurrent()
+        assertEquals(shown, viewModel.currentHomeWallpaper.value)
+
+        current.value = null
+        runCurrent()
+        assertEquals(null, viewModel.currentHomeWallpaper.value)
+        viewModel.removeCurrentWallpaper(shown, WallpaperMode.STATIC)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { albums.removeWallpaper(any()) }
+    }
+
+    @Test fun `overlapping removals each request a replacement after their image disappears`() = runTest {
+        stored.value = stored.value.copy(lockEnabled = true, lockAlbumId = "other")
+        val home = testWallpaper("home", "old")
+        val lock = testWallpaper("lock", "other")
+        val homeCurrent = MutableStateFlow<Wallpaper?>(home)
+        val lockCurrent = MutableStateFlow<Wallpaper?>(lock)
+        val homeRemoval = CompletableDeferred<Wallpaper>()
+        val lockRemoval = CompletableDeferred<Wallpaper>()
+        every { wallpapers.displayedWallpaper(StaticScreen.HOME) } returns homeCurrent
+        every { wallpapers.displayedWallpaper(StaticScreen.LOCK) } returns lockCurrent
+        coEvery { albums.removeWallpaper(home.id) } coAnswers { homeRemoval.await() }
+        coEvery { albums.removeWallpaper(lock.id) } coAnswers { lockRemoval.await() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentHomeWallpaper.collect() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentLockWallpaper.collect() }
+        runCurrent()
+
+        viewModel.removeCurrentWallpaper(home, WallpaperMode.STATIC)
+        viewModel.removeCurrentWallpaper(lock, WallpaperMode.STATIC)
+        runCurrent()
+        homeCurrent.value = null
+        runCurrent()
+        homeRemoval.complete(home)
+        runCurrent()
+        viewModel.dismissRemovedWallpaper()
+        lockCurrent.value = null
+        runCurrent()
+        lockRemoval.complete(lock)
+        advanceUntilIdle()
+
+        verifySequence {
+            actions.change(ScreenType.HOME)
+            actions.change(ScreenType.LOCK)
+        }
+    }
+
     @Test fun `removing a wallpaper replaces it only on the screens that show it`() = runTest {
         stored.value = stored.value.copy(lockEnabled = true, lockAlbumId = "old")
-        val shown = testWallpaper("shown", "old")
+        val shown = testWallpaper("shown", "manual")
         val lockCurrent = MutableStateFlow<Wallpaper?>(testWallpaper("other", "old"))
-        every { wallpapers.getCurrentWallpaperFlow("old", ScreenType.HOME) } returns flowOf(shown)
-        every { wallpapers.getCurrentWallpaperFlow("old", ScreenType.LOCK) } returns lockCurrent
+        every { wallpapers.displayedWallpaper(StaticScreen.HOME) } returns flowOf(shown)
+        every { wallpapers.displayedWallpaper(StaticScreen.LOCK) } returns lockCurrent
         coEvery { albums.removeWallpaper("shown") } returns shown
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentHomeWallpaper.collect() }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentLockWallpaper.collect() }

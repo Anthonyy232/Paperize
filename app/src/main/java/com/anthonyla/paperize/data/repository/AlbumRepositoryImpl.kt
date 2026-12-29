@@ -5,6 +5,7 @@ import androidx.collection.MutableScatterSet
 import androidx.room.RoomRawQuery
 import androidx.room.useReaderConnection
 import androidx.room.withTransaction
+import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.dao.insertBatches
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
@@ -160,11 +161,11 @@ class AlbumRepositoryImpl @Inject constructor(
                     val context = currentCoroutineContext()
                     val candidates = MutableIntObjectMap<String>(uris.size)
                     for (uri in uris) candidates[uri.hashCode()] = uri
-                    val comparison = UriComparison()
+                    val comparison = CursorTextComparison()
                     while (cursor.moveToNext()) {
                         context.ensureActive()
                         val candidate = candidates[cursor.getInt(1)] ?: continue
-                        pending.remove(if (comparison.matches(cursor, candidate)) candidate else cursor.getString(0))
+                        pending.remove(if (comparison.matches(cursor, 0, candidate)) candidate else cursor.getString(0))
                     }
                     return pending
                 }
@@ -271,22 +272,50 @@ class AlbumRepositoryImpl @Inject constructor(
         database.withTransaction {
             val albumId = folderDao.getFolderById(folderId)?.albumId ?: return@withTransaction
             val scan = FolderScan(completeScan)
-            val stale = scan.findMissing(wallpaperDao, albumId, folderId)
-            val forgotten = excludedDao.getExcludedUris(folderId).filterNot(scan::match)
-            forgotten.queryBatches().forEach { excludedDao.deleteExcludedUris(folderId, it) }
+            val stale = scan.reconcile(wallpaperDao, albumId, folderId)
+            deleteExclusions(folderId, excludedDao.getExcludedUris(folderId).filterNot(scan::matchExcluded))
             val removed = deleteImages(albumId, folderId, stale)
             val additions = scan.additions(albumId, folderId)
-            if (additions.isNotEmpty()) appendWallpapers(albumId, additions) { _, _ -> }
+            if (additions.isNotEmpty()) {
+                appendWallpapers(albumId, additions) { _, _ -> }
+            } else {
+                reorderPendingImages(albumId, scan)
+            }
             if (removed > 0 || additions.isNotEmpty()) refreshAlbum(albumId)
+        }
+    }
+
+    private suspend fun reorderPendingImages(albumId: String, scan: FolderScan) {
+        val affectedOrders = SortOption.entries.filter(scan::affects)
+        if (affectedOrders.isEmpty()) return
+        for (screen in ScreenType.entries) {
+            val policy = queueDao.policy(albumId, screen)
+            val order = affectedOrders.firstOrNull { it.name == policy } ?: continue
+            database.openHelper.writableDatabase.execSQL(
+                """
+                    INSERT OR REPLACE INTO wallpaper_queue (id, albumId, wallpaperId, screenType, queuePosition)
+                    SELECT q.id, q.albumId, q.wallpaperId, q.screenType, ROW_NUMBER() OVER (ORDER BY ${order.wallpaperOrder()})
+                    FROM wallpaper_queue q JOIN wallpapers w ON w.id = q.wallpaperId
+                    WHERE q.albumId = ? AND q.screenType = ?
+                """.trimIndent(),
+                arrayOf(albumId, screen.name)
+            )
         }
     }
 
     private suspend fun pruneMissingFolderImages(folderId: String) {
         val albumId = folderDao.getFolderById(folderId)?.albumId ?: return
-        val missing = getMissingImages(albumId, folderId)
+        val missing = confirmedMissing(wallpaperDao.getUrisInCollection(albumId, folderId))
+        val forgotten = confirmedMissing(excludedDao.getExcludedUris(folderId))
+        if (missing.isEmpty() && forgotten.isEmpty()) return
         database.withTransaction {
+            deleteExclusions(folderId, forgotten)
             if (deleteImages(albumId, folderId, missing) > 0) refreshAlbum(albumId)
         }
+    }
+
+    private suspend fun deleteExclusions(folderId: String, uris: List<String>) {
+        uris.queryBatches().forEach { excludedDao.deleteExcludedUris(folderId, it) }
     }
 
     private suspend fun appendWallpapers(
@@ -345,7 +374,7 @@ class AlbumRepositoryImpl @Inject constructor(
             currentCoroutineContext().ensureActive()
             folder.id.takeIf { documents.isMissing(folder.uri, isTree = true) }
         }
-        val missingImages = getMissingImages(albumId, null)
+        val missingImages = confirmedMissing(wallpaperDao.getUrisInCollection(albumId, null))
         if (missingFolders.isEmpty() && missingImages.isEmpty()) return
         database.withTransaction {
             val removed = deleteFolders(albumId, missingFolders) +
@@ -354,9 +383,9 @@ class AlbumRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun getMissingImages(albumId: String, folderId: String?): List<String> =
+    private suspend fun confirmedMissing(uris: List<String>): List<String> =
         withContext(Dispatchers.IO) {
-            wallpaperDao.getUrisInCollection(albumId, folderId).filter {
+            uris.filter {
                 currentCoroutineContext().ensureActive()
                 documents.isMissing(it)
             }

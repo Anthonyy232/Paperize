@@ -13,6 +13,7 @@ import com.anthonyla.paperize.data.database.dao.WallpaperCurrentDao
 import com.anthonyla.paperize.data.database.dao.WallpaperDao
 import com.anthonyla.paperize.data.database.dao.WallpaperQueueDao
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
+import com.anthonyla.paperize.data.database.entities.DisplayedWallpaper
 import com.anthonyla.paperize.data.database.entities.ExcludedWallpaperEntity
 import com.anthonyla.paperize.data.database.entities.FolderEntity
 import com.anthonyla.paperize.data.database.entities.OrderedQueuePosition
@@ -32,13 +33,15 @@ import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
         OrderedQueueSkip::class,
         QueuePolicy::class,
         WallpaperCurrentEntity::class,
+        DisplayedWallpaper::class,
         ExcludedWallpaperEntity::class
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 3, spec = LegacyQueueMigration::class),
         AutoMigration(from = 2, to = 3),
-        AutoMigration(from = 3, to = 4)
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5, spec = DisplayedWallpaperMigration::class)
     ]
 )
 abstract class PaperizeDatabase : RoomDatabase() {
@@ -58,6 +61,19 @@ class LegacyQueueMigration : AutoMigrationSpec {
             SELECT DISTINCT q.albumId, s.screen, 'SHUFFLE' FROM wallpaper_queue q
             JOIN (SELECT 'HOME' AS screen UNION ALL SELECT 'LOCK' UNION ALL SELECT 'LIVE') s
             ON q.screenType = s.screen OR (q.screenType = 'BOTH' AND s.screen != 'LIVE')
+        """)
+    }
+}
+
+class DisplayedWallpaperMigration : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        connection.execSQL("""
+            INSERT INTO displayed_wallpapers (screenType, wallpaperId)
+            SELECT screenType, wallpaperId FROM wallpaper_current
+            WHERE rowid IN (
+                SELECT MAX(rowid) FROM wallpaper_current
+                WHERE screenType IN ('HOME', 'LOCK') GROUP BY screenType
+            )
         """)
     }
 }

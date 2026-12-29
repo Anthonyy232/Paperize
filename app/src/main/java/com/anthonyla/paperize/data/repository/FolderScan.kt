@@ -4,6 +4,7 @@ import android.database.CharArrayBuffer
 import android.database.Cursor
 import android.os.Build
 import com.anthonyla.paperize.data.database.dao.WallpaperDao
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.source.SourceImage
 import java.util.Arrays
@@ -18,19 +19,28 @@ internal class FolderScan(images: List<SourceImage>) {
     private val sorted = if (images.hasSortedUniqueUris { it.uri }) images
         else images.associateByTo(sortedMapOf()) { it.uri }.values.toList()
     private val matched = BitSet(sorted.size)
-    private var next = 0
+    private var namesChanged = false
+    private var datesChanged = false
 
-    fun match(uri: String): Boolean {
-        val index = sorted.binarySearchBy(uri) { it.uri }
+    fun affects(order: SortOption) = when (order) {
+        SortOption.NAME_ASC, SortOption.NAME_DESC -> namesChanged
+        SortOption.DATE_MODIFIED_ASC, SortOption.DATE_MODIFIED_DESC -> datesChanged
+        SortOption.DATE_ADDED_ASC, SortOption.DATE_ADDED_DESC -> false
+    }
+
+    private fun indexOf(uri: String) = sorted.binarySearchBy(uri) { it.uri }
+
+    fun matchExcluded(uri: String): Boolean {
+        val index = indexOf(uri)
         if (index < 0) return false
         matched.set(index)
-        next = index + 1
         return true
     }
 
-    suspend fun findMissing(dao: WallpaperDao, albumId: String, folderId: String): List<String> {
+    suspend fun reconcile(dao: WallpaperDao, albumId: String, folderId: String): List<String> {
         val missing = mutableListOf<String>()
-        val comparison = UriComparison()
+        val comparison = CursorTextComparison()
+        var next = 0
         var addedAt = Long.MIN_VALUE
         var order = Long.MIN_VALUE
         var rowId = Long.MIN_VALUE
@@ -38,11 +48,23 @@ internal class FolderScan(images: List<SourceImage>) {
             currentCoroutineContext().ensureActive()
             dao.readFolderChunk(albumId, folderId, addedAt, order, rowId, CHUNK_SIZE).use { cursor ->
                 while (cursor.moveToNext()) {
-                    if (next < sorted.size && comparison.matches(cursor, sorted[next].uri)) {
-                        matched.set(next++)
-                    } else {
+                    if (next >= sorted.size || !comparison.matches(cursor, 0, sorted[next].uri)) {
                         val uri = cursor.getString(0)
-                        if (!match(uri)) missing.add(uri)
+                        val index = indexOf(uri)
+                        if (index < 0) {
+                            missing.add(uri)
+                            continue
+                        }
+                        next = index
+                    }
+                    matched.set(next)
+                    val image = sorted[next++]
+                    val renamed = !comparison.matches(cursor, 4, image.name)
+                    val modified = cursor.getLong(5) != image.modifiedAt
+                    if (renamed || modified) {
+                        dao.updateFolderImageMetadata(cursor.getLong(3), image.name, image.modifiedAt)
+                        namesChanged = namesChanged || renamed
+                        datesChanged = datesChanged || modified
                     }
                 }
                 if (cursor.count < CHUNK_SIZE) return missing
@@ -67,19 +89,19 @@ internal class FolderScan(images: List<SourceImage>) {
     }
 }
 
-internal class UriComparison {
+internal class CursorTextComparison {
     private val stored = CharArrayBuffer(256)
     private var expected = CharArray(stored.data.size)
 
-    fun matches(cursor: Cursor, uri: String): Boolean {
-        cursor.copyStringToBuffer(0, stored)
-        if (stored.sizeCopied != uri.length) return false
-        if (expected.size < uri.length) expected = CharArray(uri.length)
-        uri.toCharArray(expected)
+    fun matches(cursor: Cursor, column: Int, value: String): Boolean {
+        cursor.copyStringToBuffer(column, stored)
+        if (stored.sizeCopied != value.length) return false
+        if (expected.size < value.length) expected = CharArray(value.length)
+        value.toCharArray(expected)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return Arrays.equals(stored.data, 0, uri.length, expected, 0, uri.length)
+            return Arrays.equals(stored.data, 0, value.length, expected, 0, value.length)
         }
-        for (i in uri.indices) if (stored.data[i] != expected[i]) return false
+        for (i in value.indices) if (stored.data[i] != expected[i]) return false
         return true
     }
 }

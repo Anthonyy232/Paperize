@@ -15,12 +15,12 @@ import io.mockk.verify
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WallpaperPreparerTest {
@@ -64,6 +64,25 @@ class WallpaperPreparerTest {
     }
 
     @Test
+    fun cancellationDuringTheLastMissRollsBackTheBatch() = runTest {
+        val images = List(10) { testWallpaper("$it", "album") }
+        val queue = ArrayDeque(images)
+        coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } answers { queue.removeFirst() }
+        coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, any()) } answers {
+            queue.addFirst(images[thirdArg<String>().toInt()])
+        }
+
+        launch {
+            useCase.dequeueReadable("album", ScreenType.HOME, PlaybackOrder.Album) {
+                if (it == images.last()) cancel()
+                null
+            }
+        }.join()
+
+        assertEquals(images, queue)
+    }
+
+    @Test
     fun lookupFailureRestoresPreviouslyDequeuedImages() = runTest {
         val image = testWallpaper("first", "album")
         val failure = IOException("Lookup failed")
@@ -77,14 +96,21 @@ class WallpaperPreparerTest {
 
     @Test
     fun `failing to restore one unreadable item does not lose the others`() = runTest {
-        val images = List(MAX_WALLPAPER_LOAD_RETRIES) { testWallpaper("$it", "album") }
+        val images = List(3) { testWallpaper("$it", "album") }
+        val failure = IOException("Open failed")
         val restored = mutableListOf<String>()
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returnsMany images
         coEvery { repository.restoreWallpaperToQueueFront("album", ScreenType.HOME, capture(restored)) } throws
             IllegalStateException("Restore failed") andThen Unit
 
-        assertNull(useCase.dequeueReadable("album", ScreenType.HOME, PlaybackOrder.Album) { null })
+        val result = runCatching {
+            useCase.dequeueReadable("album", ScreenType.HOME, PlaybackOrder.Album) {
+                if (it == images.last()) throw failure
+                null
+            }
+        }
 
+        assertEquals(failure, result.exceptionOrNull())
         assertEquals(images.map { it.id }.reversed(), restored)
     }
 

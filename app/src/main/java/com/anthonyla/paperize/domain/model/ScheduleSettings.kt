@@ -41,6 +41,13 @@ data class ScheduleSettings(
             else -> PlaybackOrder.Album
         }
 
+    fun staticPlaybackOrder(selectedAlbumId: String): PlaybackOrder =
+        if (shuffleEnabled && (albumId(ScreenType.HOME) != selectedAlbumId || albumId(ScreenType.LOCK) != selectedAlbumId)) {
+            PlaybackOrder.SingleScreenShuffle
+        } else {
+            playbackOrder
+        }
+
     fun activeScreens(mode: WallpaperMode): Set<ScreenType> {
         if (mode == WallpaperMode.LIVE) return if (liveAlbumId != null) setOf(ScreenType.LIVE) else emptySet()
         val target = activeStaticTarget() ?: return emptySet()

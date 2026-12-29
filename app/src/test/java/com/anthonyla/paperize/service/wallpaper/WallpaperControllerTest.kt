@@ -211,7 +211,7 @@ class WallpaperControllerTest {
 
     @Test fun `adaptive brightness with different effects requires independent renders`() = runTest {
         val given = settings.copy(adaptiveBrightness = true, lockEffects = WallpaperEffects(enableDarken = true, darkenPercentage = 20))
-        every { repository.getCurrentWallpaperFlow("album", any()) } returns flowOf(image)
+        every { repository.displayedWallpaper(any()) } returns flowOf(image)
         coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
         coEvery { renderer.render(image, StaticScreen.LOCK, given) } returns lockBitmap
         every { manager.setBitmap(any(), null, true, any()) } returns 1
@@ -221,7 +221,7 @@ class WallpaperControllerTest {
 
     @Test fun `reframing home leaves lock untouched even when album history matches`() = runTest {
         coEvery { repository.getWallpaperById(image.id) } returns image
-        every { repository.getCurrentWallpaperFlow("album", ScreenType.LOCK) } returns flowOf(image)
+        every { repository.displayedWallpaper(StaticScreen.LOCK) } returns flowOf(image)
         coEvery { renderer.render(image.copy(horizontalBias = 0f), StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
 
@@ -271,6 +271,22 @@ class WallpaperControllerTest {
         verify { bitmap.recycle() }
     }
 
+    @Test fun `a lock pick continues the shared rotation only for the synchronized album`() = runTest {
+        coEvery { repository.getWallpaperById(image.id) } returns image
+        coEvery { renderer.render(image, StaticScreen.LOCK, any()) } returns bitmap
+        every { manager.setBitmap(bitmap, null, true, FLAG_LOCK) } returns 1
+
+        controller.applySpecific(image.id, ScreenType.LOCK, settings, startSequenceHere = true)
+        controller.applySpecific(image.id, ScreenType.LOCK, settings.copy(separateSchedules = true), startSequenceHere = true)
+        val other = settings.copy(homeAlbumId = "other", lockAlbumId = "other")
+        controller.applySpecific(image.id, ScreenType.LOCK, other, startSequenceHere = true)
+        coVerifyOrder {
+            repository.startSequenceAfter("album", ScreenType.LOCK, image.id, PlaybackOrder.Album, advanceHome = true)
+            repository.startSequenceAfter("album", ScreenType.LOCK, image.id, PlaybackOrder.Album)
+            repository.startSequenceAfter("album", ScreenType.LOCK, image.id, PlaybackOrder.Album)
+        }
+    }
+
     @Test fun `specific selection can continue the sequence on both screens`() = runTest {
         coEvery { repository.getWallpaperById(image.id) } returns image
         coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
@@ -286,7 +302,7 @@ class WallpaperControllerTest {
             homeScrollingEnabled = true,
             lockEffects = WallpaperEffects(blurPercentage = 50, enableDarken = true)
         )
-        every { repository.getCurrentWallpaperFlow("album", any()) } returns flowOf(image)
+        every { repository.displayedWallpaper(any()) } returns flowOf(image)
         coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK) } returns 1
         assertEquals(WallpaperChangeOutcome(changed = true), controller.reapply(ScreenType.BOTH, given))
@@ -296,8 +312,8 @@ class WallpaperControllerTest {
     }
 
     @Test fun `reapplying preserves distinct current images from the same album`() = runTest {
-        every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flowOf(image)
-        every { repository.getCurrentWallpaperFlow("album", ScreenType.LOCK) } returns flowOf(next)
+        every { repository.displayedWallpaper(StaticScreen.HOME) } returns flowOf(image)
+        every { repository.displayedWallpaper(StaticScreen.LOCK) } returns flowOf(next)
         coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns bitmap
         coEvery { renderer.render(next, StaticScreen.LOCK, settings) } returns lockBitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
@@ -307,10 +323,11 @@ class WallpaperControllerTest {
         verify(exactly = 1) { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) }
     }
 
-    @Test fun `reapplying a readable current image does not consume the next item`() = runTest {
+    @Test fun `effects reapply a manual pick from another album without consuming the next item`() = runTest {
         val given = settings.copy(adaptiveBrightness = true)
-        every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flowOf(image)
-        coEvery { renderer.render(image, StaticScreen.HOME, given) } returns bitmap
+        val picked = testWallpaper("manual", "other")
+        every { repository.displayedWallpaper(StaticScreen.HOME) } returns flowOf(picked)
+        coEvery { renderer.render(picked, StaticScreen.HOME, given) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
         assertTrue(controller.reapply(ScreenType.HOME, given).changed)
         coVerify(exactly = 0) { repository.getAndDequeueWallpaper(any(), any(), any()) }
@@ -319,7 +336,7 @@ class WallpaperControllerTest {
     }
 
     @Test fun `reapplying an unreadable current image applies the next one`() = runTest {
-        every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flowOf(image)
+        every { repository.displayedWallpaper(StaticScreen.HOME) } returns flowOf(image)
         coEvery { repository.getAndDequeueWallpaper("album", ScreenType.HOME, any()) } returns next
         coEvery { renderer.render(image, StaticScreen.HOME, settings) } returns null
         coEvery { renderer.render(next, StaticScreen.HOME, settings) } returns bitmap
@@ -329,8 +346,8 @@ class WallpaperControllerTest {
     }
 
     @Test fun `failing to look up one current image neither advances its queue nor stops the other screen`() = runTest {
-        every { repository.getCurrentWallpaperFlow("album", ScreenType.HOME) } returns flow { throw IOException("Lookup failed") }
-        every { repository.getCurrentWallpaperFlow("album", ScreenType.LOCK) } returns flowOf(image)
+        every { repository.displayedWallpaper(StaticScreen.HOME) } returns flow { throw IOException("Lookup failed") }
+        every { repository.displayedWallpaper(StaticScreen.LOCK) } returns flowOf(image)
         coEvery { renderer.render(image, StaticScreen.LOCK, settings) } returns lockBitmap
         every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
         assertEquals(WallpaperChangeOutcome(changed = true, failed = true), controller.reapply(ScreenType.BOTH, settings))

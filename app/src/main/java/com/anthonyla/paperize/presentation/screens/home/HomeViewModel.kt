@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.AlbumSummary
@@ -23,7 +24,6 @@ import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,12 +54,19 @@ class HomeViewModel @Inject constructor(
         settingsRepository.getWallpaperModeFlow().stateWhileSubscribed(viewModelScope, null)
 
     /** Last applied source image: reading the wallpaper back needs a storage permission. */
-    val currentHomeWallpaper = currentWallpaper(ScreenType.HOME, WallpaperMode.STATIC)
+    val currentHomeWallpaper = currentStaticWallpaper(StaticScreen.HOME)
 
-    val currentLockWallpaper = currentWallpaper(ScreenType.LOCK, WallpaperMode.STATIC)
+    val currentLockWallpaper = currentStaticWallpaper(StaticScreen.LOCK)
 
-    val currentLiveWallpaper = currentWallpaper(ScreenType.LIVE, WallpaperMode.LIVE)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val currentLiveWallpaper = combine(scheduleSettings, wallpaperMode) { settings, mode ->
+        settings.liveAlbumId.takeIf { mode == WallpaperMode.LIVE }
+    }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(null)
+        else wallpaperRepository.getCurrentWallpaperFlow(id, ScreenType.LIVE).onStart { emit(null) }
+    }.stateWhileSubscribed(viewModelScope, null)
 
+    private val replacingWallpaperIds = MutableStateFlow(emptySet<String>())
     private val _removedWallpaper = MutableStateFlow<Wallpaper?>(null)
     val removedWallpaper: StateFlow<Wallpaper?> = _removedWallpaper.asStateFlow()
 
@@ -132,58 +139,66 @@ class HomeViewModel @Inject constructor(
     fun changeWallpaperNow() = actions.change()
 
     fun removeCurrentWallpaper(wallpaper: Wallpaper, mode: WallpaperMode) {
-        fun target(afterRemoval: Boolean): ScreenType? {
-            if (mode != wallpaperMode.value) return null
-            val settings = scheduleSettings.value
-            return when (mode) {
-                WallpaperMode.LIVE -> {
-                    val live = currentLiveWallpaper.value
-                    ScreenType.LIVE.takeIf {
-                        settings.liveAlbumId == wallpaper.albumId &&
-                            (live?.id == wallpaper.id || afterRemoval && live == null)
-                    }
-                }
-                WallpaperMode.STATIC -> settings.activeStaticTarget(
-                    home = currentHomeWallpaper.value?.id == wallpaper.id && settings.homeAlbumId == wallpaper.albumId,
-                    lock = currentLockWallpaper.value?.id == wallpaper.id && settings.lockAlbumId == wallpaper.albumId
-                )
+        if (mode != wallpaperMode.value) return
+        fun shownAtHome() = currentHomeWallpaper.value?.id == wallpaper.id
+        fun shownOnLock() = currentLockWallpaper.value?.id == wallpaper.id
+        when (mode) {
+            WallpaperMode.STATIC -> if (!shownAtHome() && !shownOnLock()) return
+            WallpaperMode.LIVE -> {
+                if (currentLiveWallpaper.value?.id != wallpaper.id || scheduleSettings.value.liveAlbumId != wallpaper.albumId) return
             }
         }
-        if (target(afterRemoval = false) == null) return
         viewModelScope.launch {
-            runCatchingCancellable { albumRepository.removeWallpaper(wallpaper.id) }
-                .onSuccess { removed ->
-                    if (removed == null) return@onSuccess
-                    _removedWallpaper.value = removed
-                    target(afterRemoval = true)?.let(actions::change)
-                }
+            if (mode == WallpaperMode.STATIC) replacingWallpaperIds.value += wallpaper.id
+            val removed = runCatchingCancellable { albumRepository.removeWallpaper(wallpaper.id) }
                 .onFailure { _message.value = R.string.remove_wallpaper_failed }
+                .getOrNull()
+            if (removed == null) {
+                replacingWallpaperIds.value -= wallpaper.id
+                return@launch
+            }
+            _removedWallpaper.value?.let { previous ->
+                if (previous.id != removed.id) replacingWallpaperIds.value -= previous.id
+            }
+            _removedWallpaper.value = removed
+            if (mode != wallpaperMode.value) return@launch
+            val settings = scheduleSettings.value
+            val target = when (mode) {
+                WallpaperMode.STATIC -> settings.activeStaticTarget(shownAtHome(), shownOnLock())
+                WallpaperMode.LIVE -> ScreenType.LIVE.takeIf {
+                    val current = currentLiveWallpaper.value
+                    settings.liveAlbumId == wallpaper.albumId && (current == null || current.id == wallpaper.id)
+                }
+            }
+            target?.let(actions::change)
         }
     }
 
     fun restoreWallpaper(wallpaper: Wallpaper) {
-        _removedWallpaper.value = null
+        dismissRemovedWallpaper()
         viewModelScope.launch {
             runCatchingCancellable { albumRepository.restoreWallpaper(wallpaper) }
                 .onFailure { _message.value = R.string.restore_wallpaper_failed }
         }
     }
 
-    fun dismissRemovedWallpaper() { _removedWallpaper.value = null }
+    fun dismissRemovedWallpaper() {
+        _removedWallpaper.value?.let { replacingWallpaperIds.value -= it.id }
+        _removedWallpaper.value = null
+    }
 
     fun dismissMessage() { _message.value = null }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun currentWallpaper(screen: ScreenType, mode: WallpaperMode): StateFlow<Wallpaper?> =
-        combine(scheduleSettings, wallpaperMode) { settings, activeMode ->
-            settings.albumId(screen).takeIf { activeMode == mode }
-        }.distinctUntilChanged()
-            .flatMapLatest { id -> if (id == null) flowOf(null) else currentWallpaperFlow(id, screen) }
-            .stateWhileSubscribed(viewModelScope, null)
-
-    private fun currentWallpaperFlow(albumId: String, screen: ScreenType): Flow<Wallpaper?> {
-        val current = wallpaperRepository.getCurrentWallpaperFlow(albumId, screen)
-        return if (screen == ScreenType.LIVE) current.onStart { emit(null) }
-        else current.scan(null as Wallpaper?) { last, next -> next ?: last }
-    }
+    private fun currentStaticWallpaper(screen: StaticScreen): StateFlow<Wallpaper?> =
+        combine(scheduleSettings, wallpaperMode) { settings, mode ->
+            if (mode == WallpaperMode.STATIC) settings.albumId(screen.screenType) != null else null
+        }.distinctUntilChanged().flatMapLatest { hasSchedule ->
+            if (hasSchedule == null) return@flatMapLatest flowOf(null)
+            val displayed = wallpaperRepository.displayedWallpaper(screen)
+            if (!hasSchedule) return@flatMapLatest displayed
+            displayed.combine(replacingWallpaperIds, ::Pair).scan(null as Wallpaper?) { last, (next, replacing) ->
+                next ?: last?.takeIf { it.id in replacing }
+            }
+        }.stateWhileSubscribed(viewModelScope, null)
 }

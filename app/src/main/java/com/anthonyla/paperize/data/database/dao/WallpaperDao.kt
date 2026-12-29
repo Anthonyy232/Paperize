@@ -32,7 +32,7 @@ interface WallpaperDao {
     suspend fun deleteAlbumWallpapers(albumId: String, ids: List<String>): Int
 
     @Query("""
-        SELECT uri, addedAt, displayOrder, rowid FROM wallpapers
+        SELECT uri, addedAt, displayOrder, rowid, fileName, dateModified FROM wallpapers
         INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder
         WHERE albumId = :albumId AND folderId = :folderId
           AND (addedAt, displayOrder, rowid) > (:addedAt, :displayOrder, :rowId)
@@ -46,6 +46,9 @@ interface WallpaperDao {
         rowId: Long,
         limit: Int
     ): Cursor
+
+    @Query("UPDATE wallpapers SET fileName = :name, dateModified = :modifiedAt WHERE rowid = :rowId")
+    suspend fun updateFolderImageMetadata(rowId: Long, name: String, modifiedAt: Long)
 
     @Query("""
         SELECT uri FROM wallpapers INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder

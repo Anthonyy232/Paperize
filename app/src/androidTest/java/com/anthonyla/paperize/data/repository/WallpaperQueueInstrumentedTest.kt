@@ -12,6 +12,7 @@ import com.anthonyla.paperize.data.database.dao.NEXT_QUEUED_WALLPAPER
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.domain.model.PlaybackOrder
+import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.testWallpaper
 import java.util.UUID
@@ -187,6 +188,25 @@ class WallpaperQueueInstrumentedTest {
         }
         assertEquals(remaining, List(remaining.size) { next(LOCK, shuffle = true) })
         assertEquals(0, itemCount())
+    }
+
+    @Test fun disablingHomeLeavesLockInOrderAndReenablingSharesItsRemainingShuffle() = runBlocking {
+        val paired = ScheduleSettings(
+            shuffleEnabled = true, homeEnabled = true, homeAlbumId = "album",
+            lockEnabled = true, lockAlbumId = "album", separateSchedules = true
+        )
+        val solo = paired.copy(homeEnabled = false)
+        suspend fun take(screen: ScreenType, settings: ScheduleSettings) =
+            repository.getAndDequeueWallpaper("album", screen, settings.staticPlaybackOrder("album"))!!.id
+
+        val first = take(LOCK, paired)
+        val remaining = pending(LOCK)
+        assertEquals(listOf(first) + remaining, pending(HOME))
+        assertEquals(remaining.first(), take(LOCK, solo))
+        assertEquals(emptyList<String>(), pending(HOME))
+        assertEquals(remaining.drop(1), pending(LOCK))
+        assertEquals(remaining[1], take(HOME, paired))
+        assertEquals(remaining[1], take(LOCK, paired))
     }
 
     @Test fun sharedShuffleSplitsOnlyWhenOneScreenMovesAhead() = runBlocking {

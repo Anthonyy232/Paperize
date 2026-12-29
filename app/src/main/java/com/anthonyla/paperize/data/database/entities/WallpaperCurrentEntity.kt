@@ -31,3 +31,18 @@ data class WallpaperCurrentEntity(
 
     val wallpaperId: String
 )
+
+@Entity(
+    tableName = "displayed_wallpapers",
+    primaryKeys = ["screenType"],
+    foreignKeys = [
+        ForeignKey(
+            entity = WallpaperEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["wallpaperId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["wallpaperId"])]
+)
+data class DisplayedWallpaper(val screenType: ScreenType, val wallpaperId: String)
