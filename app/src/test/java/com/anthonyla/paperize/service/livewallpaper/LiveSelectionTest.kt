@@ -4,6 +4,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
+import com.anthonyla.paperize.service.livewallpaper.renderer.EmptyImageLoader
 import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason
 import com.anthonyla.paperize.service.wallpaper.WallpaperPreparer
 import io.mockk.coEvery
@@ -54,7 +55,24 @@ class LiveSelectionTest {
             if (it == current) null else loader
         }
         assertSame(loader, selected?.loader)
-        assertNull(selected?.applied)
+        coEvery { preparer.recordCurrent("a", ScreenType.LIVE, "sample") } returns Unit
+        coVerify(exactly = 0) { preparer.recordCurrent(any(), any(), any()) }
+        checkNotNull(selected?.applied).invoke()
+        coVerify {
+            preparer.current("a", ScreenType.LIVE)
+            preparer.sampleWallpaper("a", 0)
+            preparer.recordCurrent("a", ScreenType.LIVE, "sample")
+        }
+        confirmVerified(preparer)
+    }
+
+    @Test fun pausedRestoreClearsOnlyAnEmptyAlbum() = runTest {
+        coEvery { preparer.current("a", ScreenType.LIVE) } returns null
+        coEvery { preparer.sampleWallpaper("a", 0) } returns current andThen null
+        coEvery { preparer.sampleWallpaper("a", 1) } returns null
+        assertNull(preparer.selectLive(settings, Reason.RESTORE, preview = false) { null })
+        val empty = preparer.selectLive(settings, Reason.RESTORE, preview = false) { loader }
+        assertSame(EmptyImageLoader, empty?.loader)
     }
 
     @Test fun `preview without history reads a sample without consuming or recording it`() = runTest {

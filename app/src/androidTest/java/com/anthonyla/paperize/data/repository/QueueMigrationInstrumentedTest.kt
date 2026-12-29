@@ -10,6 +10,8 @@ import com.anthonyla.paperize.core.ScreenType.LOCK
 import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.SortOption
+import com.anthonyla.paperize.domain.model.WallpaperFrame
+import com.anthonyla.paperize.domain.model.frame
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -41,7 +43,7 @@ class QueueMigrationInstrumentedTest {
         }
         val repository = WallpaperRepositoryImpl(db)
         assertEquals("Album", db.albumDao().getAlbumById("album")?.name)
-        assertEquals(0.5f, repository.getWallpaperById("a")?.horizontalBias)
+        assertEquals(WallpaperFrame(0.5f), repository.getWallpaperById("a")?.frame)
         assertEquals(listOf("removed"), db.excludedWallpaperDao().getExcludedUris("folder"))
         assertEquals("a", db.wallpaperCurrentDao().currentId("album", HOME))
         assertEquals(listOf("b"), db.wallpaperQueueDao().getQueuedWallpaperIds("album", HOME))
@@ -59,7 +61,7 @@ class QueueMigrationInstrumentedTest {
             old.execSQL("INSERT INTO wallpaper_queue VALUES (1, 'album', 'a', 'HOME', 0)")
         }
         val repository = WallpaperRepositoryImpl(db)
-        assertEquals(0.25f, repository.getWallpaperById("b")?.horizontalBias)
+        assertEquals(WallpaperFrame(0.25f), repository.getWallpaperById("b")?.frame)
         val order = PlaybackOrder.Sorted(SortOption.NAME_ASC)
         assertEquals("c", repository.getAndDequeueWallpaper("album", HOME, order)?.id)
     }

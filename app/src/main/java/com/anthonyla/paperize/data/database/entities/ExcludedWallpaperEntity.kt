@@ -24,5 +24,7 @@ data class ExcludedWallpaperEntity(
     val dateModified: Long,
     val displayOrder: Int,
     val addedAt: Long,
-    @ColumnInfo(defaultValue = "0.5") val horizontalBias: Float = 0.5f
+    @ColumnInfo(defaultValue = "0.5") val horizontalBias: Float = 0.5f,
+    @ColumnInfo(defaultValue = "0.5") val verticalBias: Float = 0.5f,
+    @ColumnInfo(defaultValue = "1.0") val zoom: Float = 1f
 )

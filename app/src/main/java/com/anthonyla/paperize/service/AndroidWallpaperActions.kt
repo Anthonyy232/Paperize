@@ -2,6 +2,7 @@ package com.anthonyla.paperize.service
 
 import android.content.Context
 import com.anthonyla.paperize.core.ScreenType
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.service.livewallpaper.PaperizeLiveWallpaperService
 import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload
@@ -15,8 +16,8 @@ class AndroidWallpaperActions @Inject constructor(
 ) : WallpaperActions {
     override fun change(screen: ScreenType?) = WallpaperChangeService.changeWallpaper(context, screen)
 
-    override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean, horizontalBias: Float?) =
-        WallpaperChangeService.applyWallpaper(context, wallpaperId, screen, startSequenceHere, horizontalBias)
+    override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean, frame: WallpaperFrame?) =
+        WallpaperChangeService.applyWallpaper(context, wallpaperId, screen, startSequenceHere, frame)
 
     override fun reapplyEffects(screen: ScreenType) = WallpaperChangeService.reapplyEffects(context, screen)
 

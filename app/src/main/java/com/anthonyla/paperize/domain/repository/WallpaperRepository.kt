@@ -3,6 +3,7 @@ package com.anthonyla.paperize.domain.repository
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import kotlinx.coroutines.flow.Flow
 
 data class WallpaperAlbums(val selectedId: String, val selectedName: String, val currentName: String?)
@@ -10,7 +11,7 @@ data class WallpaperAlbums(val selectedId: String, val selectedName: String, val
 interface WallpaperRepository {
     fun getWallpaperAlbums(wallpaperId: String, currentAlbumId: String?): Flow<WallpaperAlbums?>
 
-    suspend fun setHorizontalBias(wallpaperId: String, bias: Float)
+    suspend fun setFrame(wallpaperId: String, frame: WallpaperFrame)
 
     suspend fun getWallpaperById(wallpaperId: String): Wallpaper?
 
@@ -20,7 +21,8 @@ interface WallpaperRepository {
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
-        order: PlaybackOrder
+        order: PlaybackOrder,
+        frame: WallpaperFrame? = null
     )
 
     suspend fun restoreWallpaperToQueueFront(
@@ -34,7 +36,8 @@ interface WallpaperRepository {
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
-        order: PlaybackOrder = PlaybackOrder.Album
+        order: PlaybackOrder = PlaybackOrder.Album,
+        frame: WallpaperFrame? = null
     )
 
     suspend fun sampleWallpaper(albumId: String, offset: Int): Wallpaper?
@@ -49,11 +52,12 @@ suspend fun WallpaperRepository.recordSelection(
     screen: ScreenType,
     wallpaperId: String,
     order: PlaybackOrder,
-    startSequenceHere: Boolean
+    startSequenceHere: Boolean,
+    frame: WallpaperFrame? = null
 ) {
     if (startSequenceHere && order != PlaybackOrder.Shuffle) {
-        startSequenceAfter(albumId, screen, wallpaperId, order)
+        startSequenceAfter(albumId, screen, wallpaperId, order, frame)
     } else {
-        recordAppliedAndSkip(albumId, screen, wallpaperId, order)
+        recordAppliedAndSkip(albumId, screen, wallpaperId, order, frame)
     }
 }

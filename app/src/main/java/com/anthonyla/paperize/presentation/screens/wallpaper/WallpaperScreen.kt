@@ -75,6 +75,7 @@ fun WallpaperScreen(
     onChangeWallpaperNow: () -> Unit,
     homeWallpaper: Wallpaper?,
     lockWallpaper: Wallpaper?,
+    liveWallpaper: Wallpaper?,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
     onRemoveWallpaper: (Wallpaper) -> Unit
 ) {
@@ -129,15 +130,16 @@ fun WallpaperScreen(
             .padding(AppSpacing.medium),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.large)
     ) {
+        CurrentWallpaperPreview(
+            homeWallpaper = homeWallpaper.takeIf { wallpaperMode == WallpaperMode.STATIC },
+            lockWallpaper = lockWallpaper.takeIf { wallpaperMode == WallpaperMode.STATIC },
+            liveWallpaper = liveWallpaper.takeIf { wallpaperMode == WallpaperMode.LIVE },
+            settings = scheduleSettings,
+            animate = animate,
+            onView = onNavigateToWallpaperView,
+            onRemove = onRemoveWallpaper
+        )
         if (wallpaperMode == WallpaperMode.STATIC) {
-            CurrentWallpaperPreview(
-                homeWallpaper = homeWallpaper,
-                lockWallpaper = lockWallpaper,
-                settings = scheduleSettings,
-                animate = animate,
-                onView = onNavigateToWallpaperView,
-                onRemove = onRemoveWallpaper
-            )
             MultiChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 ScreenToggle(
                     index = 0, title = stringResource(R.string.lock), icon = Icons.Default.Lock, enabled = lockEnabled,

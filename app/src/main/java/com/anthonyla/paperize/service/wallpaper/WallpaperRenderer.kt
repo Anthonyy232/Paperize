@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.model.frame
 import com.anthonyla.paperize.service.image.adaptiveBrightnessAdjustment
 import com.anthonyla.paperize.service.image.getDeviceScreenSize
 import com.anthonyla.paperize.service.image.processBitmap
@@ -26,7 +27,7 @@ class WallpaperRenderer @Inject constructor(
         val keepOverflow = home && settings.scrollsHome
         val size = getDeviceScreenSize(context)
         var bitmap = retrieveBitmap(context, wallpaper.uri.toUri(), size.width, size.height, scaling,
-            keepOverflow, settings.blurFitBackground, wallpaper.horizontalBias) ?: return@withContext null
+            keepOverflow, settings.blurFitBackground, wallpaper.frame) ?: return@withContext null
         try {
             val processed = processBitmap(bitmap, effects)
             if (processed !== bitmap) bitmap.recycle()

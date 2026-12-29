@@ -16,6 +16,8 @@ import com.anthonyla.paperize.domain.model.AlbumSummary
 import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.model.WallpaperFrame
+import com.anthonyla.paperize.domain.model.frame
 import com.anthonyla.paperize.domain.source.ChildDirectory
 import com.anthonyla.paperize.domain.source.DocumentSource
 import com.anthonyla.paperize.domain.source.SourceImage
@@ -270,7 +272,9 @@ class AlbumRepositoryInstrumentedTest {
         val images = List(537) { index ->
             testWallpaper("image-$index", "album", "content://image-$index").copy(
                 fileName = "Photo $index.jpg", dateModified = 1000L + index, addedAt = 2000L + index,
-                horizontalBias = if (index % 2 == 0) 0.25f else 0.75f
+                horizontalBias = if (index % 2 == 0) 0.25f else 0.75f,
+                verticalBias = 0.125f,
+                zoom = 2f
             )
         }
         val progress = mutableListOf<Pair<Int, Int>>()
@@ -595,7 +599,7 @@ class AlbumRepositoryInstrumentedTest {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
         val images = (1..3).map { testWallpaper("image-$it", "album", uri = "content://photo-$it", folderId = "folder") }
         addFolder(images)
-        wallpapers.setHorizontalBias("image-2", 0.25f)
+        wallpapers.setFrame("image-2", WallpaperFrame(0.25f, 0.75f, 2f))
         val removed = albums.removeWallpaper("image-2")!!
 
         syncFolder(images)
@@ -603,7 +607,7 @@ class AlbumRepositoryInstrumentedTest {
         assertEquals(listOf(removed), folderImages(removed = true))
 
         albums.restoreWallpaper(removed)
-        assertEquals(0.25f, wallpapers.getWallpaperById("image-2")?.horizontalBias)
+        assertEquals(WallpaperFrame(0.25f, 0.75f, 2f), wallpapers.getWallpaperById("image-2")?.frame)
         assertEquals(listOf("image-1", "image-2", "image-3"), db.wallpaperDao().getOrderedWallpaperIdsByAlbum("album"))
         assertTrue(folderImages(removed = true).isEmpty())
     }

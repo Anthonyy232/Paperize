@@ -12,6 +12,7 @@ import com.anthonyla.paperize.data.mapper.toDomainModel
 import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,8 +28,8 @@ class WallpaperRepositoryImpl @Inject constructor(
     private val wallpaperQueueDao = database.wallpaperQueueDao()
     private val wallpaperCurrentDao = database.wallpaperCurrentDao()
 
-    override suspend fun setHorizontalBias(wallpaperId: String, bias: Float) =
-        wallpaperDao.setHorizontalBias(wallpaperId, bias)
+    override suspend fun setFrame(wallpaperId: String, frame: WallpaperFrame) =
+        wallpaperDao.setFrame(wallpaperId, frame.x, frame.y, frame.zoom)
 
     override fun getWallpaperAlbums(wallpaperId: String, currentAlbumId: String?) =
         wallpaperDao.getWallpaperAlbums(wallpaperId, currentAlbumId)
@@ -43,9 +44,10 @@ class WallpaperRepositoryImpl @Inject constructor(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
-        order: PlaybackOrder
+        order: PlaybackOrder,
+        frame: WallpaperFrame?
     ) {
-        consume(albumId, screenType, order, wallpaperId)
+        consume(albumId, screenType, order, wallpaperId, frame)
     }
 
     override suspend fun restoreWallpaperToQueueFront(
@@ -65,7 +67,8 @@ class WallpaperRepositoryImpl @Inject constructor(
         albumId: String,
         screenType: ScreenType,
         order: PlaybackOrder,
-        specificId: String? = null
+        specificId: String? = null,
+        frame: WallpaperFrame? = null
     ): WallpaperEntity? = database.withTransaction {
         val previous = wallpaperQueueDao.policy(albumId, screenType)
         if (previous == null && database.albumDao().getAlbumById(albumId) == null) return@withTransaction null
@@ -75,7 +78,10 @@ class WallpaperRepositoryImpl @Inject constructor(
                 wallpaperCurrentDao.currentId(albumId, screenType)?.let { resumeAfter(albumId, screenType, it, order) }
             }
         }
-        if (specificId != null) setCurrentWallpaper(albumId, screenType, specificId)
+        if (specificId != null) {
+            if (frame != null) setFrame(specificId, frame)
+            setCurrentWallpaper(albumId, screenType, specificId)
+        }
         var queued = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType)
         if (queued == null) {
             when (order) {
@@ -150,12 +156,16 @@ class WallpaperRepositoryImpl @Inject constructor(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
-        order: PlaybackOrder
+        order: PlaybackOrder,
+        frame: WallpaperFrame?
     ) {
         database.withTransaction {
             require(order != PlaybackOrder.Shuffle)
             val picked = wallpaperDao.getWallpaperById(wallpaperId)?.takeIf { it.albumId == albumId }
-            if (picked != null) setCurrentWallpaper(albumId, screenType, wallpaperId)
+            if (picked != null) {
+                if (frame != null) setFrame(wallpaperId, frame)
+                setCurrentWallpaper(albumId, screenType, wallpaperId)
+            }
             if (order is PlaybackOrder.Sorted) {
                 if (wallpaperQueueDao.policy(albumId, screenType) != null) {
                     clearScreenQueue(albumId, screenType)

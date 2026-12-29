@@ -11,6 +11,9 @@ import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.model.WallpaperFrame
+import com.anthonyla.paperize.domain.model.frame
+import com.anthonyla.paperize.domain.model.withFrame
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.service.image.processBitmap
 import java.io.IOException
@@ -95,15 +98,15 @@ class WallpaperController internal constructor(
         screen: ScreenType,
         settings: ScheduleSettings,
         startSequenceHere: Boolean,
-        horizontalBias: Float? = null
+        frame: WallpaperFrame? = null
     ): WallpaperChangeOutcome? {
         val screens = screen.staticScreens.ifEmpty { return WallpaperChangeOutcome() }
         val wallpaper = wallpapers.getWallpaperById(wallpaperId) ?: return null
-        val newBias = horizontalBias?.takeIf {
-            it != wallpaper.horizontalBias && settings.scalingType == ScalingType.FILL &&
+        val newFrame = frame?.takeIf {
+            it != wallpaper.frame && settings.scalingType == ScalingType.FILL &&
                 (StaticScreen.LOCK in screens || !settings.scrollsHome)
         }
-        val selected = if (newBias == null) wallpaper else wallpaper.copy(horizontalBias = newBias)
+        val selected = newFrame?.let(wallpaper::withFrame) ?: wallpaper
         val targets = if (settings.canShareDecode()) listOf(screens) else screens.map(::listOf)
         val outcome = attemptEach(targets) { target ->
             val bitmap = renderOrThrow(selected, target.first(), settings)
@@ -111,9 +114,9 @@ class WallpaperController internal constructor(
                 prepare.completeSpecific(selected.albumId, it, selected.id, settings.playbackOrder, startSequenceHere)
             }
         }
-        if (newBias == null || !outcome.changed || outcome.failed) return outcome
+        if (newFrame == null || !outcome.changed || outcome.failed) return outcome
         return runCatchingCancellable {
-            withContext(NonCancellable) { wallpapers.setHorizontalBias(wallpaperId, newBias) }
+            withContext(NonCancellable) { wallpapers.setFrame(wallpaperId, newFrame) }
             outcome
         }.getOrElse {
             Log.e(TAG, "Could not save framing for $wallpaperId", it)

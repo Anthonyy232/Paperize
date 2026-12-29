@@ -1,10 +1,10 @@
 package com.anthonyla.paperize.presentation.screens.wallpaper_view
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
@@ -37,25 +38,25 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -69,9 +70,13 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.domain.repository.WallpaperAlbums
+import com.anthonyla.paperize.presentation.common.alignment
+import com.anthonyla.paperize.presentation.common.contentScale
 import com.anthonyla.paperize.presentation.common.openLiveWallpaperPicker
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+import com.anthonyla.paperize.presentation.common.transform
 import com.anthonyla.paperize.service.image.getDeviceScreenSize
 import kotlinx.coroutines.launch
 import net.engawapg.lib.zoomable.rememberZoomState
@@ -99,7 +104,8 @@ fun WallpaperViewScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                     titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White
                 ),
                 title = {
                     if (zoomState.scale <= 1.01f) {
@@ -109,6 +115,18 @@ fun WallpaperViewScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                },
+                actions = {
+                    val context = LocalContext.current
+                    val name = viewModel.wallpaperName
+                    if (name.isNotBlank()) {
+                        IconButton(onClick = {
+                            context.getSystemService(ClipboardManager::class.java)
+                                .setPrimaryClip(ClipData.newPlainText(null, name))
+                        }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = stringResource(android.R.string.copy))
+                        }
                     }
                 },
                 navigationIcon = {
@@ -181,7 +199,7 @@ fun WallpaperViewScreen(
             live = live,
             schedule = schedule,
             albums = if (live) viewModel.liveAlbums.collectAsStateWithLifecycle(null).value else null,
-            savedBias = viewModel::savedBias,
+            savedFrame = viewModel::savedFrame,
             applyTo = viewModel::applyTo,
             applyLive = viewModel::applyLive,
             image = (imageState as? AsyncImagePainter.State.Success)?.painter,
@@ -195,9 +213,9 @@ private fun ApplyWallpaperDialog(
     live: Boolean,
     schedule: ScheduleSettings?,
     albums: WallpaperAlbums?,
-    savedBias: suspend () -> Float?,
-    applyTo: (ScreenType, Boolean, Float?) -> Unit,
-    applyLive: suspend (Boolean) -> Boolean,
+    savedFrame: suspend () -> WallpaperFrame?,
+    applyTo: (ScreenType, Boolean, WallpaperFrame?) -> Unit,
+    applyLive: suspend (Boolean, WallpaperFrame?) -> Boolean,
     image: Painter?,
     onDismiss: () -> Unit
 ) {
@@ -207,7 +225,8 @@ private fun ApplyWallpaperDialog(
     var failed by remember { mutableStateOf(false) }
     val switching = albums?.currentName != null && albums.selectedId != schedule?.liveAlbumId
     var continueFromHere by rememberSaveable { mutableStateOf(false) }
-    var bias by rememberSaveable { mutableStateOf<Float?>(null) }
+    var frame by rememberSaveable(stateSaver = FrameSaver) { mutableStateOf<WallpaperFrame?>(null) }
+    val scaling = if (live) schedule?.liveScalingType else schedule?.scalingType
     AlertDialog(
         onDismissRequest = { if (!applying) onDismiss() },
         title = { Text(stringResource(R.string.set_wallpaper)) },
@@ -230,21 +249,19 @@ private fun ApplyWallpaperDialog(
                 if (failed) {
                     Text(stringResource(R.string.error_no_valid_wallpaper_after_retries), color = MaterialTheme.colorScheme.error)
                 }
-                if (!live && schedule?.scalingType == ScalingType.FILL && image != null) {
+                if (scaling == ScalingType.FILL && image != null) {
                     val size = remember(context) { getDeviceScreenSize(context) }
                     val ratio = size.width.toFloat() / size.height
-                    if (image.intrinsicSize.width > image.intrinsicSize.height * ratio) {
-                        LaunchedEffect(Unit) {
-                            if (bias == null) bias = savedBias()
+                    LaunchedEffect(Unit) {
+                        if (frame == null) frame = savedFrame()
+                    }
+                    frame?.let { position ->
+                        if (!live && schedule?.scrollsHome == true) Text(stringResource(R.string.lock_screen_btn))
+                        FillPreview(image, ratio, position) { transform ->
+                            frame = transform(checkNotNull(frame))
                         }
-                        bias?.let { position ->
-                            if (schedule.scrollsHome) Text(stringResource(R.string.lock_screen_btn))
-                            FillPreview(image, ratio, position) { delta ->
-                                bias = (checkNotNull(bias) + delta).coerceIn(0f, 1f)
-                            }
-                            TextButton(onClick = { bias = 0.5f }, enabled = position != 0.5f) {
-                                Text(stringResource(R.string.reset_to_default))
-                            }
+                        TextButton(onClick = { frame = WallpaperFrame() }, enabled = position != WallpaperFrame()) {
+                            Text(stringResource(R.string.reset_to_default))
                         }
                     }
                 }
@@ -283,7 +300,7 @@ private fun ApplyWallpaperDialog(
                     TextButton(
                         onClick = {
                             onDismiss()
-                            applyTo(screenType, continueFromHere, bias)
+                            applyTo(screenType, continueFromHere, frame)
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -299,7 +316,7 @@ private fun ApplyWallpaperDialog(
                     onClick = {
                         applying = true
                         scope.launch {
-                            runCatchingCancellable { applyLive(continueFromHere) }
+                            runCatchingCancellable { applyLive(continueFromHere, frame) }
                                 .onSuccess { needsPicker ->
                                     if (needsPicker) context.openLiveWallpaperPicker()
                                     onDismiss()
@@ -338,25 +355,31 @@ private fun LightBarIconsWhileResumed(themeColors: ColorScheme) {
     }
 }
 
+private val FrameSaver = Saver<WallpaperFrame?, FloatArray>(
+    save = { it?.toArray() },
+    restore = WallpaperFrame::fromArray
+)
+
 @Composable
-private fun FillPreview(image: Painter, ratio: Float, bias: Float, onDrag: (Float) -> Unit) {
-    var overflow by remember { mutableFloatStateOf(0f) }
+private fun FillPreview(
+    image: Painter,
+    ratio: Float,
+    frame: WallpaperFrame,
+    update: ((WallpaperFrame) -> WallpaperFrame) -> Unit
+) {
     Image(
         painter = image,
         contentDescription = stringResource(R.string.fill),
-        contentScale = ContentScale.Crop,
-        alignment = BiasAbsoluteAlignment(bias * 2 - 1, 0f),
+        contentScale = frame.contentScale,
+        alignment = frame.alignment,
         modifier = Modifier
             .height(180.dp)
             .aspectRatio(ratio)
-            .onSizeChanged { size ->
-                overflow = size.height * image.intrinsicSize.width / image.intrinsicSize.height - size.width
-            }
-            .draggable(
-                orientation = Orientation.Horizontal,
-                state = rememberDraggableState { delta ->
-                    if (overflow > 0f) onDrag(-delta / overflow)
+            .pointerInput(image, ratio) {
+                val source = image.intrinsicSize
+                detectTransformGestures { center, pan, zoom, _ ->
+                    update { it.transform(size.toSize(), source, center, pan, zoom) }
                 }
-            )
+            }
     )
 }

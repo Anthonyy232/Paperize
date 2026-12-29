@@ -13,7 +13,9 @@ fun WallpaperEntity.toDomainModel(): Wallpaper = Wallpaper(
     dateModified = dateModified,
     displayOrder = displayOrder,
     addedAt = addedAt,
-    horizontalBias = horizontalBias
+    horizontalBias = horizontalBias,
+    verticalBias = verticalBias,
+    zoom = zoom
 )
 
 fun Wallpaper.toEntity(displayOrder: Int = this.displayOrder): WallpaperEntity = WallpaperEntity(
@@ -25,7 +27,9 @@ fun Wallpaper.toEntity(displayOrder: Int = this.displayOrder): WallpaperEntity =
     dateModified = dateModified,
     displayOrder = displayOrder,
     addedAt = addedAt,
-    horizontalBias = horizontalBias
+    horizontalBias = horizontalBias,
+    verticalBias = verticalBias,
+    zoom = zoom
 )
 
 fun Wallpaper.toExcludedEntity(folderId: String): ExcludedWallpaperEntity = ExcludedWallpaperEntity(
@@ -36,5 +40,7 @@ fun Wallpaper.toExcludedEntity(folderId: String): ExcludedWallpaperEntity = Excl
     dateModified = dateModified,
     displayOrder = displayOrder,
     addedAt = addedAt,
-    horizontalBias = horizontalBias
+    horizontalBias = horizontalBias,
+    verticalBias = verticalBias,
+    zoom = zoom
 )

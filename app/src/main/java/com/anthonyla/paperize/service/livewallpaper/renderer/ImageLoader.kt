@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.runCatchingCancellable
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.service.image.centeredCrop
 import com.anthonyla.paperize.service.image.decodeBitmap
 import java.util.concurrent.atomic.AtomicReference
@@ -14,17 +15,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 sealed interface ImageLoader {
+    val frame: WallpaperFrame
     fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType, cropToViewport: Boolean = false): Bitmap?
     fun releasePendingFile() {}
 }
 
 object EmptyImageLoader : ImageLoader {
+    override val frame = WallpaperFrame()
     override fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType, cropToViewport: Boolean): Bitmap? = null
 }
 
 class ContentUriImageLoader(
     private val contentResolver: ContentResolver,
-    private val uri: Uri
+    private val uri: Uri,
+    override val frame: WallpaperFrame = WallpaperFrame()
 ) : ImageLoader {
     private val openedFile = AtomicReference<AssetFileDescriptor?>()
 
@@ -40,9 +44,9 @@ class ContentUriImageLoader(
     }
 
     companion object {
-        suspend fun open(contentResolver: ContentResolver, uri: Uri): ContentUriImageLoader? {
+        suspend fun open(contentResolver: ContentResolver, uri: Uri, frame: WallpaperFrame = WallpaperFrame()): ContentUriImageLoader? {
             if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
-            val loader = ContentUriImageLoader(contentResolver, uri)
+            val loader = ContentUriImageLoader(contentResolver, uri, frame)
             return try {
                 withContext(Dispatchers.IO) {
                     val file = contentResolver.openAssetFileDescriptor(uri, "r") ?: return@withContext null

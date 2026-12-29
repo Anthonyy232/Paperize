@@ -1,8 +1,11 @@
 package com.anthonyla.paperize.domain.usecase
 
+import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.WallpaperFrame
+import com.anthonyla.paperize.domain.model.frame
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
@@ -36,11 +39,16 @@ class SettingsCoordinator @Inject constructor(
         }
     }
 
-    suspend fun selectLiveWallpaper(wallpaperId: String, startSequenceHere: Boolean): Boolean = runEditUncancellable {
+    suspend fun selectLiveWallpaper(
+        wallpaperId: String,
+        startSequenceHere: Boolean,
+        frame: WallpaperFrame? = null
+    ): Boolean = runEditUncancellable {
         check(settingsRepository.getWallpaperMode() == WallpaperMode.LIVE)
         val wallpaper = checkNotNull(wallpapers.getWallpaperById(wallpaperId))
         val settings = settingsRepository.getScheduleSettings()
-        wallpapers.recordSelection(wallpaper.albumId, ScreenType.LIVE, wallpaperId, settings.playbackOrder, startSequenceHere)
+        val newFrame = frame?.takeIf { settings.liveScalingType == ScalingType.FILL && it != wallpaper.frame }
+        wallpapers.recordSelection(wallpaper.albumId, ScreenType.LIVE, wallpaperId, settings.playbackOrder, startSequenceHere, newFrame)
         if (settings.liveAlbumId == wallpaper.albumId) {
             actions.reloadLiveWallpaper()
             scheduler.resetAfterManualChange(ScreenType.LIVE, settings, WallpaperMode.LIVE)

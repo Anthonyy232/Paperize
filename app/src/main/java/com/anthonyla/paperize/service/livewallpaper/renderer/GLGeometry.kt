@@ -1,6 +1,7 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
 import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -12,7 +13,8 @@ object GLGeometry {
     data class WallpaperTransform(
         val scaledWidth: Float,
         val scaledHeight: Float,
-        val horizontalOffset: Float
+        val horizontalOffset: Float,
+        val verticalOffset: Float
     )
 
     fun calculateWallpaperTransform(
@@ -22,12 +24,14 @@ object GLGeometry {
         imageHeight: Float,
         scalingType: ScalingType,
         parallaxIntensity: Int,
-        normalizedOffsetX: Float
+        normalizedOffsetX: Float,
+        frame: WallpaperFrame = WallpaperFrame()
     ): WallpaperTransform {
+        val framing = if (scalingType == ScalingType.FILL) frame else WallpaperFrame()
         val scaleX = viewWidth / imageWidth
         val scaleY = viewHeight / imageHeight
         val (baseScaleX, baseScaleY) = when (scalingType) {
-            ScalingType.FILL -> max(scaleX, scaleY).let { it to it }
+            ScalingType.FILL -> (max(scaleX, scaleY) * framing.zoom).let { it to it }
             ScalingType.FIT -> min(scaleX, scaleY).let { it to it }
             ScalingType.STRETCH -> scaleX to scaleY
             ScalingType.NONE -> 1f to 1f
@@ -50,10 +54,12 @@ object GLGeometry {
         val scaledWidth = imageWidth * effectiveScaleX
         val scaledHeight = imageHeight * effectiveScaleY
         val extraWidth = max(0f, scaledWidth - viewWidth)
+        val position = (framing.x + intensity * (normalizedOffsetX - 0.5f)).coerceIn(0f, 1f)
         return WallpaperTransform(
             scaledWidth = scaledWidth,
             scaledHeight = scaledHeight,
-            horizontalOffset = extraWidth * intensity * (0.5f - normalizedOffsetX)
+            horizontalOffset = extraWidth * (0.5f - position),
+            verticalOffset = (scaledHeight - viewHeight) * (framing.y - 0.5f)
         )
     }
 

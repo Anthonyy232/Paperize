@@ -10,6 +10,7 @@ import com.anthonyla.paperize.core.StaticScreen
 import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
 import com.anthonyla.paperize.service.image.processBitmap
 import com.anthonyla.paperize.testWallpaper
@@ -183,10 +184,10 @@ class WallpaperControllerTest {
         every { manager.setBitmap(lockBitmap, null, true, FLAG_LOCK) } returns 1
         mockkStatic(::processBitmap) {
             every { processBitmap(bitmap, given.lockEffects) } returns lockBitmap
-            val outcome = controller.applySpecific(image.id, ScreenType.BOTH, given, startSequenceHere = false, horizontalBias = 1f)
+            val outcome = controller.applySpecific(image.id, ScreenType.BOTH, given, startSequenceHere = false, frame = WallpaperFrame(1f))
             assertEquals(WallpaperChangeOutcome(changed = true, failed = true), outcome)
         }
-        coVerify(exactly = 0) { repository.setHorizontalBias(any(), any()) }
+        coVerify(exactly = 0) { repository.setFrame(any(), any()) }
         coVerify(exactly = 0) { repository.recordAppliedAndSkip("album", ScreenType.HOME, any(), PlaybackOrder.Album) }
         coVerify(exactly = 1) { repository.recordAppliedAndSkip("album", ScreenType.LOCK, "image", PlaybackOrder.Album) }
         verify(exactly = 1) { bitmap.recycle(); lockBitmap.recycle() }
@@ -224,12 +225,12 @@ class WallpaperControllerTest {
         coEvery { renderer.render(image.copy(horizontalBias = 0f), StaticScreen.HOME, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
 
-        val outcome = controller.applySpecific(image.id, ScreenType.HOME, settings, startSequenceHere = false, horizontalBias = 0f)
+        val outcome = controller.applySpecific(image.id, ScreenType.HOME, settings, startSequenceHere = false, frame = WallpaperFrame(0f))
 
         assertEquals(WallpaperChangeOutcome(changed = true), outcome)
         coVerifyOrder {
             manager.setBitmap(bitmap, null, true, FLAG_SYSTEM)
-            repository.setHorizontalBias(image.id, 0f)
+            repository.setFrame(image.id, WallpaperFrame(0f))
         }
         coVerify(exactly = 0) { renderer.render(any(), StaticScreen.LOCK, any()) }
         verify(exactly = 1) { manager.setBitmap(any(), null, true, any()) }
@@ -239,9 +240,9 @@ class WallpaperControllerTest {
         coEvery { repository.getWallpaperById(image.id) } returns image
         coEvery { renderer.render(image.copy(horizontalBias = 1f), StaticScreen.LOCK, settings) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_LOCK) } returns 1
-        coEvery { repository.setHorizontalBias(image.id, 1f) } throws IOException("Write failed")
+        coEvery { repository.setFrame(image.id, WallpaperFrame(1f)) } throws IOException("Write failed")
 
-        val outcome = controller.applySpecific(image.id, ScreenType.LOCK, settings, startSequenceHere = false, horizontalBias = 1f)
+        val outcome = controller.applySpecific(image.id, ScreenType.LOCK, settings, startSequenceHere = false, frame = WallpaperFrame(1f))
 
         assertEquals(WallpaperChangeOutcome(changed = true, failed = true), outcome)
     }
@@ -252,10 +253,10 @@ class WallpaperControllerTest {
         coEvery { renderer.render(image, StaticScreen.HOME, scrolling) } returns bitmap
         every { manager.setBitmap(bitmap, null, true, FLAG_SYSTEM) } returns 1
 
-        val outcome = controller.applySpecific(image.id, ScreenType.HOME, scrolling, startSequenceHere = false, horizontalBias = 1f)
+        val outcome = controller.applySpecific(image.id, ScreenType.HOME, scrolling, startSequenceHere = false, frame = WallpaperFrame(1f))
 
         assertEquals(WallpaperChangeOutcome(changed = true), outcome)
-        coVerify(exactly = 0) { repository.setHorizontalBias(any(), any()) }
+        coVerify(exactly = 0) { repository.setFrame(any(), any()) }
     }
 
     @Test fun `specific selection commits both screens without advancing a queue`() = runTest {

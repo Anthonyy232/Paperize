@@ -1,5 +1,6 @@
 package com.anthonyla.paperize.presentation
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -35,6 +37,7 @@ import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
@@ -116,12 +119,16 @@ class ScreenStateInstrumentedTest {
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
         compose.onNodeWithText("sunset.jpg").assertExists()
+        compose.onNodeWithContentDescription(context.getString(android.R.string.copy)).assertIsEnabled()
         compose.waitUntil(10_000) {
             compose.onAllNodes(hasText(context.getString(R.string.wallpaper_not_found))).fetchSemanticsNodes().isNotEmpty()
         }
         node(R.string.set_wallpaper).assertDoesNotExist()
         mode.value = WallpaperMode.LIVE
         node(R.string.set_wallpaper).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(android.R.string.copy)).performClick()
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        assertEquals("sunset.jpg", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
     }
 
     @Test fun fillFramingIsTemporaryUntilApplied() {
@@ -131,10 +138,10 @@ class ScreenStateInstrumentedTest {
         bitmap.recycle()
         val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
         val uri = file.toURI().toString()
-        val applied = mutableListOf<Float?>()
+        val applied = mutableListOf<WallpaperFrame?>()
         val actions = object : WallpaperActions by unused<WallpaperActions>() {
-            override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean, horizontalBias: Float?) {
-                applied.add(horizontalBias)
+            override fun apply(wallpaperId: String, screen: ScreenType, startSequenceHere: Boolean, frame: WallpaperFrame?) {
+                applied.add(frame)
             }
         }
         val viewModel = WallpaperViewViewModel(
@@ -162,7 +169,7 @@ class ScreenStateInstrumentedTest {
             node(R.string.reset_to_default).assertIsNotEnabled()
             preview.performTouchInput { swipeLeft() }
             node(R.string.lock_screen_btn).performScrollTo().performClick()
-            check(checkNotNull(applied.single()) > 0.5f)
+            check(checkNotNull(applied.single()).x > 0.5f)
         } finally {
             viewModel.viewModelScope.cancel()
             db.close()
@@ -216,10 +223,17 @@ class ScreenStateInstrumentedTest {
                 compose.onAllNodes(hasText(context.getString(R.string.switch_button)) and isEnabled())
                     .fetchSemanticsNodes().isNotEmpty()
             }
+            val label = context.getString(R.string.fill)
+            awaitImage(label)
+            compose.onNodeWithContentDescription(label).performScrollTo().performTouchInput {
+                pinch(percentOffset(0.4f, 0.4f), percentOffset(0.6f, 0.6f), percentOffset(0.1f, 0.1f), percentOffset(0.9f, 0.9f))
+            }
             node(R.string.switch_button).performClick()
             compose.waitUntil(10_000) { schedule.value.liveAlbumId == "new" }
             assertEquals(false, schedule.value.enableChanger)
-            assertEquals("photo", runBlocking { wallpapers.getCurrentWallpaperFlow("new", ScreenType.LIVE).first()?.id })
+            val current = runBlocking { wallpapers.getCurrentWallpaperFlow("new", ScreenType.LIVE).first() }
+            assertEquals("photo", current?.id)
+            check(checkNotNull(current).zoom > 1f)
         } finally {
             viewModel.viewModelScope.cancel()
             db.close()

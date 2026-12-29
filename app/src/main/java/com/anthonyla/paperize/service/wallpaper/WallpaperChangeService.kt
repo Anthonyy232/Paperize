@@ -16,6 +16,7 @@ import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.core.runCatchingCancellable
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import dagger.hilt.android.AndroidEntryPoint
@@ -54,7 +55,7 @@ class WallpaperChangeService : Service() {
                             intent.getStringExtra(EXTRA_WALLPAPER_ID) ?: return@runCatchingCancellable,
                             screen,
                             intent.getBooleanExtra(EXTRA_START_SEQUENCE, false),
-                            intent.getFloatExtra(EXTRA_HORIZONTAL_BIAS, Float.NaN).takeIf { it in 0f..1f }
+                            intent.getFloatArrayExtra(EXTRA_FRAME)?.let(WallpaperFrame::fromArray)
                         )
                         ACTION_REAPPLY_EFFECTS -> controller.reapplyEffects(screen)
                     }
@@ -82,10 +83,10 @@ class WallpaperChangeService : Service() {
         wallpaperId: String,
         screen: ScreenType,
         startSequenceHere: Boolean,
-        horizontalBias: Float?
+        frame: WallpaperFrame?
     ) {
         val outcome = applySpecific(
-            wallpaperId, screen, settingsRepository.getScheduleSettings(), startSequenceHere, horizontalBias
+            wallpaperId, screen, settingsRepository.getScheduleSettings(), startSequenceHere, frame
         ) ?: return showError(R.string.wallpaper_not_found)
         if (outcome.changed) coordinator.resetAfterManualChange(screen)
         report(outcome)
@@ -149,7 +150,7 @@ class WallpaperChangeService : Service() {
         private const val ACTION_REAPPLY_EFFECTS = "com.anthonyla.paperize.ACTION_REAPPLY_EFFECTS"
         private const val EXTRA_SCREEN_TYPE = "screen_type"
         private const val EXTRA_WALLPAPER_ID = "wallpaper_id"
-        private const val EXTRA_HORIZONTAL_BIAS = "horizontal_bias"
+        private const val EXTRA_FRAME = "frame"
         private const val EXTRA_START_SEQUENCE = "start_sequence_here"
         private const val NOTIFICATION_ID = 1
         private const val ERROR_NOTIFICATION_ID = 2
@@ -166,12 +167,12 @@ class WallpaperChangeService : Service() {
             wallpaperId: String,
             screen: ScreenType,
             startSequenceHere: Boolean,
-            horizontalBias: Float?
+            frame: WallpaperFrame?
         ) = start(context, ACTION_APPLY_SPECIFIC_WALLPAPER) {
             putExtra(EXTRA_WALLPAPER_ID, wallpaperId)
             putExtra(EXTRA_SCREEN_TYPE, screen.name)
             putExtra(EXTRA_START_SEQUENCE, startSequenceHere)
-            if (horizontalBias != null) putExtra(EXTRA_HORIZONTAL_BIAS, horizontalBias)
+            if (frame != null) putExtra(EXTRA_FRAME, frame.toArray())
         }
 
         fun reapplyEffects(context: Context, screen: ScreenType) =

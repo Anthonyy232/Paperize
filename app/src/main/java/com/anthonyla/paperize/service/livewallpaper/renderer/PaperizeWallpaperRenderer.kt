@@ -9,6 +9,7 @@ import android.util.Log
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.service.image.BrightnessCalculator
 import com.anthonyla.paperize.service.image.blurSigma
 import com.anthonyla.paperize.service.image.createBlurredBackdrop
@@ -273,12 +274,13 @@ class PaperizeWallpaperRenderer internal constructor(
             imageHeight = imageHeight,
             scalingType = scalingType,
             parallaxIntensity = composition.parallaxIntensity,
-            normalizedOffsetX = composition.offset
+            normalizedOffsetX = composition.offset,
+            frame = picture.frame
         )
 
         val halfHeight = if (flipY) -viewHeight / 2f else viewHeight / 2f
         Matrix.orthoM(mvpMatrix, 0, -viewWidth / 2f, viewWidth / 2f, -halfHeight, halfHeight, -1f, 1f)
-        Matrix.translateM(mvpMatrix, 0, transform.horizontalOffset, 0f, 0f)
+        Matrix.translateM(mvpMatrix, 0, transform.horizontalOffset, transform.verticalOffset, 0f)
         Matrix.scaleM(
             mvpMatrix,
             0,
@@ -317,7 +319,8 @@ class PaperizeWallpaperRenderer internal constructor(
         val height = surfaceHeight
         if (width <= 0 || height <= 0) return
         val scaling = currentScalingType
-        val crop = (scaling == ScalingType.FILL || scaling == ScalingType.NONE) &&
+        val frame = imageLoader.frame
+        val crop = (scaling == ScalingType.FILL && frame == WallpaperFrame() || scaling == ScalingType.NONE) &&
             parallaxIntensity == 0 && !adaptiveBrightnessEnabled && currentEffects.activeVignette == 0
         croppedToViewport = crop
 
@@ -327,6 +330,18 @@ class PaperizeWallpaperRenderer internal constructor(
                 if (success) appliedLoader = imageLoader
                 callbacks.onDecodeResult(imageLoader, success)
             }
+        }
+
+        if (imageLoader === EmptyImageLoader) {
+            val queued = callbacks.queueEventOnGlThread {
+                if (loadGeneration.get() == generation) {
+                    replaceLayer(null)
+                    callbacks.requestRender()
+                    report(true)
+                }
+            }
+            if (!queued) report(false)
+            return
         }
 
         currentLoadJob = loadingScope.launch {
@@ -353,7 +368,7 @@ class PaperizeWallpaperRenderer internal constructor(
 
                 val queued = callbacks.queueEventOnGlThread {
                     if (loadGeneration.get() == generation) {
-                        report(uploadBitmap(bitmap, backdrop, sourceBrightness, skipCrossfade))
+                        report(uploadBitmap(bitmap, backdrop, sourceBrightness, frame, skipCrossfade))
                     } else {
                         bitmap.recycle()
                         backdrop?.recycle()
@@ -371,14 +386,22 @@ class PaperizeWallpaperRenderer internal constructor(
         }
     }
 
+    private fun replaceLayer(layer: Layer?) {
+        currentLayer?.recycle()
+        nextLayer?.recycle()
+        currentLayer = layer
+        nextLayer = null
+    }
+
     private fun uploadBitmap(
         bitmap: Bitmap,
         backdrop: Bitmap?,
         sourceBrightness: Float,
+        frame: WallpaperFrame,
         skipCrossfade: Boolean
     ): Boolean {
         try {
-            val picture = GLPicture(bitmap, sourceBrightness)
+            val picture = GLPicture(bitmap, sourceBrightness, frame)
             val layer = try {
                 Layer(picture, backdrop?.let { GLPicture(it, sourceBrightness) })
             } catch (e: Throwable) {
@@ -387,10 +410,7 @@ class PaperizeWallpaperRenderer internal constructor(
             }
 
             if (skipCrossfade) {
-                currentLayer?.recycle()
-                nextLayer?.recycle()
-                currentLayer = layer
-                nextLayer = null
+                replaceLayer(layer)
             } else {
                 nextLayer?.recycle()
                 nextLayer = layer

@@ -5,6 +5,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
@@ -62,11 +63,12 @@ class SettingsCoordinatorTest {
         coEvery { wallpapers.getWallpaperById("picked") } returns testWallpaper("picked", "a")
         every { actions.isLiveWallpaperActive() } returns true
 
-        assertFalse(coordinator.selectLiveWallpaper("picked", startSequenceHere = true))
+        val frame = WallpaperFrame(0.25f, 1f, 2f)
+        assertFalse(coordinator.selectLiveWallpaper("picked", startSequenceHere = true, frame = frame))
 
         assertEquals(paused, stored)
         coVerifyOrder {
-            wallpapers.startSequenceAfter("a", ScreenType.LIVE, "picked", PlaybackOrder.Album)
+            wallpapers.startSequenceAfter("a", ScreenType.LIVE, "picked", PlaybackOrder.Album, frame)
             actions.reloadLiveWallpaper()
         }
         verify(exactly = 0) { actions.change(any()) }

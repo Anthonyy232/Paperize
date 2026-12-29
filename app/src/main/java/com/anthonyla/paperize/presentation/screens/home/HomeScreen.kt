@@ -80,6 +80,7 @@ fun HomeScreen(
     val showLiveWallpaperPrompt by viewModel.showLiveWallpaperPrompt.collectAsStateWithLifecycle()
     val currentHomeWallpaper by viewModel.currentHomeWallpaper.collectAsStateWithLifecycle()
     val currentLockWallpaper by viewModel.currentLockWallpaper.collectAsStateWithLifecycle()
+    val currentLiveWallpaper by viewModel.currentLiveWallpaper.collectAsStateWithLifecycle()
     val removedWallpaper by viewModel.removedWallpaper.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -158,8 +159,9 @@ fun HomeScreen(
                                 onChangeWallpaperNow = viewModel::changeWallpaperNow,
                                 homeWallpaper = currentHomeWallpaper,
                                 lockWallpaper = currentLockWallpaper,
+                                liveWallpaper = currentLiveWallpaper,
                                 onNavigateToWallpaperView = onNavigateToWallpaperView,
-                                onRemoveWallpaper = viewModel::removeCurrentWallpaper
+                                onRemoveWallpaper = { viewModel.removeCurrentWallpaper(it, mode) }
                             )
                         }
                     }

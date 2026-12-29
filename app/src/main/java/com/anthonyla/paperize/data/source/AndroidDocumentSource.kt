@@ -34,6 +34,7 @@ class AndroidDocumentSource @Inject constructor(
 
     override suspend fun readImage(uri: String): SourceImage = withContext(Dispatchers.IO) {
         val source = uri.toUri()
+        val fallback = source.lastPathSegment.orEmpty().substringAfterLast('/').substringAfterLast(':')
         val projection = arrayOf(OpenableColumns.DISPLAY_NAME, DocumentsContract.Document.COLUMN_LAST_MODIFIED)
         try {
             context.contentResolver.query(source, projection, null, null, null)?.use { cursor ->
@@ -41,15 +42,15 @@ class AndroidDocumentSource @Inject constructor(
                     val name = cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
                     val modified = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                     return@withContext SourceImage(
-                        uri, name ?: uri.substringAfterLast('/'),
+                        uri, name ?: fallback,
                         if (modified < 0 || cursor.isNull(modified)) 0L else cursor.getLong(modified)
                     )
                 }
             }
-            SourceImage(uri, uri.substringAfterLast('/'), 0L)
+            SourceImage(uri, fallback, 0L)
         } catch (_: RuntimeException) {
             val document = DocumentFile.fromSingleUri(context, source)
-            SourceImage(uri, document?.name ?: uri.substringAfterLast('/'), document?.lastModified() ?: 0L)
+            SourceImage(uri, document?.name ?: fallback, document?.lastModified() ?: 0L)
         }
     }
 

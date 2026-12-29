@@ -13,6 +13,7 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
+import com.anthonyla.paperize.domain.model.frame
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.livewallpaper.gl.GLWallpaperService
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
@@ -110,7 +111,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             val settings = settingsRepository.getScheduleSettings()
             return try {
                 wallpaperPreparer.selectLive(settings, reason, isPreview, sampleIndex) {
-                    ContentUriImageLoader.open(contentResolver, it.uri.toUri())
+                    ContentUriImageLoader.open(contentResolver, it.uri.toUri(), it.frame)
                 }
             } catch (_: EmptyAlbumException) {
                 Log.w(TAG, "No wallpapers in album ${settings.liveAlbumId}")
@@ -242,13 +243,19 @@ internal suspend fun WallpaperPreparer.selectLive(
         }
         if (preview || !settings.enableChanger) {
             for (index in (sampleIndex ?: 0) until MAX_WALLPAPER_LOAD_RETRIES) {
-                val sample = sampleWallpaper(albumId, index) ?: break
-                open(sample)?.let { return LiveSelection(it, nextSampleIndex = index + 1) }
+                val sample = sampleWallpaper(albumId, index)
+                    ?: return if (index == 0) LiveSelection(EmptyImageLoader) else null
+                val loader = open(sample) ?: continue
+                return LiveSelection(
+                    loader,
+                    applied = if (preview) null else ({ recordCurrent(albumId, ScreenType.LIVE, sample.id) }),
+                    nextSampleIndex = index + 1
+                )
             }
-            return LiveSelection(EmptyImageLoader)
+            return null
         }
     }
-    if (reason == Reason.AUTOMATIC && !settings.enableChanger) return LiveSelection(EmptyImageLoader)
+    if (reason == Reason.AUTOMATIC && !settings.enableChanger) return null
     val order = settings.playbackOrder
     return dequeueReadable(albumId, ScreenType.LIVE, order) { candidate ->
         val loader = open(candidate) ?: return@dequeueReadable null

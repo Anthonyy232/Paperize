@@ -3,6 +3,7 @@ package com.anthonyla.paperize.service.livewallpaper.gl
 import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLUtils
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.service.livewallpaper.renderer.GLGeometry
 import java.nio.FloatBuffer
 import kotlin.math.ceil
@@ -10,7 +11,8 @@ import kotlin.math.min
 
 internal class GLPicture(
     bitmap: Bitmap,
-    val sourceBrightness: Float
+    val sourceBrightness: Float,
+    val frame: WallpaperFrame = WallpaperFrame()
 ) {
 
     val width = bitmap.width

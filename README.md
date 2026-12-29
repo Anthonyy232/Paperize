@@ -58,7 +58,9 @@ Brightness, blur, vignette and a gray filter each have a strength slider and sep
 
 ## Static and live modes
 
-**Static mode** sets ordinary wallpapers through the system, which is simple and light on the battery. You can also open any image in an album and set it yourself. With **Fill**, drag a wide image in the **Set wallpaper** dialog to choose which part stays visible. Paperize remembers the framing when you apply it. A scrolling home screen keeps the full width.
+In either mode, tap the current wallpaper to see the image and copy its filename. To adjust framing, open an image in an album and tap **Set wallpaper**. With **Fill**, pinch to zoom and drag to position the photo. Paperize remembers the framing when you apply it. Tap **Reset to default** to center it at its original zoom.
+
+**Static mode** sets ordinary wallpapers through the system, which is simple and light on the battery. A scrolling home screen keeps the full width.
 
 **Live wallpaper mode** runs Paperize as a live wallpaper showing one album on both screens, with a crossfade between wallpapers, **Double-Tap to Change**, **Change on Screen Off**, a **Parallax Effect** if your launcher supports it, and intervals down to 1 minute (under 15 minutes only while the wallpaper is visible).
 

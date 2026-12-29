@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.anthonyla.paperize.benchmarkJpeg
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.logPeakMemory
 import com.anthonyla.paperize.measureWork
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
@@ -30,6 +31,22 @@ class WallpaperBitmapInstrumentedTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val files = mutableListOf<File>()
+
+    @Test fun zoomedFillChoosesTheBottomHalfWithoutChangingTheOutputSize() {
+        val source = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.RED)
+        source.setPixels(IntArray(10000) { Color.GREEN }, 0, 100, 0, 100, 100, 100)
+        val uri = Uri.fromFile(createPng(source))
+        source.recycle()
+
+        val result = checkNotNull(
+            retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, WallpaperFrame(y = 1f, zoom = 2f))
+        )
+        assertEquals(100, result.width)
+        assertEquals(200, result.height)
+        assertEquals(Color.GREEN, result.getPixel(50, 20))
+        result.recycle()
+    }
 
     @After
     fun cleanUp() {
@@ -201,14 +218,16 @@ class WallpaperBitmapInstrumentedTest {
         assertEquals(Color.BLUE, centered.getPixel(99, 100))
         centered.recycle()
 
-        val left = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, 0f))
-        val right = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, 1f))
+        val left = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, WallpaperFrame(0f)))
+        val right = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, WallpaperFrame(1f)))
         assertEquals(Color.YELLOW, left.getPixel(0, 100))
         assertEquals(Color.CYAN, right.getPixel(99, 100))
         left.recycle()
         right.recycle()
 
-        val scrolling = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, true, false))
+        val scrolling = checkNotNull(
+            retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, true, false, WallpaperFrame(1f, 1f, 2f))
+        )
         assertEquals(400, scrolling.width)
         assertEquals(200, scrolling.height)
         assertEquals(Color.GREEN, scrolling.getPixel(150, 100))

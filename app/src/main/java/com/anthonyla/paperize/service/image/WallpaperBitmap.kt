@@ -27,7 +27,9 @@ import android.util.Log
 import androidx.core.graphics.createBitmap
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 private const val TAG = "WallpaperBitmap"
 private const val MAX_BLUR_RADIUS = 25.0f
@@ -50,15 +52,18 @@ fun retrieveBitmap(
     scaling: ScalingType,
     preserveSourceOverflow: Boolean,
     blurFitBackground: Boolean,
-    horizontalBias: Float = 0.5f
+    frame: WallpaperFrame = WallpaperFrame()
 ): Bitmap? {
     var cropped = false
-    val bitmap = decodeBitmap(context.contentResolver, wallpaperUri, width, height, scaling, allowUpscaling = true) { decodedWidth, decodedHeight ->
+    val zoom = if (scaling == ScalingType.FILL && !preserveSourceOverflow) frame.zoom else 1f
+    val bitmap = decodeBitmap(
+        context.contentResolver, wallpaperUri, (width * zoom).roundToInt(), (height * zoom).roundToInt(), scaling, allowUpscaling = true
+    ) { decodedWidth, decodedHeight ->
         if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
             (decodedWidth > width || decodedHeight > height)
         ) {
-            val cropX = ((decodedWidth - width) * horizontalBias.coerceIn(0f, 1f)).toInt()
-            val cropY = (decodedHeight - height) / 2
+            val cropX = ((decodedWidth - width) * frame.x).toInt()
+            val cropY = ((decodedHeight - height) * frame.y).toInt()
             crop = Rect(cropX, cropY, cropX + width, cropY + height)
         } else if (scaling == ScalingType.NONE) {
             centeredCrop(decodedWidth, decodedHeight, width, height)?.let {

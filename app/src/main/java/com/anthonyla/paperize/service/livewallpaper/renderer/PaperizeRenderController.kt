@@ -66,8 +66,9 @@ internal class PaperizeRenderController(
 
     fun onDecodeResult(loader: ImageLoader, success: Boolean) {
         val selection = queued ?: return
-        if (selection.loader !== loader || loader === EmptyImageLoader) return
+        if (selection.loader !== loader) return
         queued = null
+        if (loader === EmptyImageLoader) return
         if (success) {
             restoreOnPause = false
             resetRetries()
@@ -109,6 +110,7 @@ internal class PaperizeRenderController(
                 runCatchingCancellable {
                     val selection = openWallpaper(reason, sampleIndex)
                     if (selection == null) {
+                        sampleIndex = null
                         if (isActive && pending == null) retryLater(reason)
                     } else if (isActive && pending == null) {
                         queued = selection

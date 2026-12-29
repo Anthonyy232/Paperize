@@ -7,6 +7,8 @@ import androidx.navigation.toRoute
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.WallpaperFrame
+import com.anthonyla.paperize.domain.model.frame
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
@@ -48,12 +50,12 @@ class WallpaperViewViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { wallpapers.getWallpaperAlbums(route.wallpaperId, it) }
 
-    suspend fun savedBias() = wallpapers.getWallpaperById(route.wallpaperId)?.horizontalBias
+    suspend fun savedFrame() = wallpapers.getWallpaperById(route.wallpaperId)?.frame
 
-    suspend fun applyLive(startSequenceHere: Boolean) =
-        coordinator.selectLiveWallpaper(route.wallpaperId, startSequenceHere)
+    suspend fun applyLive(startSequenceHere: Boolean, frame: WallpaperFrame?) =
+        coordinator.selectLiveWallpaper(route.wallpaperId, startSequenceHere, frame)
 
-    fun applyTo(screenType: ScreenType, startSequenceHere: Boolean, horizontalBias: Float?) {
-        actions.apply(route.wallpaperId, screenType, startSequenceHere, horizontalBias)
+    fun applyTo(screenType: ScreenType, startSequenceHere: Boolean, frame: WallpaperFrame?) {
+        actions.apply(route.wallpaperId, screenType, startSequenceHere, frame)
     }
 }

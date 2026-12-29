@@ -93,8 +93,8 @@ interface WallpaperDao {
     """)
     suspend fun getAlbumCoverUri(albumId: String): String?
 
-    @Query("UPDATE wallpapers SET horizontalBias = :bias WHERE id = :wallpaperId")
-    suspend fun setHorizontalBias(wallpaperId: String, bias: Float)
+    @Query("UPDATE wallpapers SET horizontalBias = :x, verticalBias = :y, zoom = :zoom WHERE id = :wallpaperId")
+    suspend fun setFrame(wallpaperId: String, x: Float, y: Float, zoom: Float)
 
     @Query("""
         SELECT a.id AS selectedId, a.name AS selectedName,
@@ -114,9 +114,9 @@ interface WallpaperDao {
     suspend fun getOrderedWallpaperIdsByAlbum(albumId: String): List<String>
 }
 
-private const val INSERT_BATCH_SIZE = 90
-private const val INSERT_ROW = "(?,?,?,?,?,?,?,?,?,?)"
-private const val INSERT_COLUMNS = "INSERT INTO wallpapers(id,albumId,folderId,uri,fileName,dateModified,displayOrder,addedAt,uriHash,horizontalBias) VALUES "
+private const val INSERT_BATCH_SIZE = 80
+private const val INSERT_ROW = "(?,?,?,?,?,?,?,?,?,?,?,?)"
+private const val INSERT_COLUMNS = "INSERT INTO wallpapers(id,albumId,folderId,uri,fileName,dateModified,displayOrder,addedAt,uriHash,horizontalBias,verticalBias,zoom) VALUES "
 private const val PROGRESS_INTERVAL = 5 * INSERT_BATCH_SIZE
 
 internal suspend fun SupportSQLiteDatabase.insertBatches(
@@ -144,6 +144,8 @@ internal suspend fun SupportSQLiteDatabase.insertBatches(
                     statement.bindLong(field++, photo.addedAt)
                     statement.bindLong(field++, photo.uri.hashCode().toLong())
                     statement.bindDouble(field++, photo.horizontalBias.toDouble())
+                    statement.bindDouble(field++, photo.verticalBias.toDouble())
+                    statement.bindDouble(field++, photo.zoom.toDouble())
                     saved++
                 }
                 statement.execute()

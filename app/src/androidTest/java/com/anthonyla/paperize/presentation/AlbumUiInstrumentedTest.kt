@@ -66,10 +66,34 @@ class AlbumUiInstrumentedTest {
                 albums = emptyList(), scheduleSettings = settings(),
                 animate = true, wallpaperMode = mode(),
                 onToggleChanger = {}, onSelectAlbum = { _, _ -> }, onUpdateScheduleSettings = onEdit,
-                onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null,
+                onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null, liveWallpaper = null,
                 onNavigateToWallpaperView = {}, onRemoveWallpaper = {}
             )
         }
+    }
+
+    @Test fun livePreviewOpensAndRemovesOnlyTheLiveWallpaper() {
+        val live = testWallpaper("live", "album", "content://test/live").copy(fileName = "sky.jpg")
+        val viewed = mutableListOf<String>()
+        val removed = mutableListOf<String>()
+        compose.setContent {
+            PaperizeTheme(DarkMode.LIGHT, false) {
+                WallpaperScreen(
+                    albums = emptyList(), scheduleSettings = ScheduleSettings(liveAlbumId = "album"),
+                    animate = false, wallpaperMode = WallpaperMode.LIVE,
+                    onToggleChanger = {}, onSelectAlbum = { _, _ -> }, onUpdateScheduleSettings = {},
+                    onChangeWallpaperNow = {}, homeWallpaper = testWallpaper("old"), lockWallpaper = null,
+                    liveWallpaper = live, onNavigateToWallpaperView = { viewed.add(it.id) },
+                    onRemoveWallpaper = { removed.add(it.id) }
+                )
+            }
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.content_desc_current_home_wallpaper))
+            .assertDoesNotExist()
+        compose.onNodeWithContentDescription("sky.jpg").performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.remove_selected_title, 1)).performClick()
+        assertEquals(listOf(live.id), viewed)
+        assertEquals(listOf(live.id), removed)
     }
 
     @Test fun currentWallpaperImagesAndRemoveButtonsTargetTheirOwnWallpaper() {
@@ -80,7 +104,7 @@ class AlbumUiInstrumentedTest {
         compose.setContent {
             PaperizeTheme(DarkMode.LIGHT, false) {
                 CurrentWallpaperPreview(
-                    home, lock, ScheduleSettings(), animate = false,
+                    home, lock, null, ScheduleSettings(), animate = false,
                     onView = { viewed.add(it.id) },
                     onRemove = { removed.add(it.id) }
                 )

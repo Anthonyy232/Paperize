@@ -17,12 +17,15 @@ import com.anthonyla.paperize.presentation.ViewModelTestRule
 import com.anthonyla.paperize.testAlbumSummary
 import com.anthonyla.paperize.testWallpaper
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
+import io.mockk.verifySequence
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +50,7 @@ class HomeViewModelTest {
     private val wallpapers = mockk<WallpaperRepository>(relaxed = true)
     private val coordinator = mockk<SettingsCoordinator>(relaxed = true)
     private val actions = mockk<WallpaperActions>(relaxed = true)
+    private val mode = MutableStateFlow(WallpaperMode.STATIC)
     private val stored = MutableStateFlow(ScheduleSettings(homeEnabled = true, homeAlbumId = "old"))
     private val imports = mockk<ImportWallpapersUseCase>()
     private lateinit var viewModel: HomeViewModel
@@ -56,7 +60,7 @@ class HomeViewModelTest {
     @Before fun setUp() {
         every { albums.getAlbumSummariesFlow() } returns flowOf(emptyList())
         every { settings.getScheduleSettingsFlow() } returns stored
-        every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
+        every { settings.getWallpaperModeFlow() } returns mode
         every { wallpapers.getCurrentWallpaperFlow(any(), any()) } returns flowOf(null)
         viewModel = HomeViewModel(albums, settings, wallpapers, coordinator, actions, imports)
         viewModelRule.store.put("home", viewModel)
@@ -135,16 +139,68 @@ class HomeViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentLockWallpaper.collect() }
         runCurrent()
 
-        viewModel.removeCurrentWallpaper(shown)
+        viewModel.removeCurrentWallpaper(shown, WallpaperMode.STATIC)
         advanceUntilIdle()
         verify { actions.change(ScreenType.HOME) }
         assertEquals(shown, viewModel.removedWallpaper.value)
 
         lockCurrent.value = shown
         runCurrent()
-        viewModel.removeCurrentWallpaper(shown)
+        viewModel.removeCurrentWallpaper(shown, WallpaperMode.STATIC)
         advanceUntilIdle()
         verify { actions.change(ScreenType.BOTH) }
+    }
+
+    @Test fun `paused live removal advances only live and clears the missing preview`() = runTest {
+        val shown = testWallpaper("shown", "old")
+        val current = MutableStateFlow<Wallpaper?>(shown)
+        stored.value = stored.value.copy(liveAlbumId = "old", enableChanger = false)
+        mode.value = WallpaperMode.LIVE
+        every { wallpapers.getCurrentWallpaperFlow("old", ScreenType.LIVE) } returns current
+        val removal = CompletableDeferred<Wallpaper>()
+        coEvery { albums.removeWallpaper(shown.id) } coAnswers { removal.await() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentLiveWallpaper.collect() }
+        runCurrent()
+        assertEquals(shown, viewModel.currentLiveWallpaper.value)
+
+        viewModel.removeCurrentWallpaper(shown, WallpaperMode.LIVE)
+        runCurrent()
+        current.value = null
+        runCurrent()
+        assertEquals(null, viewModel.currentLiveWallpaper.value)
+        removal.complete(shown)
+        advanceUntilIdle()
+        assertEquals(shown, viewModel.removedWallpaper.value)
+        verifySequence { actions.change(ScreenType.LIVE) }
+    }
+
+    @Test fun `live preview and removal follow the selected album and mode`() = runTest {
+        val shown = testWallpaper("shown", "old")
+        stored.value = stored.value.copy(liveAlbumId = "old")
+        mode.value = WallpaperMode.LIVE
+        every { wallpapers.getCurrentWallpaperFlow("old", ScreenType.LIVE) } returns flowOf(shown)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentLiveWallpaper.collect() }
+        runCurrent()
+        stored.value = stored.value.copy(liveAlbumId = "new")
+        runCurrent()
+        assertEquals(null, viewModel.currentLiveWallpaper.value)
+        viewModel.removeCurrentWallpaper(shown, WallpaperMode.LIVE)
+        runCurrent()
+        coVerify(exactly = 0) { albums.removeWallpaper(any()) }
+
+        stored.value = stored.value.copy(liveAlbumId = "old")
+        runCurrent()
+        val removal = CompletableDeferred<Wallpaper>()
+        coEvery { albums.removeWallpaper(shown.id) } coAnswers { removal.await() }
+        viewModel.removeCurrentWallpaper(shown, WallpaperMode.LIVE)
+        runCurrent()
+        mode.value = WallpaperMode.STATIC
+        runCurrent()
+        assertEquals(null, viewModel.currentLiveWallpaper.value)
+        removal.complete(shown)
+        advanceUntilIdle()
+        assertEquals(shown, viewModel.removedWallpaper.value)
+        verify(exactly = 0) { actions.change(any()) }
     }
 
     @Test fun `a failed write is logged and the next one still runs`() = runTest {

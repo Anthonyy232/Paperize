@@ -20,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.anthonyla.paperize.benchmarkJpeg
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.domain.model.WallpaperEffects
+import com.anthonyla.paperize.domain.model.WallpaperFrame
 import com.anthonyla.paperize.logPeakMemory
 import com.anthonyla.paperize.measureWork
 import com.anthonyla.paperize.service.image.processBitmap
@@ -258,6 +259,26 @@ class LiveWallpaperShaderInstrumentedTest {
         assertEquals(valid to true, decodes.poll(5, TimeUnit.SECONDS))
         renderer.onDrawFrame(gl)
         assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) >= 250)
+    }
+
+    @Test
+    fun zoomedFillDisplaysTheSelectedHalfAndClearsBothLayersWhenEmptied() {
+        createRendererSurface()
+        val bottom = pngLoader(boundaryBitmap(horizontalBoundary = false), WallpaperFrame(y = 1f, zoom = 2f))
+        renderer.queueWallpaper(bottom, skipCrossfade = true)
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertTrue(Color.red(readPixel(SIZE / 2, SIZE - 8)) >= 250)
+
+        renderer.queueWallpaper(pngLoader(solidBitmap(Color.RED)))
+        nextUpload().invoke()
+        renderer.queueWallpaper(EmptyImageLoader)
+        nextUpload().invoke()
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.BLACK, readPixel(SIZE / 2, SIZE / 2))
+        nowNanos += TimeUnit.MILLISECONDS.toNanos(CROSSFADE_DURATION_MS.toLong())
+        renderer.onDrawFrame(gl)
+        assertEquals(Color.BLACK, readPixel(SIZE / 2, SIZE / 2))
     }
 
     @Test
@@ -553,11 +574,11 @@ class LiveWallpaperShaderInstrumentedTest {
 
     private fun nextUpload() = checkNotNull(uploads.poll(5, TimeUnit.SECONDS))
 
-    private fun pngLoader(bitmap: Bitmap): ContentUriImageLoader {
+    private fun pngLoader(bitmap: Bitmap, frame: WallpaperFrame = WallpaperFrame()): ContentUriImageLoader {
         val file = File.createTempFile("live-renderer", ".png", app.cacheDir).also(files::add)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
-        return ContentUriImageLoader(app.contentResolver, Uri.fromFile(file))
+        return ContentUriImageLoader(app.contentResolver, Uri.fromFile(file), frame)
     }
 
     private fun drawEffects(

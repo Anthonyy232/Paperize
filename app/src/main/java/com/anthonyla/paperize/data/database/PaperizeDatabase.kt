@@ -34,10 +34,11 @@ import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
         WallpaperCurrentEntity::class,
         ExcludedWallpaperEntity::class
     ],
-    version = 3,
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 3, spec = LegacyQueueMigration::class),
-        AutoMigration(from = 2, to = 3)
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4)
     ]
 )
 abstract class PaperizeDatabase : RoomDatabase() {
