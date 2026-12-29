@@ -77,7 +77,7 @@ jobs:
           cat > notes.md <<EOF
           ![Paperize ${TAG#v}](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/media/releases/$TAG.png)
 
-          <!-- One line per change, written for users: no internals, dependency lists or test counts. Delete empty sections. -->
+          <!-- Put any required steps under **Before updating** here. Describe each change in one line for users and remove empty sections. -->
 
           ### New
 

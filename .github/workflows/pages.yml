@@ -3,42 +3,50 @@ name: Pages
 on:
   push:
     branches: [main]
+    paths: ['site/**', 'assets/logo*.svg', '.github/check-site.py', '.github/workflows/pages.yml']
+  pull_request:
     paths:
-      - "site/**"
-      - "assets/logo.svg"
-      - ".github/workflows/pages.yml"
+      - site/**
+      - assets/logo*.svg
+      - .github/check-site.py
+      - .github/workflows/pages.yml
+      - README.md
+      - .github/readme/**
+      - LICENSE
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  deploy:
-    name: Deploy site
+  check:
+    name: Check site and README
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cp assets/logo.svg assets/logo-small.svg site/
+      - run: python3 .github/check-site.py https://anthonyy232.github.io/Paperize/
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - name: Checkout repository source code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - run: cp assets/logo.svg site/
-
-      - name: Upload site
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

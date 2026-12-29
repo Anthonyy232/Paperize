@@ -9,3 +9,9 @@ An Android app that changes the home and lock screen wallpaper on a schedule. `.
 - F-Droid pins the commit of every version: never rewrite a released commit, move or rename a tag, or rename a release asset. `crowdin-translations` and `media` are live branches, not stale ones.
 - A pushed `v*` tag is the store submission: F-Droid builds it straight away and compares it with the release APK. CI attaches the signed APK to a draft release: publish it as soon as the APK is attached, or the F-Droid comparison fails.
 - Translations arrive only through the Crowdin sync's own pull request. A locale fixed by hand must also be uploaded to Crowdin, or the next sync replaces the fix.
+
+## Release notes
+
+Open with the release banner. If users need to act before updating, put a bold **Before updating** notice immediately below it with the steps and what happens if they skip them.
+
+Use only the sections `### New`, `### Improved` and `### Fixed` that have changes. Write one line per change from the user's perspective. Finish with install links and a **Full changelog** comparison with the previous release.
