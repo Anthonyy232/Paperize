@@ -39,7 +39,13 @@ jobs:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
       - name: Check the build left the tree clean
-        run: test -z "$(git status --porcelain)" || { git status --short; exit 1; }
+        shell: bash
+        run: |
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            exit 1
+          fi
 
   release-build:
     name: Release build
