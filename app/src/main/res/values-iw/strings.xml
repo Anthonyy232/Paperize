@@ -179,7 +179,6 @@
   <string name="change_wallpaper_now">החלפת הטפט עכשיו</string>
   <string name="set_wallpaper">הגדרה כטפט</string>
   <string name="home_and_lock_screens">מסכי הבית והנעילה</string>
-  <string name="individual_wallpaper_static_only">יש לעבור למצב סטטי כדי להגדיר טפט בודד.</string>
   <string name="change_next_wallpaper_shortcut">מעבר לטפט המוגדר הבא</string>
   <string name="import_failed">הייבוא לא הושלם. יש לוודא שהקבצים או התיקייה זמינים ולנסות שוב.</string>
   <string name="import_permission_error">לא ניתן לשמור גישה לבחירה הזו. יש לבחור שוב את הקבצים או התיקייה ממיקום נגיש.</string>

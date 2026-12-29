@@ -171,7 +171,6 @@
   <string name="change_wallpaper_now">今すぐ壁紙を変更</string>
   <string name="set_wallpaper">壁紙に設定</string>
   <string name="home_and_lock_screens">ホーム画面とロック画面</string>
-  <string name="individual_wallpaper_static_only">個別の壁紙を設定するには、静止画モードに切り替えてください。</string>
   <string name="change_next_wallpaper_shortcut">設定済みの次の壁紙に変更</string>
   <string name="import_failed">インポートを完了できませんでした。ファイルまたはフォルダが利用可能か確認して、もう一度お試しください。</string>
   <string name="import_permission_error">この選択へのアクセスを維持できませんでした。アクセス可能な場所からファイルまたはフォルダを選択し直してください。</string>

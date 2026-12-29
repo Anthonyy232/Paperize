@@ -54,7 +54,7 @@ fun NavigationGraph(
     val context = LocalContext.current
     fun viewWallpaper(wallpaper: Wallpaper, showApply: Boolean = true) {
         navController.navigate(
-            WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName, showApply)
+            WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName, wallpaper.albumId, showApply)
         )
     }
 

@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Alterar papel de parede agora</string>
   <string name="set_wallpaper">Definir papel de parede</string>
   <string name="home_and_lock_screens">Ecrãs principal e de bloqueio</string>
-  <string name="individual_wallpaper_static_only">Mude para o modo estático para definir um papel de parede individual.</string>
   <string name="change_next_wallpaper_shortcut">Mudar para o próximo papel de parede configurado</string>
   <string name="import_failed">Não foi possível concluir a importação. Verifique se os ficheiros ou a pasta estão disponíveis e tente novamente.</string>
   <string name="import_permission_error">Não foi possível manter o acesso a esta seleção. Selecione novamente os ficheiros ou a pasta a partir de uma localização acessível.</string>

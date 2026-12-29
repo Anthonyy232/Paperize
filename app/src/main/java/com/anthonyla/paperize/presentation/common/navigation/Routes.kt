@@ -25,6 +25,7 @@ data class WallpaperViewRoute(
     val wallpaperId: String,
     val wallpaperUri: String,
     val wallpaperName: String,
+    val albumId: String,
     val showApply: Boolean = true
 )
 

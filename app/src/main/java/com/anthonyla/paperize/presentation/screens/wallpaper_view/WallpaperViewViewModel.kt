@@ -8,8 +8,10 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.platform.WallpaperActions
+import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.common.navigation.WallpaperViewRoute
 import com.anthonyla.paperize.presentation.common.stateWhileSubscribed
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,9 +23,13 @@ class WallpaperViewViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     settingsRepository: SettingsRepository,
     private val actions: WallpaperActions,
-    private val wallpapers: WallpaperRepository
+    private val wallpapers: WallpaperRepository,
+    private val coordinator: SettingsCoordinator,
+    private val albums: AlbumRepository
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<WallpaperViewRoute>()
+    val albumId = route.albumId
+    val liveAlbums by lazy { albums.getAlbumSummariesFlow() }
 
     val showApply = route.showApply
     val wallpaperUri = route.wallpaperUri
@@ -36,6 +42,9 @@ class WallpaperViewViewModel @Inject constructor(
         .stateWhileSubscribed(viewModelScope, null)
 
     suspend fun savedBias() = wallpapers.getWallpaperById(route.wallpaperId)?.horizontalBias
+
+    suspend fun applyLive(startSequenceHere: Boolean) =
+        coordinator.selectLiveWallpaper(route.wallpaperId, startSequenceHere)
 
     fun applyTo(screenType: ScreenType, startSequenceHere: Boolean, horizontalBias: Float?) {
         actions.apply(route.wallpaperId, screenType, startSequenceHere, horizontalBias)

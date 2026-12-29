@@ -3,12 +3,15 @@ package com.anthonyla.paperize.domain.usecase
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.platform.RotationScheduler
 import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
+import com.anthonyla.paperize.domain.repository.WallpaperRepository
+import com.anthonyla.paperize.testWallpaper
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -40,7 +43,8 @@ class SettingsCoordinatorTest {
     private var mode = WallpaperMode.STATIC
     private val history = mutableListOf<ScheduleSettings>()
     private val stored get() = history.last()
-    private val coordinator = SettingsCoordinator(settings, albums, scheduler, actions)
+    private val wallpapers = mockk<WallpaperRepository>(relaxed = true)
+    private val coordinator = SettingsCoordinator(settings, albums, scheduler, actions, wallpapers)
 
     @Before fun setUp() {
         coEvery { settings.getWallpaperMode() } answers { mode }
@@ -48,6 +52,51 @@ class SettingsCoordinatorTest {
         coEvery { settings.updateScheduleSettings(any()) } answers {
             history += firstArg<(ScheduleSettings) -> ScheduleSettings>()(stored)
             stored
+        }
+    }
+
+    @Test fun pickingInThePausedLiveAlbumRestoresThePhotoWithoutAdvancingOrResuming() = runTest {
+        mode = WallpaperMode.LIVE
+        val paused = ScheduleSettings(liveAlbumId = "a", enableChanger = false)
+        history += paused
+        coEvery { wallpapers.getWallpaperById("picked") } returns testWallpaper("picked", "a")
+        every { actions.isLiveWallpaperActive() } returns true
+
+        assertFalse(coordinator.selectLiveWallpaper("picked", startSequenceHere = true))
+
+        assertEquals(paused, stored)
+        coVerifyOrder {
+            wallpapers.startSequenceAfter("a", ScreenType.LIVE, "picked", PlaybackOrder.Album)
+            actions.reloadLiveWallpaper()
+        }
+        verify(exactly = 0) { actions.change(any()) }
+    }
+
+    @Test fun firstLivePickSelectsItsAlbumWithoutStartingRotation() = runTest {
+        mode = WallpaperMode.LIVE
+        history += ScheduleSettings()
+        coEvery { wallpapers.getWallpaperById("picked") } returns testWallpaper("picked", "a")
+
+        coordinator.selectLiveWallpaper("picked", startSequenceHere = false)
+
+        assertEquals(ScheduleSettings(liveAlbumId = "a"), stored)
+        coVerify { wallpapers.recordAppliedAndSkip("a", ScreenType.LIVE, "picked", PlaybackOrder.Album) }
+    }
+
+    @Test fun pickingAnotherAlbumSavesThePhotoBeforeThePickerOrEngineReadsIt() = runTest {
+        mode = WallpaperMode.LIVE
+        history += ScheduleSettings(liveAlbumId = "old", enableChanger = true, shuffleEnabled = true)
+        coEvery { wallpapers.getWallpaperById("picked") } returns testWallpaper("picked", "new")
+        every { actions.isLiveWallpaperActive() } returns false
+
+        assertTrue(coordinator.selectLiveWallpaper("picked", startSequenceHere = false))
+
+        assertEquals("new", stored.liveAlbumId)
+        assertTrue(stored.enableChanger)
+        coVerifyOrder {
+            wallpapers.recordAppliedAndSkip("new", ScreenType.LIVE, "picked", PlaybackOrder.Shuffle)
+            settings.updateScheduleSettings(any())
+            scheduler.updateSchedules(stored, mode, ScheduleUpdate.Edit(setOf(ScreenType.LIVE)))
         }
     }
 

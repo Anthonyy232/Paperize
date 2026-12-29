@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">आता वॉलपेपर बदला</string>
   <string name="set_wallpaper">वॉलपेपर सेट करा</string>
   <string name="home_and_lock_screens">होम आणि लॉक स्क्रीन</string>
-  <string name="individual_wallpaper_static_only">एखादा वॉलपेपर स्वतंत्रपणे सेट करण्यासाठी स्थिर मोडवर जा.</string>
   <string name="change_next_wallpaper_shortcut">पुढील निश्चित केलेल्या वॉलपेपरवर बदला</string>
   <string name="import_failed">इंपोर्ट पूर्ण करता आले नाही. फाइल्स किंवा फोल्डर उपलब्ध आहेत याची खात्री करा आणि पुन्हा प्रयत्न करा.</string>
   <string name="import_permission_error">या निवडीचा ॲक्सेस कायम ठेवता आला नाही. ॲक्सेस करता येणाऱ्या ठिकाणाहून फाइल्स किंवा फोल्डर पुन्हा निवडा.</string>

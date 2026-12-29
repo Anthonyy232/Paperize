@@ -191,7 +191,6 @@
   <string name="change_wallpaper_now">تغيير الخلفية الآن</string>
   <string name="set_wallpaper">تعيين الخلفية</string>
   <string name="home_and_lock_screens">الشاشة الرئيسية وشاشة القفل</string>
-  <string name="individual_wallpaper_static_only">بدّل إلى الوضع الثابت لتعيين خلفية فردية.</string>
   <string name="change_next_wallpaper_shortcut">التغيير إلى الخلفية التالية المضبوطة</string>
   <string name="import_failed">تعذر إكمال الاستيراد. تأكد من توفر الملفات أو المجلد ثم حاول مرة أخرى.</string>
   <string name="import_permission_error">تعذر الاحتفاظ بإمكانية الوصول إلى هذا التحديد. حدد الملفات أو المجلد مرة أخرى من موقع يمكن الوصول إليه.</string>

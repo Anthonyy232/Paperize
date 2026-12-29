@@ -171,7 +171,6 @@
   <string name="change_wallpaper_now">Đổi hình nền ngay</string>
   <string name="set_wallpaper">Đặt hình nền</string>
   <string name="home_and_lock_screens">Màn hình chính và màn hình khóa</string>
-  <string name="individual_wallpaper_static_only">Hãy chuyển sang chế độ tĩnh để đặt một hình nền riêng.</string>
   <string name="change_next_wallpaper_shortcut">Đổi sang hình nền tiếp theo đã cấu hình</string>
   <string name="import_failed">Không thể hoàn tất việc nhập. Hãy kiểm tra các tệp hoặc thư mục còn khả dụng rồi thử lại.</string>
   <string name="import_permission_error">Không thể giữ quyền truy cập vào lựa chọn này. Hãy chọn lại tệp hoặc thư mục từ vị trí có thể truy cập.</string>

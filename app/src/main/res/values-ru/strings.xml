@@ -183,7 +183,6 @@
   <string name="change_wallpaper_now">Сменить обои сейчас</string>
   <string name="set_wallpaper">Установить обои</string>
   <string name="home_and_lock_screens">Главный экран и экран блокировки</string>
-  <string name="individual_wallpaper_static_only">Переключитесь в статичный режим, чтобы установить отдельные обои.</string>
   <string name="change_next_wallpaper_shortcut">Сменить на следующие настроенные обои</string>
   <string name="import_failed">Не удалось завершить импорт. Убедитесь, что файлы или папка доступны, и повторите попытку.</string>
   <string name="import_permission_error">Не удалось сохранить доступ к выбранному. Выберите файлы или папку снова в доступном месте.</string>

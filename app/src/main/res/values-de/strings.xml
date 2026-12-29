@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Hintergrundbild jetzt wechseln</string>
   <string name="set_wallpaper">Hintergrundbild festlegen</string>
   <string name="home_and_lock_screens">Start- und Sperrbildschirm</string>
-  <string name="individual_wallpaper_static_only">Wechseln Sie in den statischen Modus, um ein einzelnes Hintergrundbild festzulegen.</string>
   <string name="change_next_wallpaper_shortcut">Zum nächsten konfigurierten Hintergrundbild wechseln</string>
   <string name="import_failed">Der Import konnte nicht abgeschlossen werden. Prüfen Sie, ob die Dateien oder der Ordner verfügbar sind, und versuchen Sie es erneut.</string>
   <string name="import_permission_error">Der Zugriff auf diese Auswahl konnte nicht beibehalten werden. Wählen Sie die Dateien oder den Ordner erneut an einem zugänglichen Speicherort aus.</string>

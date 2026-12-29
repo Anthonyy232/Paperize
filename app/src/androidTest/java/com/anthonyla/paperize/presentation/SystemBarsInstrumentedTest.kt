@@ -22,11 +22,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
 import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.domain.model.DarkMode
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
-import com.anthonyla.paperize.service.AndroidWallpaperActions
 import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -72,8 +72,8 @@ class SystemBarsInstrumentedTest {
     }
 
     private fun viewModel() = WallpaperViewViewModel(
-        SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-        settings, AndroidWallpaperActions(context), unused()
+        SavedStateHandle(mapOf("albumId" to "album", "wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
+        settings, unused(), unused(), SettingsCoordinator(settings, unused(), unused(), unused(), unused()), unused()
     )
 
     @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {

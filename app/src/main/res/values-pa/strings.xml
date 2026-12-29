@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">ਹੁਣੇ ਵਾਲਪੇਪਰ ਬਦਲੋ</string>
   <string name="set_wallpaper">ਵਾਲਪੇਪਰ ਸੈੱਟ ਕਰੋ</string>
   <string name="home_and_lock_screens">ਹੋਮ ਅਤੇ ਲਾਕ ਸਕ੍ਰੀਨਾਂ</string>
-  <string name="individual_wallpaper_static_only">ਵੱਖਰਾ ਵਾਲਪੇਪਰ ਸੈੱਟ ਕਰਨ ਲਈ ਸਟੈਟਿਕ ਮੋਡ ਤੇ ਜਾਓ।</string>
   <string name="change_next_wallpaper_shortcut">ਅਗਲੇ ਸੰਰਚਿਤ ਵਾਲਪੇਪਰ ਤੇ ਬਦਲੋ</string>
   <string name="import_failed">ਆਯਾਤ ਪੂਰਾ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਜਾਂਚ ਕਰੋ ਕਿ ਫਾਈਲਾਂ ਜਾਂ ਫੋਲਡਰ ਉਪਲਬਧ ਹਨ, ਫਿਰ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
   <string name="import_permission_error">ਇਸ ਚੋਣ ਤੱਕ ਪਹੁੰਚ ਬਰਕਰਾਰ ਨਹੀਂ ਰੱਖੀ ਜਾ ਸਕੀ। ਫਾਈਲਾਂ ਜਾਂ ਫੋਲਡਰ ਨੂੰ ਕਿਸੇ ਪਹੁੰਚਯੋਗ ਥਾਂ ਤੋਂ ਦੁਬਾਰਾ ਚੁਣੋ।</string>

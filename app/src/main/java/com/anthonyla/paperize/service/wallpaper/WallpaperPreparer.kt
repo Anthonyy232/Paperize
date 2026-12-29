@@ -9,6 +9,7 @@ import com.anthonyla.paperize.domain.model.PlaybackOrder
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperRepository
+import com.anthonyla.paperize.domain.repository.recordSelection
 import javax.inject.Inject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -86,15 +87,8 @@ class WallpaperPreparer @Inject constructor(
         order: PlaybackOrder,
         startSequenceHere: Boolean = false
     ) {
-        val screenType = screen.screenType
-        if (startSequenceHere && order != PlaybackOrder.Shuffle) {
-            runCatchingCancellable { wallpaperRepository.startSequenceAfter(albumId, screenType, wallpaperId, order) }
-                .onFailure { Log.w(TAG, "Could not continue the sequence from the picked wallpaper", it) }
-            return
-        }
-
         runCatchingCancellable {
-            wallpaperRepository.recordAppliedAndSkip(albumId, screenType, wallpaperId, order)
+            wallpaperRepository.recordSelection(albumId, screen.screenType, wallpaperId, order, startSequenceHere)
         }.onFailure { Log.w(TAG, "Could not record the applied wallpaper and update its queue", it) }
     }
 

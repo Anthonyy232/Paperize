@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Skift baggrund nu</string>
   <string name="set_wallpaper">Angiv som baggrund</string>
   <string name="home_and_lock_screens">Start- og låseskærm</string>
-  <string name="individual_wallpaper_static_only">Skift til statisk tilstand for at angive en enkelt baggrund.</string>
   <string name="change_next_wallpaper_shortcut">Skift til den næste konfigurerede baggrund</string>
   <string name="import_failed">Importen kunne ikke gennemføres. Kontrollér, at filerne eller mappen er tilgængelige, og prøv igen.</string>
   <string name="import_permission_error">Adgangen til dette valg kunne ikke bevares. Vælg filerne eller mappen igen fra en tilgængelig placering.</string>

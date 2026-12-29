@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Duvar kağıdını şimdi değiştir</string>
   <string name="set_wallpaper">Duvar kağıdı olarak ayarla</string>
   <string name="home_and_lock_screens">Ana ekran ve kilit ekranı</string>
-  <string name="individual_wallpaper_static_only">Tek bir duvar kağıdı ayarlamak için statik moda geçin.</string>
   <string name="change_next_wallpaper_shortcut">Yapılandırılmış sonraki duvar kağıdına geç</string>
   <string name="import_failed">İçe aktarma tamamlanamadı. Dosyaların veya klasörün erişilebilir olduğunu kontrol edip tekrar deneyin.</string>
   <string name="import_permission_error">Bu seçime erişim korunamadı. Dosyaları veya klasörü erişilebilir bir konumdan yeniden seçin.</string>

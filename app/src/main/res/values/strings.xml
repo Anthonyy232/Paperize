@@ -188,7 +188,6 @@
   <string name="change_wallpaper_now">Change wallpaper now</string>
   <string name="set_wallpaper">Set wallpaper</string>
   <string name="home_and_lock_screens">Home and lock screens</string>
-  <string name="individual_wallpaper_static_only">Switch to static mode to set an individual wallpaper.</string>
   <string name="change_next_wallpaper_shortcut">Change to the next configured wallpaper</string>
 
   <string name="import_failed">Could not finish importing. Check that the files or folder are available, then try again.</string>

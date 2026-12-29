@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Háttérkép váltása most</string>
   <string name="set_wallpaper">Háttérkép beállítása</string>
   <string name="home_and_lock_screens">Kezdő- és zárolási képernyő</string>
-  <string name="individual_wallpaper_static_only">Egyéni háttérkép beállításához váltson statikus módra.</string>
   <string name="change_next_wallpaper_shortcut">Váltás a következő beállított háttérképre</string>
   <string name="import_failed">Az importálás nem fejeződött be. Ellenőrizze, hogy a fájlok vagy a mappa elérhető-e, majd próbálja újra.</string>
   <string name="import_permission_error">A kijelöléshez való hozzáférést nem sikerült megőrizni. Válassza ki újra a fájlokat vagy a mappát egy elérhető helyről.</string>

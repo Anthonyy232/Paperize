@@ -39,3 +39,17 @@ interface WallpaperRepository {
 
     suspend fun setCurrentWallpaper(albumId: String, screenType: ScreenType, wallpaperId: String)
 }
+
+suspend fun WallpaperRepository.recordSelection(
+    albumId: String,
+    screen: ScreenType,
+    wallpaperId: String,
+    order: PlaybackOrder,
+    startSequenceHere: Boolean
+) {
+    if (startSequenceHere && order != PlaybackOrder.Shuffle) {
+        startSequenceAfter(albumId, screen, wallpaperId, order)
+    } else {
+        recordAppliedAndSkip(albumId, screen, wallpaperId, order)
+    }
+}

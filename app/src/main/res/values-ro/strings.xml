@@ -179,7 +179,6 @@
   <string name="change_wallpaper_now">Schimbă tapetul acum</string>
   <string name="set_wallpaper">Setează tapetul</string>
   <string name="home_and_lock_screens">Ecranele de pornire și de blocare</string>
-  <string name="individual_wallpaper_static_only">Treci la modul static pentru a seta un tapet individual.</string>
   <string name="change_next_wallpaper_shortcut">Treci la următorul tapet configurat</string>
   <string name="import_failed">Importul nu a putut fi finalizat. Verifică dacă fișierele sau dosarul sunt disponibile, apoi încearcă din nou.</string>
   <string name="import_permission_error">Accesul la această selecție nu a putut fi păstrat. Selectează din nou fișierele sau dosarul dintr-o locație accesibilă.</string>

@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,7 +54,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -67,8 +67,13 @@ import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
+import com.anthonyla.paperize.core.runCatchingCancellable
+import com.anthonyla.paperize.domain.model.AlbumSummary
+import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.presentation.common.openLiveWallpaperPicker
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.service.image.getDeviceScreenSize
+import kotlinx.coroutines.launch
 import net.engawapg.lib.zoomable.rememberZoomState
 import net.engawapg.lib.zoomable.zoomable
 
@@ -79,7 +84,7 @@ fun WallpaperViewScreen(
     viewModel: WallpaperViewViewModel = hiltViewModel()
 ) {
     val zoomState = rememberZoomState()
-    var showApplyDialog by rememberSaveable { mutableStateOf(false) }
+    var applyMode by rememberSaveable { mutableStateOf<WallpaperMode?>(null) }
     var imageState by remember(viewModel.wallpaperUri) {
         mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
     }
@@ -128,9 +133,9 @@ fun WallpaperViewScreen(
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
                 actions = {
-                    when (wallpaperMode) {
-                        WallpaperMode.STATIC -> Button(
-                            onClick = { showApplyDialog = true },
+                    if (wallpaperMode != null) {
+                        Button(
+                            onClick = { applyMode = wallpaperMode },
                             enabled = !unavailable,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -138,14 +143,6 @@ fun WallpaperViewScreen(
                         ) {
                             Text(stringResource(R.string.set_wallpaper))
                         }
-                        WallpaperMode.LIVE -> Text(
-                            text = stringResource(R.string.individual_wallpaper_static_only),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = AppSpacing.large)
-                        )
-                        null -> {}
                     }
                 }
             )
@@ -177,88 +174,156 @@ fun WallpaperViewScreen(
         }
     }
 
-    if (showApplyDialog && !unavailable) {
+    if (applyMode != null && !unavailable) {
+        val live = applyMode == WallpaperMode.LIVE
         val schedule by viewModel.schedule.collectAsStateWithLifecycle()
-        var continueFromHere by rememberSaveable { mutableStateOf(false) }
-        var bias by rememberSaveable { mutableStateOf<Float?>(null) }
-        val image = (imageState as? AsyncImagePainter.State.Success)?.painter
-        AlertDialog(
-            onDismissRequest = { showApplyDialog = false },
-            title = { Text(stringResource(R.string.set_wallpaper)) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (schedule?.scalingType == ScalingType.FILL && image != null) {
-                        val context = LocalContext.current
-                        val size = remember(context) { getDeviceScreenSize(context) }
-                        val ratio = size.width.toFloat() / size.height
-                        if (image.intrinsicSize.width > image.intrinsicSize.height * ratio) {
-                            LaunchedEffect(Unit) {
-                                if (bias == null) bias = viewModel.savedBias()
-                            }
-                            bias?.let { position ->
-                                if (schedule?.scrollsHome == true) Text(stringResource(R.string.lock_screen_btn))
-                                FillPreview(image, ratio, position) { delta ->
-                                    bias = (checkNotNull(bias) + delta).coerceIn(0f, 1f)
-                                }
-                                TextButton(onClick = { bias = 0.5f }, enabled = position != 0.5f) {
-                                    Text(stringResource(R.string.reset_to_default))
-                                }
-                            }
-                        }
-                    }
-                    if (schedule?.shuffleEnabled == false) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .toggleable(
-                                    value = continueFromHere,
-                                    role = Role.Checkbox,
-                                    onValueChange = { continueFromHere = it }
-                                )
-                                .padding(bottom = AppSpacing.small)
-                        ) {
-                            Checkbox(checked = continueFromHere, onCheckedChange = null)
-                            Column(modifier = Modifier.padding(start = AppSpacing.small)) {
-                                Text(
-                                    text = stringResource(R.string.continue_rotation_from_here),
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                                Text(
-                                    text = stringResource(R.string.continue_rotation_from_here_desc),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    listOf(
-                        ScreenType.HOME to R.string.home_screen_btn,
-                        ScreenType.LOCK to R.string.lock_screen_btn,
-                        ScreenType.BOTH to R.string.home_and_lock_screens
-                    ).forEach { (screenType, label) ->
-                        TextButton(
-                            onClick = {
-                                showApplyDialog = false
-                                viewModel.applyTo(screenType, continueFromHere, bias)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(label))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showApplyDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+        val albums = if (live) viewModel.liveAlbums.collectAsStateWithLifecycle(emptyList()).value else emptyList()
+        ApplyWallpaperDialog(
+            live = live,
+            schedule = schedule,
+            selectedAlbum = albums.find { it.id == viewModel.albumId },
+            currentAlbum = albums.find { it.id == schedule?.liveAlbumId },
+            savedBias = viewModel::savedBias,
+            applyTo = viewModel::applyTo,
+            applyLive = viewModel::applyLive,
+            image = (imageState as? AsyncImagePainter.State.Success)?.painter,
+            onDismiss = { applyMode = null }
         )
     }
+}
+
+@Composable
+private fun ApplyWallpaperDialog(
+    live: Boolean,
+    schedule: ScheduleSettings?,
+    selectedAlbum: AlbumSummary?,
+    currentAlbum: AlbumSummary?,
+    savedBias: suspend () -> Float?,
+    applyTo: (ScreenType, Boolean, Float?) -> Unit,
+    applyLive: suspend (Boolean) -> Boolean,
+    image: Painter?,
+    onDismiss: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var applying by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val switching = currentAlbum != null && currentAlbum.id != selectedAlbum?.id
+    var continueFromHere by rememberSaveable { mutableStateOf(false) }
+    var bias by rememberSaveable { mutableStateOf<Float?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!applying) onDismiss() },
+        title = { Text(stringResource(R.string.set_wallpaper)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (selectedAlbum != null) {
+                    if (switching) {
+                        Text(stringResource(R.string.currently_selected_album), style = MaterialTheme.typography.labelMedium)
+                        Text(currentAlbum.name, modifier = Modifier.padding(bottom = AppSpacing.small))
+                    }
+                    Text(
+                        stringResource(if (currentAlbum?.id == selectedAlbum.id) R.string.currently_selected_album else R.string.select_album),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Text(selectedAlbum.name, modifier = Modifier.padding(bottom = AppSpacing.small))
+                }
+                if (failed) {
+                    Text(stringResource(R.string.error_no_valid_wallpaper_after_retries), color = MaterialTheme.colorScheme.error)
+                }
+                if (!live && schedule?.scalingType == ScalingType.FILL && image != null) {
+                    val size = remember(context) { getDeviceScreenSize(context) }
+                    val ratio = size.width.toFloat() / size.height
+                    if (image.intrinsicSize.width > image.intrinsicSize.height * ratio) {
+                        LaunchedEffect(Unit) {
+                            if (bias == null) bias = savedBias()
+                        }
+                        bias?.let { position ->
+                            if (schedule.scrollsHome) Text(stringResource(R.string.lock_screen_btn))
+                            FillPreview(image, ratio, position) { delta ->
+                                bias = (checkNotNull(bias) + delta).coerceIn(0f, 1f)
+                            }
+                            TextButton(onClick = { bias = 0.5f }, enabled = position != 0.5f) {
+                                Text(stringResource(R.string.reset_to_default))
+                            }
+                        }
+                    }
+                }
+                if (schedule?.shuffleEnabled == false) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = continueFromHere,
+                                enabled = !applying,
+                                role = Role.Checkbox,
+                                onValueChange = { continueFromHere = it }
+                            )
+                            .padding(bottom = AppSpacing.small)
+                    ) {
+                        Checkbox(checked = continueFromHere, onCheckedChange = null, enabled = !applying)
+                        Column(modifier = Modifier.padding(start = AppSpacing.small)) {
+                            Text(
+                                text = stringResource(R.string.continue_rotation_from_here),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = stringResource(R.string.continue_rotation_from_here_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                if (!live) listOf(
+                    ScreenType.HOME to R.string.home_screen_btn,
+                    ScreenType.LOCK to R.string.lock_screen_btn,
+                    ScreenType.BOTH to R.string.home_and_lock_screens
+                ).forEach { (screenType, label) ->
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            applyTo(screenType, continueFromHere, bias)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(label))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (live) {
+                TextButton(
+                    enabled = schedule != null && selectedAlbum != null && image != null && !applying,
+                    onClick = {
+                        applying = true
+                        scope.launch {
+                            runCatchingCancellable { applyLive(continueFromHere) }
+                                .onSuccess { needsPicker ->
+                                    if (needsPicker) context.openLiveWallpaperPicker()
+                                    onDismiss()
+                                }
+                                .onFailure {
+                                    applying = false
+                                    failed = true
+                                }
+                        }
+                    }
+                ) {
+                    Text(stringResource(if (switching) R.string.switch_button else R.string.confirm))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !applying, onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable

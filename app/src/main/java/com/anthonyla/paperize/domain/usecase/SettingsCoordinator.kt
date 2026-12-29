@@ -8,6 +8,8 @@ import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
+import com.anthonyla.paperize.domain.repository.WallpaperRepository
+import com.anthonyla.paperize.domain.repository.recordSelection
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.NonCancellable
@@ -20,7 +22,8 @@ class SettingsCoordinator @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val albumRepository: AlbumRepository,
     private val scheduler: RotationScheduler,
-    private val actions: WallpaperActions
+    private val actions: WallpaperActions,
+    private val wallpapers: WallpaperRepository
 ) {
     private val mutex = Mutex()
 
@@ -31,6 +34,22 @@ class SettingsCoordinator @Inject constructor(
             val active = settings.activeScreens(mode)
             actions.change(if (ScreenType.BOTH in active) ScreenType.BOTH else screen)
         }
+    }
+
+    suspend fun selectLiveWallpaper(wallpaperId: String, startSequenceHere: Boolean): Boolean = runEditUncancellable {
+        check(settingsRepository.getWallpaperMode() == WallpaperMode.LIVE)
+        val wallpaper = checkNotNull(wallpapers.getWallpaperById(wallpaperId))
+        val settings = settingsRepository.getScheduleSettings()
+        wallpapers.recordSelection(wallpaper.albumId, ScreenType.LIVE, wallpaperId, settings.playbackOrder, startSequenceHere)
+        if (settings.liveAlbumId == wallpaper.albumId) {
+            actions.reloadLiveWallpaper()
+            scheduler.resetAfterManualChange(ScreenType.LIVE, settings, WallpaperMode.LIVE)
+        } else {
+            editAlbums(WallpaperMode.LIVE, ScheduleUpdate.Edit(setOf(ScreenType.LIVE))) {
+                it.withAlbumId(ScreenType.LIVE, wallpaper.albumId)
+            }
+        }
+        !actions.isLiveWallpaperActive()
     }
 
     suspend fun deleteAlbum(albumId: String) = runEditUncancellable {
@@ -99,13 +118,17 @@ class SettingsCoordinator @Inject constructor(
     private suspend fun <T> runEditUncancellable(block: suspend () -> T): T =
         mutex.withLock { withContext(NonCancellable) { block() } }
 
-    private suspend fun editAlbums(mode: WallpaperMode, edit: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {
+    private suspend fun editAlbums(
+        mode: WallpaperMode,
+        update: ScheduleUpdate = ScheduleUpdate.Edit(),
+        edit: (ScheduleSettings) -> ScheduleSettings
+    ): ScheduleSettings {
         lateinit var previous: ScheduleSettings
         val settings = settingsRepository.updateScheduleSettings { current ->
             previous = current
             edit(current).stoppedIfIdle(mode)
         }
-        if (settings != previous) scheduler.updateSchedules(settings, mode)
+        if (settings != previous) scheduler.updateSchedules(settings, mode, update)
         return settings
     }
 }

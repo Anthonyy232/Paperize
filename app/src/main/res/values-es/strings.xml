@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Cambiar fondo ahora</string>
   <string name="set_wallpaper">Establecer fondo</string>
   <string name="home_and_lock_screens">Pantallas de inicio y de bloqueo</string>
-  <string name="individual_wallpaper_static_only">Cambia al modo estático para establecer un fondo individual.</string>
   <string name="change_next_wallpaper_shortcut">Cambiar al siguiente fondo configurado</string>
   <string name="import_failed">No se pudo terminar la importación. Comprueba que los archivos o la carpeta estén disponibles e inténtalo de nuevo.</string>
   <string name="import_permission_error">No se pudo mantener el acceso a esta selección. Vuelve a seleccionar los archivos o la carpeta desde una ubicación accesible.</string>

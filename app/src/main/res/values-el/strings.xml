@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Αλλαγή ταπετσαρίας τώρα</string>
   <string name="set_wallpaper">Ορισμός ταπετσαρίας</string>
   <string name="home_and_lock_screens">Αρχική οθόνη και οθόνη κλειδώματος</string>
-  <string name="individual_wallpaper_static_only">Μεταβείτε στη στατική λειτουργία για να ορίσετε μεμονωμένη ταπετσαρία.</string>
   <string name="change_next_wallpaper_shortcut">Αλλαγή στην επόμενη ταπετσαρία που έχει ρυθμιστεί</string>
   <string name="import_failed">Δεν ήταν δυνατή η ολοκλήρωση της εισαγωγής. Βεβαιωθείτε ότι τα αρχεία ή ο φάκελος είναι διαθέσιμα και δοκιμάστε ξανά.</string>
   <string name="import_permission_error">Δεν ήταν δυνατή η διατήρηση της πρόσβασης σε αυτή την επιλογή. Επιλέξτε ξανά τα αρχεία ή τον φάκελο από προσβάσιμη τοποθεσία.</string>

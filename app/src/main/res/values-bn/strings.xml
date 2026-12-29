@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">এখনই ওয়ালপেপার পরিবর্তন করুন</string>
   <string name="set_wallpaper">ওয়ালপেপার সেট করুন</string>
   <string name="home_and_lock_screens">হোম ও লক স্ক্রিন</string>
-  <string name="individual_wallpaper_static_only">আলাদা ওয়ালপেপার সেট করতে স্ট্যাটিক মোডে যান।</string>
   <string name="change_next_wallpaper_shortcut">পরবর্তী কনফিগার করা ওয়ালপেপারে যান</string>
   <string name="import_failed">ইমপোর্ট সম্পন্ন করা যায়নি। ফাইল বা ফোল্ডারগুলো উপলব্ধ আছে কি না দেখে আবার চেষ্টা করুন।</string>
   <string name="import_permission_error">এই নির্বাচনের অ্যাক্সেস ধরে রাখা যায়নি। অ্যাক্সেসযোগ্য কোনো স্থান থেকে ফাইল বা ফোল্ডার আবার নির্বাচন করুন।</string>

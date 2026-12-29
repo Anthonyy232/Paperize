@@ -183,7 +183,6 @@
   <string name="change_wallpaper_now">Змінити шпалери зараз</string>
   <string name="set_wallpaper">Установити шпалери</string>
   <string name="home_and_lock_screens">Головний екран і екран блокування</string>
-  <string name="individual_wallpaper_static_only">Перейдіть у статичний режим, щоб установити окремі шпалери.</string>
   <string name="change_next_wallpaper_shortcut">Перейти до наступних налаштованих шпалер</string>
   <string name="import_failed">Не вдалося завершити імпорт. Переконайтеся, що файли або папка доступні, і спробуйте ще раз.</string>
   <string name="import_permission_error">Не вдалося зберегти доступ до цього вибору. Виберіть файли або папку знову з доступного розташування.</string>

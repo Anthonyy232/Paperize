@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,6 +35,8 @@ import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.platform.RotationScheduler
+import com.anthonyla.paperize.domain.platform.ScheduleUpdate
 import com.anthonyla.paperize.domain.platform.WallpaperActions
 import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.repository.SettingsRepository
@@ -82,7 +85,7 @@ class ScreenStateInstrumentedTest {
     private val coordinator = coordinator(unused())
 
     private fun coordinator(albums: AlbumRepository) =
-        SettingsCoordinator(settings, albums, WallpaperScheduler(context), unused())
+        SettingsCoordinator(settings, albums, WallpaperScheduler(context), unused(), unused())
 
     private fun setContent(content: @Composable () -> Unit) =
         compose.setContent { PaperizeTheme(darkMode = DarkMode.FOLLOW_SYSTEM, dynamicTheming = false, content = content) }
@@ -105,10 +108,10 @@ class ScreenStateInstrumentedTest {
         mode.value = WallpaperMode.STATIC
         val viewModel = WallpaperViewViewModel(
             SavedStateHandle(mapOf(
-                "wallpaperId" to "id", "wallpaperUri" to "content://test/image",
+                "albumId" to "album", "wallpaperId" to "id", "wallpaperUri" to "content://test/image",
                 "wallpaperName" to "sunset.jpg", "showApply" to false
             )),
-            settings, unused(), unused()
+            settings, unused(), unused(), coordinator, unused()
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
@@ -118,7 +121,7 @@ class ScreenStateInstrumentedTest {
         }
         node(R.string.set_wallpaper).assertDoesNotExist()
         mode.value = WallpaperMode.LIVE
-        node(R.string.individual_wallpaper_static_only).assertDoesNotExist()
+        node(R.string.set_wallpaper).assertDoesNotExist()
     }
 
     @Test fun fillFramingIsTemporaryUntilApplied() {
@@ -135,8 +138,8 @@ class ScreenStateInstrumentedTest {
             }
         }
         val viewModel = WallpaperViewViewModel(
-            SavedStateHandle(mapOf("wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
-            settings, actions, WallpaperRepositoryImpl(db)
+            SavedStateHandle(mapOf("albumId" to "album", "wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
+            settings, actions, WallpaperRepositoryImpl(db), coordinator, unused()
         )
         try {
             runBlocking {
@@ -167,19 +170,74 @@ class ScreenStateInstrumentedTest {
         }
     }
 
+    @Test fun liveViewerAsksBeforeChangingAlbumsAndKeepsRotationPaused() {
+        val file = File.createTempFile("live", ".png", context.cacheDir)
+        val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        val uri = file.toURI().toString()
+        val db = Room.inMemoryDatabaseBuilder(context, PaperizeDatabase::class.java).build()
+        val albums = AlbumRepositoryImpl(AndroidDocumentSource(context), db)
+        val wallpapers = WallpaperRepositoryImpl(db)
+        val schedule = MutableStateFlow(ScheduleSettings(liveAlbumId = "old", enableChanger = false))
+        val liveSettings = object : SettingsRepository by settings {
+            override suspend fun getWallpaperMode() = WallpaperMode.LIVE
+            override fun getScheduleSettingsFlow() = schedule
+            override suspend fun getScheduleSettings() = schedule.value
+            override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings) =
+                transform(schedule.value).also { schedule.value = it }
+        }
+        val actions = object : WallpaperActions by unused<WallpaperActions>() {
+            override fun isLiveWallpaperActive() = true
+        }
+        val scheduler = object : RotationScheduler by unused<RotationScheduler>() {
+            override fun updateSchedules(settings: ScheduleSettings, mode: WallpaperMode, update: ScheduleUpdate) = Unit
+        }
+        val viewModel = WallpaperViewViewModel(
+            SavedStateHandle(mapOf("albumId" to "new", "wallpaperId" to "photo", "wallpaperUri" to uri, "wallpaperName" to "photo.png")),
+            liveSettings, actions, wallpapers, SettingsCoordinator(liveSettings, albums, scheduler, actions, wallpapers), albums
+        )
+        try {
+            runBlocking {
+                db.albumDao().insertAlbum(AlbumEntity("old", "Old album", null))
+                db.albumDao().insertAlbum(AlbumEntity("new", "New album", null))
+                albums.addWallpapersToAlbum("new", listOf(testWallpaper("photo", "new", uri))) { _, _ -> }
+            }
+            mode.value = WallpaperMode.LIVE
+            setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
+            node(R.string.set_wallpaper).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("New album")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Old album").assertExists()
+            node(R.string.home_screen_btn).assertDoesNotExist()
+            node(R.string.cancel).performClick()
+            assertEquals("old", schedule.value.liveAlbumId)
+            node(R.string.set_wallpaper).performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText(context.getString(R.string.switch_button)) and isEnabled())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            node(R.string.switch_button).performClick()
+            compose.waitUntil(10_000) { schedule.value.liveAlbumId == "new" }
+            assertEquals(false, schedule.value.enableChanger)
+            assertEquals("photo", runBlocking { wallpapers.getCurrentWallpaperFlow("new", ScreenType.LIVE).first()?.id })
+        } finally {
+            viewModel.viewModelScope.cancel()
+            db.close()
+            file.delete()
+        }
+    }
+
     @Test fun viewerOffersNothingUntilTheModeLoads() {
         val viewModel = WallpaperViewViewModel(
-            SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-            settings, unused(), unused()
+            SavedStateHandle(mapOf("albumId" to "album", "wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
+            settings, unused(), unused(), coordinator, unused()
         )
         setContent { WallpaperViewScreen(onNavigateBack = {}, viewModel = viewModel) }
 
         node(R.string.set_wallpaper).assertDoesNotExist()
-        node(R.string.individual_wallpaper_static_only).assertDoesNotExist()
 
         mode.value = WallpaperMode.LIVE
-        node(R.string.set_wallpaper).assertDoesNotExist()
-        node(R.string.individual_wallpaper_static_only).assertExists()
+        node(R.string.set_wallpaper).assertExists()
 
         mode.value = WallpaperMode.STATIC
         node(R.string.set_wallpaper).assertExists()

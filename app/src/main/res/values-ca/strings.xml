@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Canvia el fons de pantalla ara</string>
   <string name="set_wallpaper">Estableix com a fons de pantalla</string>
   <string name="home_and_lock_screens">Pantalles d\'inici i de bloqueig</string>
-  <string name="individual_wallpaper_static_only">Canvia al mode estàtic per establir un fons de pantalla individual.</string>
   <string name="change_next_wallpaper_shortcut">Canvia al següent fons de pantalla configurat</string>
   <string name="import_failed">No s\'ha pogut acabar la importació. Comprova que els fitxers o la carpeta estiguin disponibles i torna-ho a provar.</string>
   <string name="import_permission_error">No s\'ha pogut mantenir l\'accés a aquesta selecció. Torna a seleccionar els fitxers o la carpeta des d\'una ubicació accessible.</string>

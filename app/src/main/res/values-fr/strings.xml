@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Changer de fond d’écran maintenant</string>
   <string name="set_wallpaper">Définir le fond d’écran</string>
   <string name="home_and_lock_screens">Écrans d’accueil et de verrouillage</string>
-  <string name="individual_wallpaper_static_only">Passez en mode statique pour définir un fond d’écran individuel.</string>
   <string name="change_next_wallpaper_shortcut">Passer au prochain fond d’écran configuré</string>
   <string name="import_failed">Impossible de terminer l’importation. Vérifiez que les fichiers ou le dossier sont disponibles, puis réessayez.</string>
   <string name="import_permission_error">Impossible de conserver l’accès à cette sélection. Sélectionnez à nouveau les fichiers ou le dossier depuis un emplacement accessible.</string>

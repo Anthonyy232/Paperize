@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Achtergrond nu wijzigen</string>
   <string name="set_wallpaper">Achtergrond instellen</string>
   <string name="home_and_lock_screens">Start- en vergrendelscherm</string>
-  <string name="individual_wallpaper_static_only">Schakel over naar de statische modus om een afzonderlijke achtergrond in te stellen.</string>
   <string name="change_next_wallpaper_shortcut">Naar de volgende ingestelde achtergrond wisselen</string>
   <string name="import_failed">Het importeren kon niet worden voltooid. Controleer of de bestanden of de map beschikbaar zijn en probeer het opnieuw.</string>
   <string name="import_permission_error">Toegang tot deze selectie kon niet worden behouden. Selecteer de bestanden of de map opnieuw vanaf een toegankelijke locatie.</string>

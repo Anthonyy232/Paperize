@@ -175,7 +175,6 @@
   <string name="change_wallpaper_now">Verander muurpapier nou</string>
   <string name="set_wallpaper">Stel muurpapier</string>
   <string name="home_and_lock_screens">Tuis- en sluitskerms</string>
-  <string name="individual_wallpaper_static_only">Skakel oor na statiese modus om \'n individuele muurpapier te stel.</string>
   <string name="change_next_wallpaper_shortcut">Verander na die volgende gekonfigureerde muurpapier</string>
   <string name="import_failed">Kon nie klaar invoer nie. Maak seker die lêers of vouer is beskikbaar en probeer weer.</string>
   <string name="import_permission_error">Kon nie toegang tot hierdie keuse behou nie. Kies die lêers of vouer weer vanaf \'n toeganklike ligging.</string>

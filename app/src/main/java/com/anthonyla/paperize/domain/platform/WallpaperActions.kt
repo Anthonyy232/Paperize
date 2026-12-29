@@ -9,5 +9,7 @@ interface WallpaperActions {
 
     fun reapplyEffects(screen: ScreenType)
 
+    fun reloadLiveWallpaper()
+
     fun isLiveWallpaperActive(): Boolean
 }

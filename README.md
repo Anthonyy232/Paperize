@@ -60,6 +60,8 @@ Brightness, blur, vignette and a gray filter each have a strength slider and sep
 
 **Live wallpaper mode** runs Paperize as a live wallpaper showing one album on both screens, with a crossfade between wallpapers, **Double-Tap to Change**, **Change on Screen Off**, a **Parallax Effect** if your launcher supports it, and intervals down to 1 minute (under 15 minutes only while the wallpaper is visible).
 
+In either mode, open a photo in **Library** and tap **Set wallpaper**. With shuffle off, choose **Continue rotation from here** to resume album order from that photo, or leave it unchecked to keep your place. In live mode, Paperize asks before switching albums. If rotation is paused, it stays paused.
+
 Switching modes in Settings resets your albums, wallpapers and settings.
 
 ## Install

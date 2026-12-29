@@ -179,7 +179,6 @@
   <string name="change_wallpaper_now">Промени тапет сада</string>
   <string name="set_wallpaper">Постави тапет</string>
   <string name="home_and_lock_screens">Почетни и закључани екран</string>
-  <string name="individual_wallpaper_static_only">Пређите на статички режим да бисте поставили појединачни тапет.</string>
   <string name="change_next_wallpaper_shortcut">Пређи на следећи подешени тапет</string>
   <string name="import_failed">Увоз није завршен. Проверите да ли су датотеке или фасцикла доступни и покушајте поново.</string>
   <string name="import_permission_error">Приступ овом избору није могао да се задржи. Поново изаберите датотеке или фасциклу са доступне локације.</string>
