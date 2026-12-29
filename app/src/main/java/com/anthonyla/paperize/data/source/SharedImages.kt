@@ -43,12 +43,13 @@ class SharedImages @Inject constructor(
             val copies = mutableListOf<File>()
             try {
                 if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create import directory")
+                val buffer = ByteArray(64 * 1024)
                 val wallpapers = sources.map { source ->
                     currentCoroutineContext().ensureActive()
                     val metadata = documents.readImage(source.toString())
                     val pending = File.createTempFile("image", ".tmp", directory)
                     copies.add(pending)
-                    val extension = copyImage(source, pending)
+                    val extension = copyImage(source, pending, buffer)
                     val file = File(directory, "${pending.nameWithoutExtension}.$extension")
                     Files.move(pending.toPath(), file.toPath())
                     copies[copies.lastIndex] = file
@@ -65,8 +66,7 @@ class SharedImages @Inject constructor(
         }
     }
 
-    private suspend fun copyImage(source: Uri, file: File): String {
-        val buffer = ByteArray(64 * 1024)
+    private suspend fun copyImage(source: Uri, file: File, buffer: ByteArray): String {
         val input = context.contentResolver.openInputStream(source) ?: throw IOException("Image unavailable")
         input.use {
             file.outputStream().use { output ->
@@ -97,7 +97,7 @@ class SharedImages @Inject constructor(
     }
 
     private suspend fun removeUnreferenced(files: List<File>) {
-        for (batch in files.chunked(500)) {
+        for (batch in files.asSequence().chunked(500)) {
             val candidates = batch.associateBy(::uri)
             val used = database.wallpaperDao().referencedUris(candidates.keys.map(String::hashCode)).toSet()
             for ((uri, file) in candidates) {

@@ -45,7 +45,6 @@ class ShareActivity : ComponentActivity() {
         setContent {
             val model = hiltViewModel<ShareViewModel>()
             val settings by model.settings.collectAsStateWithLifecycle(AppSettings())
-            val albums by model.albums.collectAsStateWithLifecycle(null)
             PaperizeTheme(darkMode = settings.darkMode, dynamicTheming = settings.dynamicTheming) {
                 when {
                     model.result != null -> LaunchedEffect(Unit) {
@@ -55,7 +54,7 @@ class ShareActivity : ComponentActivity() {
                         model.cancelImport()
                         finish()
                     }
-                    else -> albums?.let {
+                    else -> model.albums.collectAsStateWithLifecycle(null).value?.let {
                         AlbumSelectionBottomSheet(
                             albums = it,
                             selectedAlbumId = null,
