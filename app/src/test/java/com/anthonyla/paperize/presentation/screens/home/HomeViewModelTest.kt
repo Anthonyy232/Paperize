@@ -31,6 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -39,6 +40,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -71,15 +73,18 @@ class HomeViewModelTest {
     @Test fun bulkImportSuspendsAlbumQueriesAndCancellationShowsCommittedChildren() = runTest {
         val summaries = MutableStateFlow(listOf(testAlbumSummary("old")))
         every { albums.getAlbumSummariesFlow() } returns summaries
-        val plan = FolderAlbumPlan(listOf(ChildDirectory("uri", "new"))) { _, _ -> true }
+        val children = listOf(ChildDirectory("uri", "new"))
+        val plan = FolderAlbumPlan(children) { _, _ -> true }
         coEvery { imports.newSubfolders("root") } returns plan
         coEvery { imports.addSubfolders(plan, any(), any()) } coAnswers { awaitCancellation() }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.albums.collect() }
         runCurrent()
         viewModel.previewSubfolders("root")
         runCurrent()
+        assertEquals(children, viewModel.subfolders.first())
         viewModel.addSubfolders()
         runCurrent()
+        assertNull(viewModel.subfolders.first())
         assertEquals(0, summaries.subscriptionCount.value)
         summaries.value += testAlbumSummary("new")
         assertEquals(1, viewModel.albums.value.size)

@@ -90,21 +90,21 @@ class HomeViewModel @Inject constructor(
         .flatMapLatest { idle -> if (idle) albumRepository.getAlbumSummariesFlow() else emptyFlow() }
         .stateWhileSubscribed(viewModelScope, emptyList())
 
-    private val _subfolders = MutableStateFlow<FolderAlbumPlan?>(null)
-    val subfolders = _subfolders.asStateFlow()
+    private val subfolderPlan = MutableStateFlow<FolderAlbumPlan?>(null)
+    val subfolders = subfolderPlan.map { it?.children }
 
     fun previewSubfolders(uri: String) {
         importer.start(ImportProgress.Scanning(0), R.string.no_albums_found) {
             val plan = imports.newSubfolders(uri).takeIf { it.children.isNotEmpty() }
-            _subfolders.value = plan
+            subfolderPlan.value = plan
             plan != null
         }
     }
 
-    fun dismissSubfolders() { _subfolders.value = null }
+    fun dismissSubfolders() { subfolderPlan.value = null }
 
     fun addSubfolders() {
-        val plan = _subfolders.value ?: return
+        val plan = subfolderPlan.value ?: return
         dismissSubfolders()
         importer.start(ImportProgress.Scanning(0), R.string.no_albums_found) {
             imports.addSubfolders(plan, importer::scanning, importer::saving)

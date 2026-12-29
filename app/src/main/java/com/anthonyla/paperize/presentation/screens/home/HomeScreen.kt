@@ -180,14 +180,14 @@ fun HomeScreen(
         }
     }
 
-    val subfolders by viewModel.subfolders.collectAsStateWithLifecycle()
-    subfolders?.let { plan ->
+    val subfolders by viewModel.subfolders.collectAsStateWithLifecycle(null)
+    subfolders?.let { children ->
         AlertDialog(
             onDismissRequest = viewModel::dismissSubfolders,
             title = { Text(stringResource(R.string.add_album)) },
             text = {
                 LazyColumn {
-                    items(plan.children, key = { it.uri }) { child ->
+                    items(children, key = { it.uri }) { child ->
                         Text(child.name, modifier = Modifier.padding(vertical = AppSpacing.small))
                     }
                 }
