@@ -3,12 +3,15 @@ package com.anthonyla.paperize
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.work.Configuration
+import com.anthonyla.paperize.core.runCatchingCancellable
+import com.anthonyla.paperize.data.source.SharedImages
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import com.anthonyla.paperize.service.worker.WallpaperScheduler
@@ -29,12 +32,19 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var sharedImages: SharedImages
+
     override fun onCreate() {
         super<Application>.onCreate()
 
         createNotificationChannel()
 
         val process = ProcessLifecycleOwner.get()
+        process.lifecycleScope.launch {
+            runCatchingCancellable { sharedImages.removeUnusedCopies() }
+                .onFailure { Log.w("Paperize", "Could not clean up shared images", it) }
+        }
         process.lifecycleScope.launch {
             val settings = settingsRepository.getAppSettingsFlow()
             if (settings.first().firstLaunch) {

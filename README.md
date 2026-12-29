@@ -42,6 +42,8 @@ Paperize is an Android app that changes your home and lock screen wallpaper on a
 3. In **Wallpaper**, turn on **Lock**, **Home** or both, pick an album for each, and choose an interval from 15 minutes to 30 days. Use **Individual Scheduling** to set a different interval for each screen. With **Shuffle** off, use **Sort** to rotate by name, date added or date modified. The library keeps its own sort order.
 4. Leave the rest to Paperize. **Wallpaper changing** pauses and resumes the schedule without clearing your albums. If changes arrive late, exempt Paperize from **Battery Optimization** in Settings.
 
+You can also select one or more images in your gallery, tap **Share**, choose **Paperize** and pick an existing album. Paperize saves a private copy of each shared image (up to 128 MiB each) so it can keep using it if you move or delete the original.
+
 To turn several folders into albums, open **Library**, tap **+**, choose **Add folder**, pick the parent folder and review the names before saving. Each direct subfolder with images becomes an album, including images nested inside it. Paperize skips existing folders and album names. Cancelling keeps completed albums.
 
 An album with one folder and no individual images opens directly to its images. Tap the folder icon at the top to manage the album.

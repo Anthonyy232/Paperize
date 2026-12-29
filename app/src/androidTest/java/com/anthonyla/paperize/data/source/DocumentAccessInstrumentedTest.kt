@@ -18,6 +18,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,9 +28,13 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import com.anthonyla.paperize.benchmarkJpeg
 import com.anthonyla.paperize.core.ScalingType
+import com.anthonyla.paperize.data.database.PaperizeDatabase
+import com.anthonyla.paperize.data.database.entities.AlbumEntity
+import com.anthonyla.paperize.data.repository.AlbumRepositoryImpl
 import com.anthonyla.paperize.logPeakMemory
 import com.anthonyla.paperize.measureWork
 import com.anthonyla.paperize.presentation.common.components.thumbnailRequest
+import com.anthonyla.paperize.service.image.decodeBitmap
 import com.anthonyla.paperize.service.livewallpaper.renderer.ContentUriImageLoader
 import com.anthonyla.paperize.service.livewallpaper.renderer.PaperizeWallpaperRenderer
 import java.io.File
@@ -39,6 +44,7 @@ import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -60,6 +66,78 @@ class DocumentAccessInstrumentedTest {
     private val documents = AndroidDocumentSource(context)
     private val documentUri = "content://test/document/image"
     private val treeUri = Uri.parse("content://test/tree/root")
+
+    @Test fun sharedCopySurvivesSourceLossUntilLastAlbumIsRemoved() = withSharedImages { images, albums, db, directory ->
+        provider.mimeType = "application/octet-stream"
+        images.importInto("target", listOf(Uri.parse(documentUri))) {}
+        check(checkNotNull(provider.original).delete())
+        val stored = db.wallpaperDao().getUrisInCollection("target", null).single()
+        val uri = Uri.parse(stored)
+        val loader = ImageLoader(appContext)
+        try {
+            loader.checkImage(thumbnailRequest(appContext, stored, 80, 80))
+        } finally {
+            loader.shutdown()
+        }
+        val reader = appContext.contentResolver
+        assertEquals("image/jpeg", reader.getType(uri))
+        checkNotNull(decodeBitmap(reader, uri, 80, 80, ScalingType.FILL, false)).recycle()
+        val live = checkNotNull(ContentUriImageLoader.open(reader, uri))
+        checkNotNull(live.load(80, 80, ScalingType.FILL)).recycle()
+
+        val copy = AndroidDocumentSource(appContext).readImage(stored).toWallpaper("second")
+        albums.addWallpapersToAlbum("second", listOf(copy)) { _, _ -> }
+        albums.deleteAlbum("target")
+        images.removeUnusedCopies()
+        assertTrue(directory.listFiles()!!.single().isFile)
+        albums.deleteAlbum("second")
+        images.removeUnusedCopies()
+        assertTrue(directory.listFiles()!!.isEmpty())
+    }
+
+    @Test fun invalidSecondImageRollsBackTheWholeShare() = withSharedImages { images, _, db, directory ->
+        val error = runCatching {
+            images.importInto("target", listOf(Uri.parse(documentUri), Uri.parse("content://test/other"))) {
+                checkNotNull(provider.original).writeText("invalid")
+            }
+        }.exceptionOrNull()
+        assertTrue(error is IOException)
+        assertTrue(db.wallpaperDao().getUrisInCollection("target", null).isEmpty())
+        assertTrue(directory.listFiles()!!.isEmpty())
+    }
+
+    @Test fun cancelledShareDiscardsStagedFiles() = withSharedImages { images, _, db, directory ->
+        val error = runCatching {
+            images.importInto("target", listOf(Uri.parse(documentUri))) { throw CancellationException() }
+        }.exceptionOrNull()
+        assertTrue(error is CancellationException)
+        assertTrue(db.wallpaperDao().getUrisInCollection("target", null).isEmpty())
+        assertTrue(directory.listFiles()!!.isEmpty())
+    }
+
+    private fun withSharedImages(
+        test: suspend (SharedImages, AlbumRepositoryImpl, PaperizeDatabase, File) -> Unit
+    ) = runBlocking {
+        val root = File(context.filesDir, "imports/test-${Random.nextLong()}")
+        val isolated = object : ContextWrapper(context) {
+            override fun getFilesDir() = root
+        }
+        val db = Room.inMemoryDatabaseBuilder(appContext, PaperizeDatabase::class.java).build()
+        val albums = AlbumRepositoryImpl(documents, db)
+        val source = File.createTempFile("share", ".jpg", context.cacheDir)
+        try {
+            writeJpeg(source, Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888))
+            provider.original = source
+            for (id in listOf("target", "second")) {
+                db.albumDao().insertAlbum(AlbumEntity(id, id, null))
+            }
+            test(SharedImages(isolated, documents, albums, db), albums, db, File(root, "imports"))
+        } finally {
+            db.close()
+            source.delete()
+            root.deleteRecursively()
+        }
+    }
 
     @Test fun thumbnailRequestsPreferProviderPreviewsAndFallBackToTheOriginal() = runBlocking {
         val original = File.createTempFile("photo", ".jpg", context.cacheDir)
@@ -402,7 +480,8 @@ class DocumentAccessInstrumentedTest {
             onQuery?.invoke(cancellationSignal)
             return query(uri, projection, selection, selectionArgs, sortOrder)
         }
-        override fun getType(uri: Uri): String = "image/jpeg"
+        var mimeType = "image/jpeg"
+        override fun getType(uri: Uri): String = mimeType
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             originalOpens++
             return ParcelFileDescriptor.open(checkNotNull(original), ParcelFileDescriptor.MODE_READ_ONLY).also {

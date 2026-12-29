@@ -70,6 +70,9 @@ interface WallpaperDao {
     """)
     suspend fun containsUri(albumId: String, folderId: String?, uri: String, hash: Int = uri.hashCode()): Boolean
 
+    @Query("SELECT uri FROM wallpapers INDEXED BY index_wallpapers_uriHash WHERE uriHash IN (:hashes)")
+    suspend fun referencedUris(hashes: List<Int>): List<String>
+
     @Query("""
         DELETE FROM wallpapers INDEXED BY index_wallpapers_uriHash
         WHERE albumId = :albumId AND folderId IS :folderId AND uriHash IN (:hashes) AND uri IN (:uris)
