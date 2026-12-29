@@ -88,11 +88,12 @@ interface WallpaperDao {
     suspend fun getMaxOrder(albumId: String): Int
 
     @Query("""
-        SELECT COALESCE(
+        SELECT CASE WHEN head.folderId IS NULL THEN head.uri ELSE COALESCE(
             (SELECT uri FROM wallpapers INDEXED BY index_wallpapers_folderId_albumId_addedAt_displayOrder
              WHERE albumId = :albumId AND folderId IS NULL ORDER BY displayOrder, id LIMIT 1),
-            (SELECT uri FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id LIMIT 1)
-        )
+            head.uri
+        ) END
+        FROM (SELECT uri, folderId FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id LIMIT 1) AS head
     """)
     suspend fun getAlbumCoverUri(albumId: String): String?
 

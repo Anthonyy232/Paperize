@@ -291,14 +291,18 @@ class AlbumRepositoryImpl @Inject constructor(
         for (screen in ScreenType.entries) {
             val policy = queueDao.policy(albumId, screen)
             val order = affectedOrders.firstOrNull { it.name == policy } ?: continue
+            val first = queueDao.getFirstQueuePosition(albumId, screen) ?: continue
             database.openHelper.writableDatabase.execSQL(
                 """
+                    WITH ranked AS (
+                        SELECT q.id, q.wallpaperId, q.queuePosition, ROW_NUMBER() OVER (ORDER BY ${order.wallpaperOrder()}) + ? AS position
+                        FROM wallpaper_queue q JOIN wallpapers w ON w.id = q.wallpaperId
+                        WHERE q.albumId = ? AND q.screenType = ?
+                    )
                     INSERT OR REPLACE INTO wallpaper_queue (id, albumId, wallpaperId, screenType, queuePosition)
-                    SELECT q.id, q.albumId, q.wallpaperId, q.screenType, ROW_NUMBER() OVER (ORDER BY ${order.wallpaperOrder()})
-                    FROM wallpaper_queue q JOIN wallpapers w ON w.id = q.wallpaperId
-                    WHERE q.albumId = ? AND q.screenType = ?
+                    SELECT id, ?, wallpaperId, ?, position FROM ranked WHERE position <> queuePosition
                 """.trimIndent(),
-                arrayOf(albumId, screen.name)
+                arrayOf<Any>(first - 1, albumId, screen.name, albumId, screen.name)
             )
         }
     }
