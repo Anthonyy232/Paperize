@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Albüm boş olduğu için duvar kağıdı değiştirme devre dışı bırakıldı.</string>
   <string name="error_no_valid_wallpaper_after_retries">Birkaç denemeden sonra geçerli bir duvar kağıdı bulunamadı</string>
   <string name="wallpaper_not_found">Bu duvar kağıdı artık kullanılamıyor.</string>
-  <string name="parallax_may_not_work">Paralaks efekti cihazınızın sistemiyle veya başlatıcınızla çalışmayabilir.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d saat</item>
     <item quantity="other">%d saat</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">Duvar kağıdını şimdi değiştir</string>
   <string name="set_wallpaper">Duvar kağıdı olarak ayarla</string>
   <string name="home_and_lock_screens">Ana ekran ve kilit ekranı</string>
-  <string name="individual_wallpaper_static_only">Tek bir duvar kağıdı ayarlamak için statik moda geçin.</string>
   <string name="change_next_wallpaper_shortcut">Yapılandırılmış sonraki duvar kağıdına geç</string>
   <string name="import_failed">İçe aktarma tamamlanamadı. Dosyaların veya klasörün erişilebilir olduğunu kontrol edip tekrar deneyin.</string>
   <string name="import_permission_error">Bu seçime erişim korunamadı. Dosyaları veya klasörü erişilebilir bir konumdan yeniden seçin.</string>

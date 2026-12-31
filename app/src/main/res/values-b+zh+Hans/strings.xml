@@ -133,7 +133,6 @@
   <string name="wallpaper_changer_disabled_empty_album">相册为空，壁纸更换已停用。</string>
   <string name="error_no_valid_wallpaper_after_retries">多次重试后仍未找到有效壁纸</string>
   <string name="wallpaper_not_found">这张壁纸已不可用。</string>
-  <string name="parallax_may_not_work">视差效果在你的系统或桌面上可能无法生效。</string>
   <plurals name="time_unit_hours">
     <item quantity="other">%d 小时</item>
   </plurals>
@@ -172,7 +171,6 @@
   <string name="change_wallpaper_now">立即更换壁纸</string>
   <string name="set_wallpaper">设为壁纸</string>
   <string name="home_and_lock_screens">主屏幕和锁屏</string>
-  <string name="individual_wallpaper_static_only">请切换到静态模式以设置单张壁纸。</string>
   <string name="change_next_wallpaper_shortcut">切换到下一张已配置的壁纸</string>
   <string name="import_failed">无法完成导入。请确认文件或文件夹可用后重试。</string>
   <string name="import_permission_error">无法保留访问权限。请从可访问的位置重新选择文件或文件夹。</string>

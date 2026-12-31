@@ -21,18 +21,23 @@ class OpenAppIntentInstrumentedTest {
     private fun mainActivity(stage: Stage): MainActivity? {
         var found: MainActivity? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage)
-                .filterIsInstance<MainActivity>().firstOrNull()
+            found =
+                ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(stage)
+                    .filterIsInstance<MainActivity>()
+                    .firstOrNull()
         }
         return found
     }
 
-    @Test fun notificationReturnsToTheOpenApp() {
-        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            .setClass(context, MainActivity::class.java)
+    @Test
+    fun notificationReturnsToTheOpenApp() {
+        val launcherIntent =
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
         ActivityScenario.launch<MainActivity>(launcherIntent).use {
             val opened = mainActivity(Stage.RESUMED)!!
-            InstrumentationRegistry.getInstrumentation().uiAutomation
+            InstrumentationRegistry.getInstrumentation()
+                .uiAutomation
                 .performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             compose.waitUntil(10_000) { mainActivity(Stage.STOPPED) === opened }
 

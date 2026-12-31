@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">A alteração de papel de parede foi desativada porque o álbum está vazio.</string>
   <string name="error_no_valid_wallpaper_after_retries">Não foi encontrado um papel de parede válido após várias tentativas</string>
   <string name="wallpaper_not_found">Este papel de parede já não está disponível.</string>
-  <string name="parallax_may_not_work">O efeito de paralaxe pode não funcionar com o seu dispositivo ou launcher.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d hora</item>
     <item quantity="other">%d horas</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">Alterar papel de parede agora</string>
   <string name="set_wallpaper">Definir papel de parede</string>
   <string name="home_and_lock_screens">Ecrãs principal e de bloqueio</string>
-  <string name="individual_wallpaper_static_only">Mude para o modo estático para definir um papel de parede individual.</string>
   <string name="change_next_wallpaper_shortcut">Mudar para o próximo papel de parede configurado</string>
   <string name="import_failed">Não foi possível concluir a importação. Verifique se os ficheiros ou a pasta estão disponíveis e tente novamente.</string>
   <string name="import_permission_error">Não foi possível manter o acesso a esta seleção. Selecione novamente os ficheiros ou a pasta a partir de uma localização acessível.</string>

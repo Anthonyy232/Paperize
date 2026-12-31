@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">A háttérképváltó ki lett kapcsolva, mert az album üres.</string>
   <string name="error_no_valid_wallpaper_after_retries">Többszöri próbálkozás után sem található érvényes háttérkép</string>
   <string name="wallpaper_not_found">Ez a háttérkép már nem érhető el.</string>
-  <string name="parallax_may_not_work">Előfordulhat, hogy a parallax-effekt nem működik az eszköz gyártójának rendszerével vagy az indítóprogrammal.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d óra</item>
     <item quantity="other">%d óra</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">Háttérkép váltása most</string>
   <string name="set_wallpaper">Háttérkép beállítása</string>
   <string name="home_and_lock_screens">Kezdő- és zárolási képernyő</string>
-  <string name="individual_wallpaper_static_only">Egyéni háttérkép beállításához váltson statikus módra.</string>
   <string name="change_next_wallpaper_shortcut">Váltás a következő beállított háttérképre</string>
   <string name="import_failed">Az importálás nem fejeződött be. Ellenőrizze, hogy a fájlok vagy a mappa elérhető-e, majd próbálja újra.</string>
   <string name="import_permission_error">A kijelöléshez való hozzáférést nem sikerült megőrizni. Válassza ki újra a fájlokat vagy a mappát egy elérhető helyről.</string>

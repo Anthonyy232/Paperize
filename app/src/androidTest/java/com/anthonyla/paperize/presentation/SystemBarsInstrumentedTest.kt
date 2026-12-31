@@ -19,14 +19,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import com.anthonyla.paperize.data.AppData
 import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
+import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.domain.model.DarkMode
+import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
 import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
-import com.anthonyla.paperize.service.AndroidWallpaperActions
 import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -37,7 +37,7 @@ import org.junit.Test
 class SystemBarsInstrumentedTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val settings = SettingsRepositoryImpl(AppData.open(context).settings)
+    private val settings = SettingsRepositoryImpl(context.settingsStore)
     private val systemDark =
         context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
@@ -58,7 +58,8 @@ class SystemBarsInstrumentedTest {
         )
     }
 
-    @Test fun iconsFollowTheAppThemeAfterAConfigurationChange() = runBlocking {
+    @Test
+    fun iconsFollowTheAppThemeAfterAConfigurationChange() = runBlocking {
         val appDark = !systemDark
         withRawStore(context) {
             settings.updateDarkMode(appDark)
@@ -71,12 +72,17 @@ class SystemBarsInstrumentedTest {
         }
     }
 
-    private fun viewModel() = WallpaperViewViewModel(
-        SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-        settings, AndroidWallpaperActions(context)
-    )
+    private fun viewModel() =
+        WallpaperViewViewModel(
+            SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
+            settings,
+            unused(),
+            unused(),
+            SettingsCoordinator(settings, unused(), unused(), unused(), unused()),
+        )
 
-    @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {
+    @Test
+    fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {
         val darkMode = mutableStateOf(DarkMode.LIGHT)
         val viewerShown = mutableStateOf(false)
         val viewModel = viewModel()
@@ -114,7 +120,8 @@ class SystemBarsInstrumentedTest {
         }
     }
 
-    @Test fun overlappingViewersKeepLightIconsAndHandThemBackToTheTheme() {
+    @Test
+    fun overlappingViewersKeepLightIconsAndHandThemBackToTheTheme() {
         lateinit var nav: NavHostController
         val viewModel = viewModel()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -129,7 +136,9 @@ class SystemBarsInstrumentedTest {
                     }
                 }
             }
-            fun settle() { compose.mainClock.autoAdvance = true }
+            fun settle() {
+                compose.mainClock.autoAdvance = true
+            }
             fun midTransition(change: () -> Unit) {
                 compose.mainClock.autoAdvance = false
                 compose.runOnUiThread(change)
@@ -155,7 +164,8 @@ class SystemBarsInstrumentedTest {
         }
     }
 
-    @Test fun onboardingScrollsBetweenTheSystemBars() {
+    @Test
+    fun onboardingScrollsBetweenTheSystemBars() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 WindowCompat.enableEdgeToEdge(it.window)
@@ -167,8 +177,10 @@ class SystemBarsInstrumentedTest {
             }
             val scroll = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInWindow
             scenario.onActivity {
-                val bars = ViewCompat.getRootWindowInsets(it.window.decorView)!!
-                    .getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                val bars =
+                    ViewCompat.getRootWindowInsets(it.window.decorView)!!.getInsets(
+                        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                    )
                 assertTrue(bars.top > 0 && bars.bottom > 0)
                 assertEquals(bars.top.toFloat(), scroll.top, 1f)
                 assertEquals((it.window.decorView.height - bars.bottom).toFloat(), scroll.bottom, 1f)

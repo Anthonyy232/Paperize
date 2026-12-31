@@ -29,7 +29,7 @@ import com.anthonyla.paperize.R
 fun AddAlbumAnimatedFab(
     isLoading: Boolean,
     onImageClick: () -> Unit,
-    onFolderClick: () -> Unit
+    onFolderClick: () -> Unit,
 ) {
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -40,7 +40,7 @@ fun AddAlbumAnimatedFab(
         button = {
             ToggleFloatingActionButton(
                 checked = fabMenuExpanded,
-                onCheckedChange = { if (!isLoading) fabMenuExpanded = !fabMenuExpanded }
+                onCheckedChange = { if (!isLoading) fabMenuExpanded = !fabMenuExpanded },
             ) {
                 val imageVector by remember {
                     derivedStateOf {
@@ -49,15 +49,16 @@ fun AddAlbumAnimatedFab(
                 }
                 Icon(
                     imageVector = imageVector,
-                    contentDescription = if (fabMenuExpanded) {
-                        stringResource(R.string.content_desc_collapse)
-                    } else {
-                        stringResource(R.string.add_wallpapers)
-                    },
-                    modifier = Modifier.animateIcon({ checkedProgress })
+                    contentDescription =
+                        if (fabMenuExpanded) {
+                            stringResource(R.string.content_desc_collapse)
+                        } else {
+                            stringResource(R.string.add_wallpapers)
+                        },
+                    modifier = Modifier.animateIcon({ checkedProgress }),
                 )
             }
-        }
+        },
     ) {
         FloatingActionButtonMenuItem(
             onClick = {
@@ -67,12 +68,12 @@ fun AddAlbumAnimatedFab(
             icon = {
                 Icon(
                     Icons.Filled.PhotoLibrary,
-                    contentDescription = null
+                    contentDescription = null,
                 )
             },
             text = {
                 Text(stringResource(R.string.add_wallpapers))
-            }
+            },
         )
 
         FloatingActionButtonMenuItem(
@@ -83,12 +84,12 @@ fun AddAlbumAnimatedFab(
             icon = {
                 Icon(
                     Icons.Filled.Folder,
-                    contentDescription = null
+                    contentDescription = null,
                 )
             },
             text = {
                 Text(stringResource(R.string.add_folder))
-            }
+            },
         )
     }
 }

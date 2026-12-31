@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Bytte av bakgrunnsbilde er slått av fordi albumet er tomt.</string>
   <string name="error_no_valid_wallpaper_after_retries">Fant ikke et gyldig bakgrunnsbilde etter flere forsøk</string>
   <string name="wallpaper_not_found">Dette bakgrunnsbildet er ikke lenger tilgjengelig.</string>
-  <string name="parallax_may_not_work">Parallakseeffekten fungerer kanskje ikke med enheten eller oppstartsprogrammet ditt.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d time</item>
     <item quantity="other">%d timer</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">Bytt bakgrunnsbilde nå</string>
   <string name="set_wallpaper">Angi bakgrunnsbilde</string>
   <string name="home_and_lock_screens">Start- og låseskjermer</string>
-  <string name="individual_wallpaper_static_only">Bytt til statisk modus for å angi et enkelt bakgrunnsbilde.</string>
   <string name="change_next_wallpaper_shortcut">Bytt til neste konfigurerte bakgrunnsbilde</string>
   <string name="import_failed">Kunne ikke fullføre importen. Sjekk at filene eller mappen er tilgjengelige, og prøv igjen.</string>
   <string name="import_permission_error">Kunne ikke beholde tilgangen til dette utvalget. Velg filene eller mappen på nytt fra et tilgjengelig sted.</string>

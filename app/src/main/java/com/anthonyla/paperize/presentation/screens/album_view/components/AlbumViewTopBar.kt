@@ -29,7 +29,7 @@ fun AlbumViewTopBar(
     onDeleteAlbum: () -> Unit,
     onSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
-    onClearSelection: () -> Unit
+    onClearSelection: () -> Unit,
 ) {
     if (isSelectionMode) {
         TopAppBar(
@@ -37,44 +37,45 @@ fun AlbumViewTopBar(
                 Text(
                     text = stringResource(R.string.selected_count, selectedCount),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             },
             navigationIcon = {
                 IconButton(onClick = onClearSelection) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.content_desc_clear_selection)
+                        contentDescription = stringResource(R.string.content_desc_clear_selection),
                     )
                 }
             },
             actions = {
                 IconButton(onClick = onSelectAll) {
                     Icon(
-                        imageVector = if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                        contentDescription = stringResource(R.string.content_desc_select_all)
+                        imageVector =
+                            if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                        contentDescription = stringResource(R.string.content_desc_select_all),
                     )
                 }
                 IconButton(onClick = onDeleteSelected) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.content_desc_delete_selected)
+                        contentDescription = stringResource(R.string.content_desc_delete_selected),
                     )
                 }
-            }
+            },
         )
     } else {
         BackTopAppBar(title = title, onNavigateBack = onNavigateBack) {
             IconButton(onClick = onSortClick) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Sort,
-                    contentDescription = stringResource(R.string.sort)
+                    contentDescription = stringResource(R.string.sort),
                 )
             }
             IconButton(onClick = onDeleteAlbum) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.delete_album)
+                    contentDescription = stringResource(R.string.delete_album),
                 )
             }
         }

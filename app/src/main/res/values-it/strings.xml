@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Il cambio sfondo è stato disattivato perché l\'album è vuoto.</string>
   <string name="error_no_valid_wallpaper_after_retries">Impossibile trovare uno sfondo valido dopo vari tentativi</string>
   <string name="wallpaper_not_found">Questo sfondo non è più disponibile.</string>
-  <string name="parallax_may_not_work">L\'effetto parallasse potrebbe non funzionare con il tuo produttore o launcher.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d ora</item>
     <item quantity="other">%d ore</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">Cambia sfondo ora</string>
   <string name="set_wallpaper">Imposta sfondo</string>
   <string name="home_and_lock_screens">Schermate Home e di blocco</string>
-  <string name="individual_wallpaper_static_only">Passa alla modalità statica per impostare un singolo sfondo.</string>
   <string name="change_next_wallpaper_shortcut">Passa al prossimo sfondo configurato</string>
   <string name="import_failed">Impossibile completare l\'importazione. Verifica che i file o la cartella siano disponibili, poi riprova.</string>
   <string name="import_permission_error">Impossibile mantenere l\'accesso a questa selezione. Seleziona di nuovo i file o la cartella da una posizione accessibile.</string>

@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Η αλλαγή ταπετσαρίας απενεργοποιήθηκε επειδή το άλμπουμ είναι κενό.</string>
   <string name="error_no_valid_wallpaper_after_retries">Δεν βρέθηκε έγκυρη ταπετσαρία μετά από επαναλαμβανόμενες προσπάθειες</string>
   <string name="wallpaper_not_found">Αυτή η ταπετσαρία δεν είναι πλέον διαθέσιμη.</string>
-  <string name="parallax_may_not_work">Το εφέ παράλλαξης ενδέχεται να μην λειτουργεί με τον κατασκευαστή ή το launcher σας.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d ώρα</item>
     <item quantity="other">%d ώρες</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">Αλλαγή ταπετσαρίας τώρα</string>
   <string name="set_wallpaper">Ορισμός ταπετσαρίας</string>
   <string name="home_and_lock_screens">Αρχική οθόνη και οθόνη κλειδώματος</string>
-  <string name="individual_wallpaper_static_only">Μεταβείτε στη στατική λειτουργία για να ορίσετε μεμονωμένη ταπετσαρία.</string>
   <string name="change_next_wallpaper_shortcut">Αλλαγή στην επόμενη ταπετσαρία που έχει ρυθμιστεί</string>
   <string name="import_failed">Δεν ήταν δυνατή η ολοκλήρωση της εισαγωγής. Βεβαιωθείτε ότι τα αρχεία ή ο φάκελος είναι διαθέσιμα και δοκιμάστε ξανά.</string>
   <string name="import_permission_error">Δεν ήταν δυνατή η διατήρηση της πρόσβασης σε αυτή την επιλογή. Επιλέξτε ξανά τα αρχεία ή τον φάκελο από προσβάσιμη τοποθεσία.</string>

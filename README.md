@@ -39,10 +39,16 @@ Paperize is an Android app that changes your home and lock screen wallpaper on a
 
 1. On first launch, choose **Static Mode** or **Live Wallpaper Mode**.
 2. In **Library**, tap **+** to create an album, then add images or a folder to it. Paperize reads JPG, PNG, WEBP, AVIF, HEIC/HEIF, BMP, GIF and TIFF.
-3. In **Wallpaper**, turn on **Lock**, **Home** or both, pick an album for each, and set the time interval: from 15 minutes to 30 days, one for both screens or one each with **Individual Scheduling**. Wallpapers go in order unless **Shuffle** is on.
+3. In **Wallpaper**, turn on **Lock**, **Home** or both, pick an album for each, and choose an interval from 15 minutes to 30 days. Use **Individual Scheduling** to set a different interval for each screen. With **Shuffle** off, use **Sort** to rotate by name, date added or date modified. The library keeps its own sort order.
 4. Leave the rest to Paperize. **Wallpaper changing** pauses and resumes the schedule without clearing your albums. If changes arrive late, exempt Paperize from **Battery Optimization** in Settings.
 
-To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile, or the shortcut you get by long-pressing the app icon. Tap the bin under a wallpaper in **Current Wallpapers** to take it out of its album and move on.
+You can also select one or more images in your gallery, tap **Share**, choose **Paperize** and pick an existing album. Paperize saves a private copy of each shared image (up to 128 MiB each) so it can keep using it if you move or delete the original.
+
+To turn several folders into albums, open **Library**, tap **+**, choose **Add folder**, pick the parent folder and review the names before saving. Each direct subfolder with images becomes an album, including images nested inside it. Paperize skips existing folders and album names. Cancelling keeps completed albums.
+
+An album with one folder and no individual images opens directly to its images. Tap the folder icon at the top to manage the album.
+
+To skip ahead, use **Change wallpaper now** in the app, the Quick Settings tile, or the shortcut you get by long-pressing the app icon. Use the **Wallpaper changing** tile to pause or resume automatic changes. Tap a preview in **Current Wallpapers** to see the full image and filename, or tap the bin to take it out of its album and move on.
 
 ## Albums and effects
 
@@ -52,15 +58,21 @@ Brightness, blur, vignette and a gray filter each have a strength slider and sep
 
 ## Static and live modes
 
-**Static mode** sets ordinary wallpapers through the system, which is simple and light on the battery. You can also open any image in an album and set it yourself.
+In either mode, tap the current wallpaper to see the image and copy its filename. To adjust framing, open an image in an album and tap **Set wallpaper**. With **Fill**, pinch to zoom and drag to position the photo. Paperize remembers the framing when you apply it. Tap **Reset to default** to center it at its original zoom.
+
+**Static mode** sets ordinary wallpapers through the system, which is simple and light on the battery. A scrolling home screen keeps the full width.
 
 **Live wallpaper mode** runs Paperize as a live wallpaper showing one album on both screens, with a crossfade between wallpapers, **Double-Tap to Change**, **Change on Screen Off**, a **Parallax Effect** if your launcher supports it, and intervals down to 1 minute (under 15 minutes only while the wallpaper is visible).
+
+In either mode, open a photo in **Library** and tap **Set wallpaper**. With shuffle off, choose **Continue rotation from here** to resume album order from that photo, or leave it unchecked to keep your place. In live mode, Paperize asks before switching albums. If rotation is paused, it stays paused.
 
 Switching modes in Settings resets your albums, wallpapers and settings.
 
 ## Install
 
 Paperize needs Android 12 or newer. Get it from [F-Droid](https://f-droid.org/en/packages/com.anthonyla.paperize/) or [IzzyOnDroid](https://apt.izzysoft.de/fdroid/index/apk/com.anthonyla.paperize), or download the APK from the [latest release](https://github.com/Anthonyy232/Paperize/releases/latest).
+
+**Before updating from Paperize 4 to 5**, note your albums, schedules and effects. Paperize 5 starts with an empty library and default settings. It leaves your photos and v4 data untouched but can’t import your old setup. Choose a mode, add your images or folders again and turn on **Wallpaper changing**. If Paperize is your live wallpaper, it may appear blank until you select an album again.
 
 ## Translations
 

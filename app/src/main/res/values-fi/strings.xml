@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Taustakuvan vaihto on poistettu käytöstä, koska albumi on tyhjä.</string>
   <string name="error_no_valid_wallpaper_after_retries">Kelvollista taustakuvaa ei löytynyt useiden yritysten jälkeen</string>
   <string name="wallpaper_not_found">Tämä taustakuva ei ole enää saatavilla.</string>
-  <string name="parallax_may_not_work">Parallaksitehoste ei välttämättä toimi laitteesi valmistajan järjestelmän tai käynnistimen kanssa.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d tunti</item>
     <item quantity="other">%d tuntia</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">Vaihda taustakuva nyt</string>
   <string name="set_wallpaper">Aseta taustakuvaksi</string>
   <string name="home_and_lock_screens">Aloitus- ja lukitusnäyttö</string>
-  <string name="individual_wallpaper_static_only">Siirry staattiseen tilaan asettaaksesi yksittäisen taustakuvan.</string>
   <string name="change_next_wallpaper_shortcut">Vaihda seuraavaan määritettyyn taustakuvaan</string>
   <string name="import_failed">Tuonti ei onnistunut loppuun asti. Tarkista, että tiedostot tai kansio ovat käytettävissä, ja yritä uudelleen.</string>
   <string name="import_permission_error">Pääsyä tähän valintaan ei voitu säilyttää. Valitse tiedostot tai kansio uudelleen sijainnista, johon on pääsy.</string>

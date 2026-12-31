@@ -10,25 +10,24 @@ import com.anthonyla.paperize.domain.repository.AlbumRepository
 import com.anthonyla.paperize.domain.usecase.RefreshFolderUseCase
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.flow.first
 
 @HiltWorker
-class AlbumRefreshWorker @AssistedInject constructor(
+class AlbumRefreshWorker
+@AssistedInject
+constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
     private val albumRepository: AlbumRepository,
-    private val refreshFolderUseCase: RefreshFolderUseCase
+    private val refreshFolderUseCase: RefreshFolderUseCase,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        albumRepository.getAlbumSummariesFlow().first().forEach { album ->
-            runCatchingCancellable { albumRepository.pruneMissingEntries(album.id) }
-                .onFailure { Log.e(TAG, "Error validating album '${album.name}'", it) }
-
-            albumRepository.getFolderSummaries(album.id).forEach { folder ->
-                runCatchingCancellable { refreshFolderUseCase(folder.id) }
-                    .onFailure { Log.e(TAG, "Error refreshing folder '${folder.name}'", it) }
-            }
+        for (albumId in albumRepository.getAlbumIds()) {
+            runCatchingCancellable { albumRepository.pruneMissingEntries(albumId) }
+                .onFailure { Log.e(TAG, "Error validating album '$albumId'", it) }
+        }
+        refreshFolderUseCase.refreshAll { folder, error ->
+            Log.e(TAG, "Error refreshing folder '${folder.name}'", error)
         }
         return Result.success()
     }

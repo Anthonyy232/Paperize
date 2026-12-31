@@ -31,14 +31,16 @@ class SettingsViewModelTest {
 
     @get:Rule val viewModelRule = ViewModelTestRule()
 
-    @Before fun setUp() {
+    @Before
+    fun setUp() {
         every { settings.getAppSettingsFlow() } returns flowOf(AppSettings())
         every { settings.getWallpaperModeFlow() } returns flowOf(WallpaperMode.STATIC)
         viewModel = SettingsViewModel(settings, coordinator)
         viewModelRule.store.put("settings", viewModel)
     }
 
-    @Test fun `mode switch navigates only after the reset and ignores a second request`() = runTest {
+    @Test
+    fun `mode switch navigates only after the reset and ignores a second request`() = runTest {
         val reset = CompletableDeferred<Unit>()
         coEvery { coordinator.resetData(WallpaperMode.LIVE) } coAnswers { reset.await() }
         var completed = false
@@ -54,9 +56,13 @@ class SettingsViewModelTest {
         coVerify(exactly = 1) { coordinator.resetData(any()) }
     }
 
-    @Test fun `a reset that outlives its screen does not navigate`() = runTest {
+    @Test
+    fun `a reset that outlives its screen does not navigate`() = runTest {
         val reset = CompletableDeferred<Unit>()
-        coEvery { coordinator.resetData(WallpaperMode.LIVE) } coAnswers { withContext(NonCancellable) { reset.await() } }
+        coEvery { coordinator.resetData(WallpaperMode.LIVE) } coAnswers
+            {
+                withContext(NonCancellable) { reset.await() }
+            }
         var completed = false
         viewModel.switchWallpaperMode(WallpaperMode.LIVE) { completed = true }
         runCurrent()
@@ -66,7 +72,8 @@ class SettingsViewModelTest {
         assertFalse(completed)
     }
 
-    @Test fun `failed reset is reported without navigating and can be retried`() = runTest {
+    @Test
+    fun `failed reset is reported without navigating and can be retried`() = runTest {
         coEvery { coordinator.resetData(WallpaperMode.LIVE) } throws IllegalStateException("Database unavailable")
         var completed = false
         viewModel.switchWallpaperMode(WallpaperMode.LIVE) { completed = true }

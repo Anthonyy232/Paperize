@@ -11,6 +11,9 @@ import com.anthonyla.paperize.data.database.PaperizeDatabase
 import com.anthonyla.paperize.data.database.entities.AlbumEntity
 import com.anthonyla.paperize.data.mapper.toEntity
 import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
+import com.anthonyla.paperize.domain.model.PlaybackOrder
+import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.testWallpaper
 import kotlinx.coroutines.flow.first
@@ -31,36 +34,96 @@ class WallpaperPreparerInstrumentedTest {
 
     @After fun close() = db.close()
 
-    @Test fun continuingFromAPickedWallpaperFollowsAlbumOrderAndWraps() = runBlocking {
+    @Test
+    fun continuingFromAPickedWallpaperFollowsAlbumOrderAndWraps() = runBlocking {
         insertOrderedWallpapers(5)
-        suspend fun next() = dequeue(shuffle = false).id
+        suspend fun next() = dequeue().wallpaper.id
 
-        preparer.completeSpecific("album", StaticScreen.HOME, "3", shuffle = false, startSequenceHere = true)
+        preparer.completeSpecific("album", StaticScreen.HOME, "3", PlaybackOrder.Album, startSequenceHere = true)
         assertEquals("3", wallpapers.getCurrentWallpaperFlow("album", ScreenType.HOME).first()?.id)
         assertEquals(listOf("4", "5", "1"), List(3) { next() })
 
-        preparer.completeSpecific("album", StaticScreen.HOME, "5", shuffle = false, startSequenceHere = true)
+        preparer.completeSpecific("album", StaticScreen.HOME, "5", PlaybackOrder.Album, startSequenceHere = true)
         assertEquals("1", next())
     }
 
-    @Test fun restoredQueueItemsAreDequeuedNextInTheirOriginalOrder() = runBlocking {
-        val count = MAX_WALLPAPER_LOAD_RETRIES + 2
-        insertOrderedWallpapers(count)
-        suspend fun next() = dequeue(shuffle = false).id
+    @Test
+    fun displayedPickIsIndependentOfAlbumHistoryAndDoesNotRevertAfterDeletion() = runBlocking {
+        insertOrderedWallpapers(2)
+        db.albumDao().insertAlbum(AlbumEntity("other", "Other", null))
+        db.wallpaperDao().insertWallpapers(listOf(testWallpaper("picked", "other").toEntity()))
+        wallpapers.setCurrentWallpaper("album", ScreenType.HOME, "1")
+        wallpapers.setCurrentWallpaper("album", ScreenType.LOCK, "2")
+        preparer.completeSpecific("other", StaticScreen.HOME, "picked", PlaybackOrder.Album)
 
-        assertEquals("1", next())
-        preparer.restore(prepared(testWallpaper("1", "album"), shuffle = false))
-        assertEquals("1", next())
-
-        assertNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle = false) { null })
-        assertEquals((2..count).map { "$it" }, db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.HOME))
+        assertEquals("picked", wallpapers.displayedWallpaper(StaticScreen.HOME).first()?.id)
+        assertEquals("2", wallpapers.displayedWallpaper(StaticScreen.LOCK).first()?.id)
+        db.wallpaperDao().deleteAlbumWallpapers("other", listOf("picked"))
+        assertNull(wallpapers.displayedWallpaper(StaticScreen.HOME).first())
+        assertEquals("2", dequeue().wallpaper.id)
     }
 
-    @Test fun orderedChangesSyncTheOtherScreenAndRepeatTheEntireAlbum() = runBlocking {
+    @Test
+    fun continuingFromLockAdvancesSynchronizedRotationWithoutChangingHomeImage() = runBlocking {
+        insertOrderedWallpapers(5)
+        for (order in listOf(PlaybackOrder.Album, PlaybackOrder.Sorted(SortOption.NAME_ASC))) {
+            preparer.completeSpecific("album", StaticScreen.HOME, "1", order, startSequenceHere = true)
+            preparer.completeSpecific(
+                "album",
+                StaticScreen.LOCK,
+                "4",
+                order,
+                startSequenceHere = true,
+                advanceHome = true,
+            )
+            assertEquals("1", wallpapers.displayedWallpaper(StaticScreen.HOME).first()?.id)
+            assertEquals("4", wallpapers.displayedWallpaper(StaticScreen.LOCK).first()?.id)
+            assertEquals(listOf("5", "1"), List(2) { dequeue(order).wallpaper.id })
+        }
+    }
+
+    @Test
+    fun manualPickPreservesAnUnconsumedSortedStartingPoint() = runBlocking {
+        insertOrderedWallpapers(5)
+        val order = PlaybackOrder.Sorted(SortOption.NAME_ASC)
+        preparer.completeSpecific("album", StaticScreen.HOME, "2", order, startSequenceHere = true)
+        preparer.completeSpecific("album", StaticScreen.HOME, "4", order)
+        assertEquals("4", preparer.current("album", ScreenType.HOME)?.id)
+        val next = List(3) { wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, order)?.id }
+        assertEquals(listOf("3", "5", "1"), next)
+    }
+
+    @Test
+    fun rejectedWallpaperIsRetriedBeforeTheRemainingQueue() = runBlocking {
+        insertOrderedWallpapers(3)
+        preparer.restore(dequeue())
+        assertEquals(listOf("1", "2", "3"), List(3) { dequeue().wallpaper.id })
+    }
+
+    @Test
+    fun exhaustedBatchAdvancesToTheReadableTailAndRetriesRepairedFilesOnWrap() = runBlocking {
+        insertOrderedWallpapers(11)
+        val attempts = mutableListOf<String>()
+        val readable = mutableSetOf("11")
+        suspend fun next() =
+            preparer.dequeueReadable("album", ScreenType.HOME, PlaybackOrder.Album) {
+                attempts += it.id
+                it.id.takeIf(readable::contains)
+            }
+
+        assertNull(next())
+        assertEquals((1..10).map { it.toString() }, attempts)
+        assertEquals("11", next())
+        readable += "1"
+        assertEquals("1", next())
+    }
+
+    @Test
+    fun orderedChangesSyncTheOtherScreenAndRepeatTheEntireAlbum() = runBlocking {
         insertOrderedWallpapers(3)
         suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
         suspend fun applyHome(vararg screens: StaticScreen): String {
-            val applied = prepared(dequeue(shuffle = false), shuffle = false)
+            val applied = dequeue()
             screens.forEach { preparer.complete(applied, it) }
             return applied.wallpaper.id
         }
@@ -74,13 +137,50 @@ class WallpaperPreparerInstrumentedTest {
         assertEquals(listOf("1", "2", "3"), List(3) { applyHome(StaticScreen.HOME) })
     }
 
-    @Test fun shuffledBothScreenChangesNeverQueueTheJustAppliedWallpaper() = runBlocking {
+    @Test
+    fun independentRotationContinuesAfterTheLastSynchronizedImageWithoutBuildingTwoSortedQueues() = runBlocking {
+        insertOrderedWallpapers(5)
+        val order = PlaybackOrder.Sorted(SortOption.NAME_ASC)
+        for (screen in StaticScreen.entries) {
+            preparer.completeSpecific("album", screen, "2", PlaybackOrder.Album, startSequenceHere = true)
+        }
+        val next = checkNotNull(wallpapers.getAndDequeueWallpaper("album", ScreenType.HOME, order))
+        assertEquals("3", next.id)
+        val applied = prepared(next, order)
+        StaticScreen.entries.forEach { preparer.complete(applied, it) }
+        assertEquals(emptyList<String>(), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
+        for (screen in StaticScreen.entries) {
+            assertEquals("4", wallpapers.getAndDequeueWallpaper("album", screen.screenType, order)?.id)
+        }
+    }
+
+    @Test
+    fun soloShuffleRefillsOnlyHomeWithEveryOtherImage() = runBlocking {
+        insertOrderedWallpapers(4)
+        val order =
+            ScheduleSettings(shuffleEnabled = true, homeEnabled = true, homeAlbumId = "album")
+                .staticPlaybackOrder("album")
+        val all = listOf("1", "2", "3", "4")
+        suspend fun change(): String {
+            val applied = dequeue(order)
+            preparer.complete(applied, StaticScreen.HOME)
+            assertEquals(emptyList<String>(), db.wallpaperQueueDao().getQueuedWallpaperIds("album", ScreenType.LOCK))
+            return applied.wallpaper.id
+        }
+
+        val first = List(4) { change() }
+        assertEquals(all, first.sorted())
+        assertEquals(all - first.last(), List(3) { change() }.sorted())
+    }
+
+    @Test
+    fun shuffledBothScreenChangesNeverQueueTheJustAppliedWallpaper() = runBlocking {
         insertOrderedWallpapers(8)
         val all = (1..8).map { "$it" }.toSet()
         suspend fun queue(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
 
         repeat(12) {
-            val applied = prepared(dequeue(shuffle = true), shuffle = true)
+            val applied = dequeue(PlaybackOrder.Shuffle)
             preparer.complete(applied, StaticScreen.HOME)
             preparer.complete(applied, StaticScreen.LOCK)
             val home = queue(ScreenType.HOME)
@@ -92,14 +192,17 @@ class WallpaperPreparerInstrumentedTest {
 
     private suspend fun insertOrderedWallpapers(count: Int) {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-        db.wallpaperDao().insertWallpapers((1..count).map {
-            testWallpaper("$it", "album", uri = "content://$it", displayOrder = it).toEntity()
-        })
+        db.wallpaperDao()
+            .insertWallpapers(
+                (1..count).map {
+                    testWallpaper("$it", "album", uri = "content://$it", displayOrder = it).toEntity()
+                }
+            )
     }
 
-    private suspend fun dequeue(shuffle: Boolean) =
-        checkNotNull(preparer.dequeueReadable("album", ScreenType.HOME, shuffle) { it })
+    private suspend fun dequeue(order: PlaybackOrder = PlaybackOrder.Album) =
+        checkNotNull(preparer.dequeueReadable("album", ScreenType.HOME, order) { prepared(it, order) })
 
-    private fun prepared(wallpaper: Wallpaper, shuffle: Boolean) =
-        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, StaticScreen.HOME, shuffle)
+    private fun prepared(wallpaper: Wallpaper, order: PlaybackOrder) =
+        PreparedWallpaper(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), wallpaper, StaticScreen.HOME, order)
 }

@@ -1,15 +1,16 @@
 package com.anthonyla.paperize.data.repository
 
 import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
+import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
-import com.anthonyla.paperize.data.AppData
+import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.domain.model.ScheduleSettings
+import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.WallpaperEffects
 import com.anthonyla.paperize.withRawStore
 import kotlinx.coroutines.coroutineScope
@@ -17,13 +18,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsRepositoryInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val preferences = SettingsRepositoryImpl(AppData.open(context).settings)
+    private val preferences = SettingsRepositoryImpl(context.settingsStore)
 
-    @Test fun concurrentScheduleEditsReadTheLatestValueWithoutLosingSelections() = runBlocking {
+    @Test
+    fun concurrentScheduleEditsReadTheLatestValueWithoutLosingSelections() = runBlocking {
         withRawStore(context) {
             val initial = ScheduleSettings(homeAlbumId = "home", homeIntervalMinutes = 30)
             preferences.updateScheduleSettings { initial }
@@ -37,34 +41,71 @@ class SettingsRepositoryInstrumentedTest {
                 }
                 launch { preferences.updateScheduleSettings { it.withAlbumId(ScreenType.HOME, "new-home") } }
             }
-            assertEquals(initial.copy(homeAlbumId = "new-home", homeIntervalMinutes = 50), preferences.getScheduleSettings())
+            assertEquals(
+                initial.copy(homeAlbumId = "new-home", homeIntervalMinutes = 50),
+                preferences.getScheduleSettings(),
+            )
         }
     }
 
-    @Test fun resettingTheScheduleForAModeRestoresDefaultsAndPreservesAppearance() = runBlocking {
+    @Test
+    fun resettingTheScheduleForAModeRestoresDefaultsAndPreservesAppearance() = runBlocking {
         withRawStore(context) {
             preferences.updateDarkMode(true)
             val appearance = preferences.getAppSettingsFlow().first()
-            val effects = WallpaperEffects(
-                enableBlur = true, blurPercentage = 30, enableDarken = true, darkenPercentage = 20,
-                enableVignette = true, vignettePercentage = 40, enableGrayscale = true, grayscalePercentage = 50
-            )
-            val lockEffects = effects.copy(
-                blurPercentage = 31, darkenPercentage = 21, vignettePercentage = 41, grayscalePercentage = 51,
-                enableVignette = false
-            )
-            val liveEffects = effects.copy(
-                blurPercentage = 32, darkenPercentage = 22, vignettePercentage = 42, grayscalePercentage = 52,
-                enableGrayscale = false
-            )
-            val full = ScheduleSettings(
-                enableChanger = true, separateSchedules = true, shuffleEnabled = true,
-                homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock", liveAlbumId = "live",
-                homeIntervalMinutes = 25, lockIntervalMinutes = 35, liveIntervalMinutes = 45,
-                scalingType = ScalingType.FIT, liveScalingType = ScalingType.NONE,
-                homeScrollingEnabled = true, blurFitBackground = true, homeEffects = effects, lockEffects = lockEffects, liveEffects = liveEffects,
-                liveDoubleTap = true, liveParallax = true, liveParallaxIntensity = 60, adaptiveBrightness = true
-            )
+            val effects =
+                WallpaperEffects(
+                    enableBlur = true,
+                    blurPercentage = 30,
+                    enableDarken = true,
+                    darkenPercentage = 20,
+                    enableVignette = true,
+                    vignettePercentage = 40,
+                    enableGrayscale = true,
+                    grayscalePercentage = 50,
+                )
+            val lockEffects =
+                effects.copy(
+                    blurPercentage = 31,
+                    darkenPercentage = 21,
+                    vignettePercentage = 41,
+                    grayscalePercentage = 51,
+                    enableVignette = false,
+                )
+            val liveEffects =
+                effects.copy(
+                    blurPercentage = 32,
+                    darkenPercentage = 22,
+                    vignettePercentage = 42,
+                    grayscalePercentage = 52,
+                    enableGrayscale = false,
+                )
+            val full =
+                ScheduleSettings(
+                    enableChanger = true,
+                    separateSchedules = true,
+                    shuffleEnabled = true,
+                    rotationOrder = SortOption.NAME_DESC,
+                    homeEnabled = true,
+                    lockEnabled = true,
+                    homeAlbumId = "home",
+                    lockAlbumId = "lock",
+                    liveAlbumId = "live",
+                    homeIntervalMinutes = 25,
+                    lockIntervalMinutes = 35,
+                    liveIntervalMinutes = 45,
+                    scalingType = ScalingType.FIT,
+                    liveScalingType = ScalingType.NONE,
+                    homeScrollingEnabled = true,
+                    blurFitBackground = true,
+                    homeEffects = effects,
+                    lockEffects = lockEffects,
+                    liveEffects = liveEffects,
+                    liveDoubleTap = true,
+                    liveParallax = true,
+                    liveParallaxIntensity = 60,
+                    adaptiveBrightness = true,
+                )
             preferences.updateScheduleSettings { full }
             assertEquals(full, preferences.getScheduleSettings())
             val otherSwitches = full.copy(liveDoubleTap = false, liveChangeOnScreenOff = true)
@@ -77,66 +118,31 @@ class SettingsRepositoryInstrumentedTest {
         }
     }
 
-    @Test fun storeWrittenByEarlierReleasesLoadsTheSameSettings() = runBlocking {
-        withRawStore(context, {
-            this[booleanPreferencesKey("enable_changer")] = true
-            this[booleanPreferencesKey("separate_schedules")] = true
-            this[booleanPreferencesKey("shuffle_enabled")] = true
-            this[booleanPreferencesKey("home_enabled")] = true
-            this[booleanPreferencesKey("lock_enabled")] = true
-            this[stringPreferencesKey("home_album_id")] = "home"
-            this[stringPreferencesKey("lock_album_id")] = "lock"
-            this[stringPreferencesKey("live_album_id")] = "live"
-            this[intPreferencesKey("home_interval_minutes")] = 25
-            this[intPreferencesKey("lock_interval_minutes")] = 35
-            this[intPreferencesKey("live_interval_minutes")] = 5
-            this[stringPreferencesKey("home_scaling_type")] = "FIT"
-            this[stringPreferencesKey("lock_scaling_type")] = "FIT"
-            this[stringPreferencesKey("live_scaling_type")] = "NONE"
-            this[booleanPreferencesKey("home_scrolling_enabled")] = true
-            this[booleanPreferencesKey("blur_fit_background")] = true
-            this[booleanPreferencesKey("adaptive_brightness")] = true
-            listOf("home" to 10, "lock" to 20, "live" to 30).forEach { (screen, base) ->
-                this[booleanPreferencesKey("${screen}_enable_blur")] = true
-                this[intPreferencesKey("${screen}_blur")] = base + 1
-                this[booleanPreferencesKey("${screen}_enable_darken")] = true
-                this[intPreferencesKey("${screen}_darken")] = base + 2
-                this[booleanPreferencesKey("${screen}_enable_vignette")] = screen != "lock"
-                this[intPreferencesKey("${screen}_vignette")] = base + 3
-                this[booleanPreferencesKey("${screen}_enable_grayscale")] = screen != "home"
-                this[intPreferencesKey("${screen}_grayscale")] = base + 4
-                val live = screen == "live"
-                this[booleanPreferencesKey("${screen}_enable_double_tap")] = live
-                this[booleanPreferencesKey("${screen}_enable_change_on_screen_off")] = !live
-                this[booleanPreferencesKey("${screen}_enable_parallax")] = live
-                this[intPreferencesKey("${screen}_parallax_intensity")] = base + 5
-            }
-        }) {
-            fun effects(base: Int, vignette: Boolean = true, grayscale: Boolean = true) = WallpaperEffects(
-                enableBlur = true, blurPercentage = base + 1, enableDarken = true, darkenPercentage = base + 2,
-                enableVignette = vignette, vignettePercentage = base + 3,
-                enableGrayscale = grayscale, grayscalePercentage = base + 4
-            )
-            assertEquals(
-                ScheduleSettings(
-                    enableChanger = true, separateSchedules = true, shuffleEnabled = true,
-                    homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock", liveAlbumId = "live",
-                    homeIntervalMinutes = 25, lockIntervalMinutes = 35, liveIntervalMinutes = 5,
-                    scalingType = ScalingType.FIT, liveScalingType = ScalingType.NONE,
-                    homeScrollingEnabled = true, blurFitBackground = true, adaptiveBrightness = true,
-                    homeEffects = effects(10, grayscale = false), lockEffects = effects(20, vignette = false),
-                    liveEffects = effects(30),
-                    liveDoubleTap = true, liveChangeOnScreenOff = false, liveParallax = true, liveParallaxIntensity = 35
-                ),
-                preferences.getScheduleSettings()
-            )
+    @Test
+    fun freshSettingsStartOnboardingAndSaveCompletionInTheV5Store() = runBlocking {
+        withRawStore(context) {
+            assertTrue(preferences.getAppSettingsFlow().first().firstLaunch)
+            assertEquals(WallpaperMode.STATIC, preferences.getWallpaperMode())
+            val schedule = preferences.getScheduleSettings()
+            assertFalse(schedule.enableChanger)
+            for (mode in WallpaperMode.entries) assertTrue(schedule.activeScreens(mode).isEmpty())
+
+            preferences.completeFirstLaunch()
+            val settings = preferences.getAppSettingsFlow().first()
+            assertFalse(settings.firstLaunch)
+            assertEquals(BuildConfig.VERSION_CODE, settings.lastSeenVersionCode)
+            assertTrue(context.preferencesDataStoreFile("paperize_v5").isFile)
         }
     }
 
-    @Test fun storedValuesLoadValidated() = runBlocking {
-        withRawStore(context, {
-            this[intPreferencesKey("home_interval_minutes")] = 5
-        }) {
+    @Test
+    fun storedValuesLoadValidated() = runBlocking {
+        withRawStore(
+            context,
+            {
+                this[intPreferencesKey("home_interval_minutes")] = 5
+            },
+        ) {
             assertEquals(15, preferences.getScheduleSettings().homeIntervalMinutes)
         }
     }

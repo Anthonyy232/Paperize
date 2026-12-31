@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 6,
-    "identityHash": "14e1f1425ba18a18a46471f32d12577d",
+    "version": 2,
+    "identityHash": "a8702dcc8cda4984f2c7827c52f70c8d",
     "entities": [
       {
         "tableName": "albums",
@@ -41,7 +41,7 @@
       },
       {
         "tableName": "wallpapers",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `albumId` TEXT NOT NULL, `folderId` TEXT, `uri` TEXT NOT NULL, `fileName` TEXT NOT NULL, `dateModified` INTEGER NOT NULL, `displayOrder` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`albumId`) REFERENCES `albums`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`folderId`) REFERENCES `folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `albumId` TEXT NOT NULL, `folderId` TEXT, `uri` TEXT NOT NULL, `fileName` TEXT NOT NULL, `dateModified` INTEGER NOT NULL, `displayOrder` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, `horizontalBias` REAL NOT NULL DEFAULT 0.5, `uriHash` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`albumId`) REFERENCES `albums`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`folderId`) REFERENCES `folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -89,6 +89,19 @@
             "columnName": "addedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "horizontalBias",
+            "columnName": "horizontalBias",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0.5"
+          },
+          {
+            "fieldPath": "uriHash",
+            "columnName": "uriHash",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -99,31 +112,35 @@
         },
         "indices": [
           {
-            "name": "index_wallpapers_albumId",
+            "name": "index_wallpapers_albumId_displayOrder_id",
             "unique": false,
             "columnNames": [
-              "albumId"
+              "albumId",
+              "displayOrder",
+              "id"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpapers_albumId` ON `${TABLE_NAME}` (`albumId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpapers_albumId_displayOrder_id` ON `${TABLE_NAME}` (`albumId`, `displayOrder`, `id`)"
           },
           {
-            "name": "index_wallpapers_folderId",
+            "name": "index_wallpapers_folderId_addedAt_displayOrder",
             "unique": false,
             "columnNames": [
-              "folderId"
+              "folderId",
+              "addedAt",
+              "displayOrder"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpapers_folderId` ON `${TABLE_NAME}` (`folderId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpapers_folderId_addedAt_displayOrder` ON `${TABLE_NAME}` (`folderId`, `addedAt`, `displayOrder`)"
           },
           {
-            "name": "index_wallpapers_uri",
+            "name": "index_wallpapers_uriHash",
             "unique": false,
             "columnNames": [
-              "uri"
+              "uriHash"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpapers_uri` ON `${TABLE_NAME}` (`uri`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpapers_uriHash` ON `${TABLE_NAME}` (`uriHash`)"
           }
         ],
         "foreignKeys": [
@@ -274,14 +291,15 @@
         },
         "indices": [
           {
-            "name": "index_wallpaper_queue_albumId_screenType",
+            "name": "index_wallpaper_queue_albumId_screenType_queuePosition",
             "unique": false,
             "columnNames": [
               "albumId",
-              "screenType"
+              "screenType",
+              "queuePosition"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpaper_queue_albumId_screenType` ON `${TABLE_NAME}` (`albumId`, `screenType`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpaper_queue_albumId_screenType_queuePosition` ON `${TABLE_NAME}` (`albumId`, `screenType`, `queuePosition`)"
           },
           {
             "name": "index_wallpaper_queue_wallpaperId",
@@ -291,15 +309,6 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpaper_queue_wallpaperId` ON `${TABLE_NAME}` (`wallpaperId`)"
-          },
-          {
-            "name": "index_wallpaper_queue_queuePosition",
-            "unique": false,
-            "columnNames": [
-              "queuePosition"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_wallpaper_queue_queuePosition` ON `${TABLE_NAME}` (`queuePosition`)"
           }
         ],
         "foreignKeys": [
@@ -312,6 +321,125 @@
             ],
             "referencedColumns": [
               "id"
+            ]
+          },
+          {
+            "table": "wallpapers",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "wallpaperId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "ordered_queue",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`albumId` TEXT NOT NULL, `screenType` TEXT NOT NULL, `displayOrder` INTEGER NOT NULL, `wallpaperId` TEXT NOT NULL, PRIMARY KEY(`albumId`, `screenType`), FOREIGN KEY(`albumId`) REFERENCES `albums`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "albumId",
+            "columnName": "albumId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenType",
+            "columnName": "screenType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayOrder",
+            "columnName": "displayOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wallpaperId",
+            "columnName": "wallpaperId",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "albumId",
+            "screenType"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "albums",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "albumId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "ordered_queue_skip",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`albumId` TEXT NOT NULL, `screenType` TEXT NOT NULL, `wallpaperId` TEXT NOT NULL, PRIMARY KEY(`albumId`, `screenType`, `wallpaperId`), FOREIGN KEY(`albumId`, `screenType`) REFERENCES `ordered_queue`(`albumId`, `screenType`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`wallpaperId`) REFERENCES `wallpapers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "albumId",
+            "columnName": "albumId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenType",
+            "columnName": "screenType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wallpaperId",
+            "columnName": "wallpaperId",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "albumId",
+            "screenType",
+            "wallpaperId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ordered_queue_skip_wallpaperId",
+            "unique": false,
+            "columnNames": [
+              "wallpaperId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ordered_queue_skip_wallpaperId` ON `${TABLE_NAME}` (`wallpaperId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "ordered_queue",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "albumId",
+              "screenType"
+            ],
+            "referencedColumns": [
+              "albumId",
+              "screenType"
             ]
           },
           {
@@ -395,7 +523,7 @@
       },
       {
         "tableName": "excluded_wallpapers",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`folderId` TEXT NOT NULL, `uri` TEXT NOT NULL, `id` TEXT NOT NULL, `fileName` TEXT NOT NULL, `dateModified` INTEGER NOT NULL, `displayOrder` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`folderId`, `uri`), FOREIGN KEY(`folderId`) REFERENCES `folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`folderId` TEXT NOT NULL, `uri` TEXT NOT NULL, `id` TEXT NOT NULL, `fileName` TEXT NOT NULL, `dateModified` INTEGER NOT NULL, `displayOrder` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, `horizontalBias` REAL NOT NULL DEFAULT 0.5, PRIMARY KEY(`folderId`, `uri`), FOREIGN KEY(`folderId`) REFERENCES `folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "folderId",
@@ -438,6 +566,13 @@
             "columnName": "addedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "horizontalBias",
+            "columnName": "horizontalBias",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0.5"
           }
         ],
         "primaryKey": {
@@ -464,7 +599,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '14e1f1425ba18a18a46471f32d12577d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a8702dcc8cda4984f2c7827c52f70c8d')"
     ]
   }
 }

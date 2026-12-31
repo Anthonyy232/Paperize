@@ -1,12 +1,13 @@
 package com.anthonyla.paperize.service.livewallpaper.renderer
 
-import com.anthonyla.paperize.service.image.LUMINANCE_BLUE
-import com.anthonyla.paperize.service.image.LUMINANCE_GREEN
-import com.anthonyla.paperize.service.image.LUMINANCE_RED
+import com.anthonyla.paperize.service.image.BT709_BLUE
+import com.anthonyla.paperize.service.image.BT709_GREEN
+import com.anthonyla.paperize.service.image.BT709_RED
 
 object GLShaders {
 
-    const val VERTEX_SHADER = """
+    const val VERTEX_SHADER =
+        """
         uniform mat4 u_mvpMatrix;
         attribute vec4 a_position;
         attribute vec2 a_texCoord;
@@ -20,7 +21,19 @@ object GLShaders {
         }
     """
 
-    const val BLUR_FRAGMENT_SHADER = """
+    const val COPY_FRAGMENT_SHADER =
+        """
+        precision mediump float;
+        uniform sampler2D u_texture;
+        varying vec2 v_texCoord;
+
+        void main() {
+            gl_FragColor = texture2D(u_texture, v_texCoord);
+        }
+    """
+
+    const val BLUR_FRAGMENT_SHADER =
+        """
         precision mediump float;
         uniform sampler2D u_texture;
         uniform vec2 u_resolution;
@@ -54,7 +67,8 @@ object GLShaders {
         }
     """
 
-    const val EFFECTS_FRAGMENT_SHADER = """
+    const val EFFECTS_FRAGMENT_SHADER =
+        """
         precision mediump float;
         uniform sampler2D u_texture;
         uniform float u_alpha;
@@ -70,15 +84,14 @@ object GLShaders {
 
             color.rgb *= (1.0 - u_darkenFactor);
 
-            vec2 vignetteCenter = v_imageCoord - 0.5;
-            float dist = length(vignetteCenter);
-            float t = clamp(dist / 0.5, 0.0, 1.0);
-            float innerDark = smoothstep(0.0, 0.7, t) * 0.1;
-            float outerDark = smoothstep(0.7, 1.0, t) * 0.7;
-            float darkAmount = innerDark + outerDark;
-            color.rgb *= (1.0 - darkAmount * u_vignetteFactor);
+            if (u_vignetteFactor > 0.0) {
+                float t = clamp(length(v_imageCoord - 0.5) * 2.0, 0.0, 1.0);
+                float innerDark = smoothstep(0.0, 0.7, t) * 0.1;
+                float outerDark = smoothstep(0.7, 1.0, t) * 0.7;
+                color.rgb *= (1.0 - (innerDark + outerDark) * u_vignetteFactor);
+            }
 
-            float gray = dot(color.rgb, vec3($LUMINANCE_RED, $LUMINANCE_GREEN, $LUMINANCE_BLUE));
+            float gray = dot(color.rgb, vec3($BT709_RED, $BT709_GREEN, $BT709_BLUE));
             color.rgb = mix(color.rgb, vec3(gray), u_grayscaleFactor);
 
             color.rgb *= u_adaptiveBrightnessFactor;

@@ -2,10 +2,9 @@ package com.anthonyla.paperize.service.image
 
 import android.graphics.Bitmap
 
-// ITU-R BT.709
-const val LUMINANCE_RED = 0.2126
-const val LUMINANCE_GREEN = 0.7152
-const val LUMINANCE_BLUE = 0.0722
+const val BT709_RED = 0.2126
+const val BT709_GREEN = 0.7152
+const val BT709_BLUE = 0.0722
 
 object BrightnessCalculator {
     private const val BRIGHTNESS_SAMPLE_SIZE = 10
@@ -15,31 +14,29 @@ object BrightnessCalculator {
     private const val TARGET_BRIGHTNESS_DARK = 0.7f
     private const val TARGET_BRIGHTNESS_LIGHT = 0.4f
 
-    private fun calculateLuminance(pixel: Int): Double {
-        val r = ((pixel shr 16) and 0xFF) / 255.0
-        val g = ((pixel shr 8) and 0xFF) / 255.0
-        val b = (pixel and 0xFF) / 255.0
-
-        return LUMINANCE_RED * r + LUMINANCE_GREEN * g + LUMINANCE_BLUE * b
-    }
-
     fun calculateBitmapBrightness(bitmap: Bitmap): Float {
         val w = bitmap.width
         val h = bitmap.height
 
         val rowBuffer = IntArray(w)
-        var totalLuminance = 0.0
+        var red = 0L
+        var green = 0L
+        var blue = 0L
         var pixelCount = 0
 
         for (y in 0 until h step BRIGHTNESS_SAMPLE_SIZE) {
             bitmap.getPixels(rowBuffer, 0, w, 0, y, w, 1)
             for (x in 0 until w step BRIGHTNESS_SAMPLE_SIZE) {
-                totalLuminance += calculateLuminance(rowBuffer[x])
+                val pixel = rowBuffer[x]
+                red += pixel shr 16 and 0xFF
+                green += pixel shr 8 and 0xFF
+                blue += pixel and 0xFF
                 pixelCount++
             }
         }
 
-        return (totalLuminance / pixelCount).toFloat()
+        val total = BT709_RED * red + BT709_GREEN * green + BT709_BLUE * blue
+        return (total / (255.0 * pixelCount)).toFloat()
     }
 
     fun getAdaptiveMultiplier(isDarkMode: Boolean, brightness: Float): Float {

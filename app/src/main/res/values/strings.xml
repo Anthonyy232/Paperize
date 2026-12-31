@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
   <string name="album_create_failed">Could not create the album. Please try again.</string>
   <string name="app_name" translatable="false">Paperize</string>
   <string name="continue_rotation_from_here">Continue rotation from here</string>
@@ -61,6 +61,7 @@
   <string name="privacy_data_security_title">Data Security</string>
   <string name="privacy_data_security_content">On-Device Storage: All data used by %1$s remains on your device. We do not transmit or store any data externally.</string>
   <string name="no_albums_found">No albums found</string>
+  <string name="share_no_albums_hint" tools:ignore="MissingTranslation">Open Paperize and create an album in Library first.</string>
   <string name="empty_album">Empty Album</string>
   <string name="empty_album_message">This album has no wallpapers. Please add wallpapers to the album before selecting it.</string>
   <string name="ok">OK</string>
@@ -114,7 +115,7 @@
   <string name="wallpaper_changer">Wallpaper changing</string>
   <string name="wallpaper_changer_description">Pause or resume scheduled changes without clearing your albums.</string>
   <string name="horizontal_wallpaper_scrolling">Horizontal scrolling</string>
-  <string name="horizontal_wallpaper_scrolling_description">Allow wide Fill wallpapers to move between home-screen pages. Lock-screen wallpapers remain centered.</string>
+  <string name="horizontal_wallpaper_scrolling_description">Allow wide Fill wallpapers to move between home-screen pages. The lock screen uses your saved framing.</string>
   <string name="blur_fit_background">Blurred background</string>
   <string name="blur_fit_background_description">Fill the space around Fit wallpapers with a blurred copy of the image instead of black.</string>
   <string name="lock_album_label">Lock Album</string>
@@ -130,6 +131,7 @@
   <string name="sort_date_added_desc">Date Added (Newest First)</string>
   <string name="sort_date_modified_asc">Date Modified (Oldest First)</string>
   <string name="sort_date_modified_desc">Date Modified (Newest First)</string>
+  <string name="sort_folders_hint" tools:ignore="MissingTranslation">Date Modified sorts wallpapers by modification date and folders by date added.</string>
 
   <string name="mins">Mins</string>
   <string name="total_interval">Total: %1$s</string>
@@ -142,8 +144,8 @@
 
   <string name="error_no_valid_wallpaper_after_retries">Could not change the wallpaper. Please try again.</string>
   <string name="wallpaper_not_found">This wallpaper is no longer available.</string>
+  <string name="no_app_available" tools:ignore="MissingTranslation">No app is available to open this.</string>
 
-  <string name="parallax_may_not_work">Parallax effect may not work with your OEM or launcher.</string>
 
   <plurals name="time_unit_hours">
     <item quantity="one">%d hour</item>
@@ -189,7 +191,6 @@
   <string name="change_wallpaper_now">Change wallpaper now</string>
   <string name="set_wallpaper">Set wallpaper</string>
   <string name="home_and_lock_screens">Home and lock screens</string>
-  <string name="individual_wallpaper_static_only">Switch to static mode to set an individual wallpaper.</string>
   <string name="change_next_wallpaper_shortcut">Change to the next configured wallpaper</string>
 
   <string name="import_failed">Could not finish importing. Check that the files or folder are available, then try again.</string>
@@ -214,4 +215,18 @@
   <string name="removed_wallpapers">Removed</string>
   <string name="removed_wallpapers_hint">These stay out of rotation when the folder is checked again. Tap one to put it back.</string>
   <string name="reset_failed">Could not finish resetting data. Please try again.</string>
+  <string name="whats_new" tools:ignore="MissingTranslation">What’s new</string>
+  <string name="whats_new_title" tools:ignore="MissingTranslation">What’s new in Paperize %1$s</string>
+  <string name="release_new" tools:ignore="MissingTranslation">New</string>
+  <string name="release_improved" tools:ignore="MissingTranslation">Improved</string>
+  <string name="release_fixed" tools:ignore="MissingTranslation">Fixed</string>
+  <string name="release_history" tools:ignore="MissingTranslation">View release history</string>
+  <string name="got_it" tools:ignore="MissingTranslation">Got it</string>
+  <string name="highlights_new" translatable="false">@string/release_5_0_0_new</string>
+  <string name="highlights_improved" translatable="false">@string/release_5_0_0_improved</string>
+  <string name="highlights_fixed" translatable="false">@string/release_5_0_0_fixed</string>
+  <string name="release_5_0_0_new" tools:ignore="MissingTranslation">Use Add folder to turn each direct subfolder with photos into an album.\nShare photos from your gallery directly into an existing album.\nWith Shuffle off, rotate wallpapers by name, date added or date modified.\nPause or resume automatic changes from Quick Settings.\nTap your current wallpaper to see the full photo and copy its filename.</string>
+  <string name="release_5_0_0_improved" tools:ignore="MissingTranslation">Pinch and drag to frame a photo in Fill mode. Paperize remembers the framing.\nLarge albums open faster and importing photos takes less time.</string>
+  <string name="release_5_0_0_fixed" tools:ignore="MissingTranslation">Turning off rotation for the home or lock screen no longer clears its album choice.\nChanging effects keeps the current wallpaper in sync with your rotation.</string>
+  <string name="upgrading_from_paperize_4" tools:ignore="MissingTranslation">Coming from Paperize 4? Your photos are safe, but albums and schedules start fresh. Add your photos again and turn on wallpaper changing. If your live wallpaper looks blank, select an album.</string>
 </resources>

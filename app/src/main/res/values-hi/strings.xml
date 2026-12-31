@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">वॉलपेपर चेंजर बंद कर दिया गया है क्योंकि एल्बम खाली है।</string>
   <string name="error_no_valid_wallpaper_after_retries">कई प्रयासों के बाद भी कोई मान्य वॉलपेपर नहीं मिला</string>
   <string name="wallpaper_not_found">यह वॉलपेपर अब उपलब्ध नहीं है।</string>
-  <string name="parallax_may_not_work">पैरालैक्स प्रभाव आपके डिवाइस या लॉन्चर के साथ काम नहीं कर सकता।</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d घंटा</item>
     <item quantity="other">%d घंटे</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">वॉलपेपर अभी बदलें</string>
   <string name="set_wallpaper">वॉलपेपर सेट करें</string>
   <string name="home_and_lock_screens">होम और लॉक स्क्रीन</string>
-  <string name="individual_wallpaper_static_only">कोई अलग वॉलपेपर सेट करने के लिए स्टैटिक मोड पर स्विच करें।</string>
   <string name="change_next_wallpaper_shortcut">अगले कॉन्फ़िगर किए गए वॉलपेपर पर बदलें</string>
   <string name="import_failed">आयात पूरा नहीं हो सका। जाँचें कि फ़ाइलें या फ़ोल्डर उपलब्ध हैं, फिर पुनः प्रयास करें।</string>
   <string name="import_permission_error">इस चयन की पहुँच बरकरार नहीं रखी जा सकी। फ़ाइलें या फ़ोल्डर किसी सुलभ स्थान से दोबारा चुनें।</string>

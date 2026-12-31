@@ -1,6 +1,5 @@
 package com.anthonyla.paperize.presentation.screens.settings
 
-import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
@@ -36,11 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
@@ -58,13 +57,14 @@ import com.anthonyla.paperize.presentation.common.theme.isDark
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val loadedSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     val appSettings = loadedSettings ?: AppSettings()
     val isResetting by viewModel.isResetting.collectAsStateWithLifecycle()
     val resetFailed by viewModel.resetFailed.collectAsStateWithLifecycle()
     val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
+    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     var pendingMode by rememberSaveable { mutableStateOf<WallpaperMode?>(null) }
     val context = LocalContext.current
@@ -84,12 +84,12 @@ fun SettingsScreen(
         }
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(AppSpacing.medium),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.extraLarge)
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(AppSpacing.medium),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.extraLarge),
         ) {
             ResetStatus(resetFailed = resetFailed, isResetting = isResetting)
 
@@ -98,22 +98,23 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SettingText(
                             title = wallpaperMode?.let { stringResource(it.labelRes) }.orEmpty(),
                             description = stringResource(R.string.current_mode),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         FilledTonalButton(
                             enabled = wallpaperMode != null && !isResetting,
                             onClick = {
-                                pendingMode = when (wallpaperMode) {
-                                    WallpaperMode.STATIC -> WallpaperMode.LIVE
-                                    WallpaperMode.LIVE -> WallpaperMode.STATIC
-                                    null -> null
-                                }
-                            }
+                                pendingMode =
+                                    when (wallpaperMode) {
+                                        WallpaperMode.STATIC -> WallpaperMode.LIVE
+                                        WallpaperMode.LIVE -> WallpaperMode.STATIC
+                                        null -> null
+                                    }
+                            },
                         ) {
                             Text(stringResource(R.string.switch_button))
                         }
@@ -121,7 +122,7 @@ fun SettingsScreen(
                     Text(
                         text = stringResource(R.string.mode_switch_warning),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -131,19 +132,19 @@ fun SettingsScreen(
                     title = stringResource(R.string.dark_mode),
                     description = stringResource(R.string.easier_on_the_eyes),
                     checked = appSettings.darkMode.isDark(),
-                    onCheckedChange = { viewModel.updateDarkMode(it) }
+                    onCheckedChange = { viewModel.updateDarkMode(it) },
                 )
                 SettingSwitchItem(
                     title = stringResource(R.string.dynamic_theming),
                     description = stringResource(R.string.material_you),
                     checked = appSettings.dynamicTheming,
-                    onCheckedChange = { viewModel.updateDynamicTheming(it) }
+                    onCheckedChange = { viewModel.updateDynamicTheming(it) },
                 )
                 SettingSwitchItem(
                     title = stringResource(R.string.animation),
                     description = stringResource(R.string.increase_visual_appeal),
                     checked = appSettings.animate,
-                    onCheckedChange = { viewModel.updateAnimate(it) }
+                    onCheckedChange = { viewModel.updateAnimate(it) },
                 )
             }
 
@@ -152,34 +153,35 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.battery_optimization),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                            val statusColor = if (isIgnoringBatteryOptimizations)
-                                MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            val statusColor =
+                                if (isIgnoringBatteryOptimizations) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.error
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.extraSmall),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    imageVector = if (isIgnoringBatteryOptimizations)
-                                        Icons.Default.BatteryFull else Icons.Default.BatteryAlert,
+                                    imageVector =
+                                        if (isIgnoringBatteryOptimizations) Icons.Default.BatteryFull
+                                        else Icons.Default.BatteryAlert,
                                     contentDescription = null,
                                     tint = statusColor,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(16.dp),
                                 )
                                 Text(
-                                    text = if (isIgnoringBatteryOptimizations)
-                                        stringResource(R.string.ignoring)
-                                    else
-                                        stringResource(R.string.optimizing),
+                                    text =
+                                        if (isIgnoringBatteryOptimizations) stringResource(R.string.ignoring)
+                                        else stringResource(R.string.optimizing),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = statusColor
+                                    color = statusColor,
                                 )
                             }
                         }
@@ -187,7 +189,9 @@ fun SettingsScreen(
                         if (!isIgnoringBatteryOptimizations) {
                             Button(
                                 onClick = {
-                                    requestIgnoreBatteryOptimizations(context)
+                                    context.startFirstAvailable(
+                                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    )
                                 }
                             ) {
                                 Text(stringResource(R.string.check_status))
@@ -197,16 +201,22 @@ fun SettingsScreen(
                     Text(
                         text = stringResource(R.string.battery_optimization_description),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
             SettingsGroup(title = stringResource(R.string.about)) {
+                SettingsRow(onClick = { showWhatsNew = true }) {
+                    SettingText(
+                        title = stringResource(R.string.whats_new),
+                        description = BuildConfig.VERSION_NAME,
+                    )
+                }
                 SettingsRow(onClick = onNavigateToPrivacy) {
                     SettingText(
                         title = stringResource(R.string.privacy_policy),
-                        description = stringResource(R.string.click_here_to_view_our_privacy_policy)
+                        description = stringResource(R.string.click_here_to_view_our_privacy_policy),
                     )
                 }
             }
@@ -215,13 +225,18 @@ fun SettingsScreen(
                 enabled = !isResetting,
                 onClick = { showResetDialog = true },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                )
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
             ) {
                 Text(text = stringResource(R.string.reset_all_data))
             }
+        }
+
+        if (showWhatsNew) {
+            WhatsNewSheet(onDismiss = { showWhatsNew = false })
         }
 
         if (showResetDialog) {
@@ -232,7 +247,7 @@ fun SettingsScreen(
                     viewModel.resetAllData()
                     showResetDialog = false
                 },
-                onDismiss = { showResetDialog = false }
+                onDismiss = { showResetDialog = false },
             )
         }
 
@@ -245,17 +260,10 @@ fun SettingsScreen(
                     pendingMode = null
                 },
                 onDismiss = { pendingMode = null },
-                confirmLabel = stringResource(R.string.switch_mode_button)
+                confirmLabel = stringResource(R.string.switch_mode_button),
             )
         }
     }
-}
-
-private fun requestIgnoreBatteryOptimizations(context: Context) {
-    context.startFirstAvailable(
-        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri()),
-        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    )
 }
 
 @Composable
@@ -266,7 +274,8 @@ fun ResetStatus(resetFailed: Boolean, isResetting: Boolean) {
 
 @get:StringRes
 private val WallpaperMode.labelRes: Int
-    get() = when (this) {
-        WallpaperMode.STATIC -> R.string.mode_static
-        WallpaperMode.LIVE -> R.string.mode_live_wallpaper
-    }
+    get() =
+        when (this) {
+            WallpaperMode.STATIC -> R.string.mode_static
+            WallpaperMode.LIVE -> R.string.mode_live_wallpaper
+        }

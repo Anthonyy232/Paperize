@@ -1,5 +1,7 @@
 package com.anthonyla.paperize.presentation.screens.library
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,8 +11,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Icon
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +36,8 @@ import kotlinx.coroutines.launch
 fun LibraryScreen(
     albums: List<AlbumSummary>,
     onNavigateToAlbum: (String) -> Unit,
-    onCreateAlbum: suspend (String) -> Int?
+    onCreateAlbum: suspend (String) -> Int?,
+    onAddSubfolders: (String) -> Unit,
 ) {
     var showAddAlbumDialog by rememberSaveable { mutableStateOf(false) }
     var albumNameError by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -47,36 +50,43 @@ fun LibraryScreen(
             FloatingActionButton(onClick = { showAddAlbumDialog = true }) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_album))
             }
-        }
+        },
     ) { paddingValues ->
         if (albums.isEmpty()) {
             EmptyCollection(
                 title = stringResource(R.string.no_albums_found),
                 hint = stringResource(R.string.create_first_album_hint),
-                modifier = Modifier.padding(paddingValues)
+                modifier = Modifier.padding(paddingValues),
             )
         } else {
             LazyVerticalGrid(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
                 columns = GridCells.Adaptive(AppGrid.itemMinSize),
                 contentPadding = PaddingValues(AppSpacing.medium),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.medium),
             ) {
                 items(albums, key = { album -> album.id }) { album ->
                     AlbumItem(
                         album = album,
-                        onClick = { onNavigateToAlbum(album.id) }
+                        onClick = { onNavigateToAlbum(album.id) },
                     )
                 }
             }
         }
     }
 
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) {
+                showAddAlbumDialog = false
+                albumNameError = null
+                onAddSubfolders(uri.toString())
+            }
+        }
     if (showAddAlbumDialog) {
         AddAlbumDialog(
+            onAddSubfolders = { picker.launch(null) },
             onDismiss = {
                 showAddAlbumDialog = false
                 albumNameError = null
@@ -94,7 +104,7 @@ fun LibraryScreen(
                 }
             },
             errorMessage = albumNameError?.let { stringResource(it) },
-            isSaving = isSaving
+            isSaving = isSaving,
         )
     }
 }

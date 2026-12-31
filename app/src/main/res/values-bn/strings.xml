@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">অ্যালবাম খালি থাকায় ওয়ালপেপার পরিবর্তন বন্ধ করা হয়েছে।</string>
   <string name="error_no_valid_wallpaper_after_retries">একাধিকবার চেষ্টার পরও কোনো বৈধ ওয়ালপেপার পাওয়া যায়নি</string>
   <string name="wallpaper_not_found">এই ওয়ালপেপারটি আর উপলব্ধ নেই।</string>
-  <string name="parallax_may_not_work">আপনার ডিভাইস বা লঞ্চারে প্যারালাক্স প্রভাব কাজ নাও করতে পারে।</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d ঘণ্টা</item>
     <item quantity="other">%d ঘণ্টা</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">এখনই ওয়ালপেপার পরিবর্তন করুন</string>
   <string name="set_wallpaper">ওয়ালপেপার সেট করুন</string>
   <string name="home_and_lock_screens">হোম ও লক স্ক্রিন</string>
-  <string name="individual_wallpaper_static_only">আলাদা ওয়ালপেপার সেট করতে স্ট্যাটিক মোডে যান।</string>
   <string name="change_next_wallpaper_shortcut">পরবর্তী কনফিগার করা ওয়ালপেপারে যান</string>
   <string name="import_failed">ইমপোর্ট সম্পন্ন করা যায়নি। ফাইল বা ফোল্ডারগুলো উপলব্ধ আছে কি না দেখে আবার চেষ্টা করুন।</string>
   <string name="import_permission_error">এই নির্বাচনের অ্যাক্সেস ধরে রাখা যায়নি। অ্যাক্সেসযোগ্য কোনো স্থান থেকে ফাইল বা ফোল্ডার আবার নির্বাচন করুন।</string>

@@ -16,83 +16,74 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.size.Size
-import com.anthonyla.paperize.domain.model.Folder
+import com.anthonyla.paperize.domain.model.FolderSummary
 import com.anthonyla.paperize.presentation.common.components.SelectableGridCard
+import com.anthonyla.paperize.presentation.common.components.rememberThumbnailRequest
 import com.anthonyla.paperize.presentation.common.displayName
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 import com.anthonyla.paperize.presentation.common.theme.AppThumbnails
 
 @Composable
 fun FolderItem(
-    folder: Folder,
+    folder: FolderSummary,
     isSelected: Boolean,
     isSelectionMode: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     SelectableGridCard(
         isSelected = isSelected,
         isSelectionMode = isSelectionMode,
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier
+        modifier = modifier,
     ) {
         val coverUri = folder.coverUri
         if (coverUri == null) {
             Icon(
                 imageVector = Icons.Default.Folder,
                 contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize(0.5f)
-                    .align(Alignment.Center),
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
+                modifier = Modifier.fillMaxSize(0.5f).align(Alignment.Center),
+                tint =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
             )
         } else {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(coverUri.toUri())
-                    .size(Size(AppThumbnails.GRID_WIDTH, AppThumbnails.GRID_HEIGHT))
-                    .build(),
+                model = rememberThumbnailRequest(coverUri, AppThumbnails.GRID_WIDTH, AppThumbnails.GRID_HEIGHT),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                alpha = if (isSelected) 0.7f else 1f
+                alpha = if (isSelected) 0.7f else 1f,
             )
         }
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = AppSpacing.small, vertical = AppSpacing.extraSmall),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.extraSmall),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Default.Folder,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = folder.displayName,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

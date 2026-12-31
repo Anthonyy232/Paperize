@@ -18,45 +18,43 @@ import com.anthonyla.paperize.presentation.common.components.BackTopAppBar
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
 @Composable
-fun PrivacyScreen(
-    onNavigateBack: () -> Unit
-) {
+fun PrivacyScreen(onNavigateBack: () -> Unit) {
     Scaffold(
         topBar = {
             BackTopAppBar(title = stringResource(R.string.privacy_policy), onNavigateBack = onNavigateBack)
         }
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(AppSpacing.large)
-                .verticalScroll(rememberScrollState())
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(AppSpacing.large)
+                    .verticalScroll(rememberScrollState())
         ) {
             PrivacySection(
                 title = stringResource(R.string.privacy_intro_title),
-                content = stringResource(R.string.privacy_intro_content, stringResource(R.string.app_name))
+                content = stringResource(R.string.privacy_intro_content, stringResource(R.string.app_name)),
             )
 
             Spacer(modifier = Modifier.height(AppSpacing.large))
 
             PrivacySection(
                 title = stringResource(R.string.privacy_data_collection_title),
-                content = stringResource(R.string.privacy_data_collection_content, stringResource(R.string.app_name))
+                content = stringResource(R.string.privacy_data_collection_content, stringResource(R.string.app_name)),
             )
 
             Spacer(modifier = Modifier.height(AppSpacing.large))
 
             PrivacySection(
                 title = stringResource(R.string.privacy_information_usage_title),
-                content = stringResource(R.string.privacy_information_usage_content, stringResource(R.string.app_name))
+                content = stringResource(R.string.privacy_information_usage_content, stringResource(R.string.app_name)),
             )
 
             Spacer(modifier = Modifier.height(AppSpacing.large))
 
             PrivacySection(
                 title = stringResource(R.string.privacy_data_security_title),
-                content = stringResource(R.string.privacy_data_security_content, stringResource(R.string.app_name))
+                content = stringResource(R.string.privacy_data_security_content, stringResource(R.string.app_name)),
             )
         }
     }
@@ -65,20 +63,20 @@ fun PrivacyScreen(
 @Composable
 private fun PrivacySection(
     title: String,
-    content: String
+    content: String,
 ) {
     Column {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
         )
 
         Spacer(modifier = Modifier.height(AppSpacing.small))
 
         Text(
             text = content,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
         )
     }
 }

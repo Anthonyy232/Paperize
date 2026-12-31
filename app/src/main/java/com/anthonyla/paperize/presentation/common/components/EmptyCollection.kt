@@ -27,20 +27,28 @@ fun EmptyCollection(
     title: String,
     hint: String,
     modifier: Modifier = Modifier,
-    actions: @Composable () -> Unit = {}
+    actions: @Composable () -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier.widthIn(max = 440.dp)
-                .verticalScroll(rememberScrollState()).padding(AppSpacing.extraLarge),
+            modifier =
+                Modifier.widthIn(max = 440.dp).verticalScroll(rememberScrollState()).padding(AppSpacing.extraLarge),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.medium),
         ) {
-            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null,
-                modifier = Modifier.size(AppIconSizes.huge), tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                Icons.Outlined.PhotoLibrary,
+                contentDescription = null,
+                modifier = Modifier.size(AppIconSizes.huge),
+                tint = MaterialTheme.colorScheme.primary,
+            )
             Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-            Text(hint, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                hint,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             actions()
         }
     }

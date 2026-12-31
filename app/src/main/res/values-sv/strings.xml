@@ -135,7 +135,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Bakgrundsbytet har inaktiverats eftersom albumet är tomt.</string>
   <string name="error_no_valid_wallpaper_after_retries">Hittade ingen giltig bakgrundsbild efter flera försök</string>
   <string name="wallpaper_not_found">Den här bakgrundsbilden är inte längre tillgänglig.</string>
-  <string name="parallax_may_not_work">Parallaxeffekten kanske inte fungerar med din enhet eller ditt startprogram.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d timme</item>
     <item quantity="other">%d timmar</item>
@@ -176,7 +175,6 @@
   <string name="change_wallpaper_now">Byt bakgrundsbild nu</string>
   <string name="set_wallpaper">Ställ in bakgrundsbild</string>
   <string name="home_and_lock_screens">Start- och låsskärmar</string>
-  <string name="individual_wallpaper_static_only">Växla till statiskt läge för att ställa in en enskild bakgrundsbild.</string>
   <string name="change_next_wallpaper_shortcut">Byt till nästa konfigurerade bakgrundsbild</string>
   <string name="import_failed">Det gick inte att slutföra importen. Kontrollera att filerna eller mappen är tillgängliga och försök igen.</string>
   <string name="import_permission_error">Det gick inte att behålla åtkomsten till det här urvalet. Välj filerna eller mappen igen från en tillgänglig plats.</string>

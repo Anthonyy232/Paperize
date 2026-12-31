@@ -10,32 +10,40 @@ import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.domain.repository.SettingsRepository
 import com.anthonyla.paperize.domain.usecase.SettingsCoordinator
+import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason.AUTOMATIC
 import com.anthonyla.paperize.service.wallpaper.WallpaperChangeLock
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
 @HiltWorker
-class WallpaperChangeWorker @AssistedInject constructor(
+class WallpaperChangeWorker
+@AssistedInject
+constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val settingsRepository: SettingsRepository,
     private val coordinator: SettingsCoordinator,
-    private val wallpaperChangeLock: WallpaperChangeLock
+    private val wallpaperChangeLock: WallpaperChangeLock,
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
-        val screenType = ScreenType.fromString(inputData.getString(KEY_SCREEN_TYPE))
+        val screenType = ScreenType.fromString(inputData.getString(KEY_SCREEN_TYPE)) ?: return Result.failure()
         val retry = runCatchingCancellable {
             wallpaperChangeLock.withController { wallpaperController ->
-                val outcome = wallpaperController.change(screenType, settingsRepository.getScheduleSettings())
-                // Last: rescheduling can cancel this worker.
+                val settings = settingsRepository.getScheduleSettings()
+                val mode = settingsRepository.getWallpaperMode()
+                if (screenType !in settings.periodicScreens(mode)) return@withController false
+
+                val outcome = wallpaperController.change(screenType, settings, AUTOMATIC)
+                // Rescheduling can cancel this worker.
                 if (outcome.emptyAlbums.isNotEmpty()) coordinator.clearEmptyAlbums(outcome.emptyAlbums)
                 outcome.failed && !outcome.changed
             }
-        }.getOrElse { e ->
-            Log.e(TAG, "Error changing $screenType wallpaper", e)
-            true
         }
+            .getOrElse { e ->
+                Log.e(TAG, "Error changing $screenType wallpaper", e)
+                true
+            }
         return when {
             !retry -> Result.success()
             runAttemptCount < MAX_RETRY_ATTEMPTS -> Result.retry()

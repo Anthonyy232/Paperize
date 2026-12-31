@@ -26,24 +26,26 @@ import org.junit.Test
 class WallpaperViewViewModelTest {
     @get:Rule val viewModelRule = ViewModelTestRule()
 
-    @Test fun `the shuffle setting is unknown until it loads, not off`() = runTest {
+    @Test
+    fun `the shuffle setting is unknown until it loads, not off`() = runTest {
         val stored = MutableSharedFlow<ScheduleSettings>()
-        val settings = mockk<SettingsRepository> {
-            every { getScheduleSettingsFlow() } returns stored
-            every { getWallpaperModeFlow() } returns emptyFlow()
-        }
+        val settings =
+            mockk<SettingsRepository> {
+                every { getScheduleSettingsFlow() } returns stored
+                every { getWallpaperModeFlow() } returns emptyFlow()
+            }
         val savedState = SavedStateHandle()
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<WallpaperViewRoute>() } returns WallpaperViewRoute("id", "", "")
-        val viewModel = WallpaperViewViewModel(savedState, settings, mockk())
+        val viewModel = WallpaperViewViewModel(savedState, settings, mockk(), mockk(), mockk())
         viewModelRule.store.put("viewer", viewModel)
 
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.shuffleEnabled.collect() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.schedule.collect() }
         runCurrent()
-        assertNull(viewModel.shuffleEnabled.value)
+        assertNull(viewModel.schedule.value)
 
         stored.emit(ScheduleSettings(shuffleEnabled = true))
         runCurrent()
-        assertEquals(true, viewModel.shuffleEnabled.value)
+        assertEquals(true, viewModel.schedule.value?.shuffleEnabled)
     }
 }

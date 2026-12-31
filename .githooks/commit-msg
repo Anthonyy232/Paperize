@@ -1,10 +1,40 @@
 #!/bin/sh
-subject=$(head -n 1 "$1")
-types='feat|fix|refactor|perf|test|docs|style|build|ci|chore'
-ai='claude|anthropic|copilot|openai|codex|chatgpt|gemini|cursor'
-fail() { echo "commit \"$subject\": $1" >&2; exit 1; }
+# MinGit ships Bash as sh. On systems with a different sh, switch to Bash.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
+set -eo pipefail
 
-printf '%s\n' "$subject" | grep -Eq "^(($types)(\([a-z0-9-]+\))?|merge): [^A-Z[:space:]].*[^.[:space:]]$" ||
-    fail "write 'type: summary' or 'type(scope): summary', lowercase, no full stop; types are $types"
-[ ${#subject} -le 72 ] || fail "keep the subject to 72 characters"
-if grep -Eiq "co-authored-by:.*($ai)|generated with \[?($ai)" "$1"; then fail "no AI attribution"; fi
+types='feat|fix|refactor|perf|test|docs|style|build|ci|chore'
+format="^(($types)(\\([a-z0-9-]+\\))?|merge): [^A-Z[:space:]].*[^.[:space:]]$"
+ai='claude|anthropic|copilot|openai|codex|chatgpt|gemini|cursor'
+attribution=$'co-authored-by:[^\n]*'"($ai)|generated with \\[?($ai)"
+
+validate() {
+    local subject=${1%%$'\n'*} reason=''
+    if [[ ! $subject =~ $format ]]; then
+        reason="write 'type: summary' or 'type(scope): summary', lowercase, no full stop; types are $types"
+    elif (( ${#subject} > 72 )); then
+        reason='keep the subject to 72 characters'
+    else
+        shopt -s nocasematch
+        if [[ $1 =~ $attribution ]]; then reason='no AI attribution'; fi
+        shopt -u nocasematch
+    fi
+    if [[ -n $reason ]]; then
+        printf 'commit "%s": %s\n' "$subject" "$reason" >&2
+        return 1
+    fi
+}
+
+if [[ $1 != --range ]]; then
+    message=$(<"$1")
+    validate "$message"
+    exit
+fi
+
+git log --no-merges --no-show-signature -z --format='%an%x00%B' --end-of-options "$2" -- | {
+    status=0
+    while IFS= read -r -d '' author && IFS= read -r -d '' message; do
+        [[ $author == *'[bot]' ]] || validate "$message" || status=1
+    done
+    exit "$status"
+}

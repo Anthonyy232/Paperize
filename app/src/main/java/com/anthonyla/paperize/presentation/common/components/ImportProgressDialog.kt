@@ -1,4 +1,4 @@
-package com.anthonyla.paperize.presentation.screens.album_view.components
+package com.anthonyla.paperize.presentation.common.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.presentation.common.ImportProgress
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
-import com.anthonyla.paperize.presentation.screens.album_view.ImportProgress
 
 @Composable
 fun ImportProgressDialog(progress: ImportProgress, onCancel: () -> Unit) {
@@ -42,28 +42,31 @@ fun ImportProgressDialog(progress: ImportProgress, onCancel: () -> Unit) {
         },
         text = {
             when (active) {
-                is ImportProgress.Scanning -> Row(
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                    Text(pluralStringResource(R.plurals.import_scanning, active.found, active.found))
-                }
+                is ImportProgress.Scanning ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        Text(pluralStringResource(R.plurals.import_scanning, active.found, active.found))
+                    }
 
-                is ImportProgress.Saving -> Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)) {
-                    Text(stringResource(R.string.import_saving, active.saved, active.total))
-                    val fraction by animateFloatAsState(
-                        targetValue = if (active.total > 0) active.saved.toFloat() / active.total else 0f,
-                        label = "importProgress"
-                    )
-                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-                }
+                is ImportProgress.Saving ->
+                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)) {
+                        Text(stringResource(R.string.import_saving, active.saved, active.total))
+                        val fraction by
+                            animateFloatAsState(
+                                targetValue = if (active.total > 0) active.saved.toFloat() / active.total else 0f,
+                                label = "importProgress",
+                            )
+                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                    }
             }
         },
         confirmButton = {
             TextButton(onClick = onCancel) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        },
     )
 }

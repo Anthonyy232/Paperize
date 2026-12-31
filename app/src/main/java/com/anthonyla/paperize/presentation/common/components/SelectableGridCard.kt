@@ -31,32 +31,34 @@ fun SelectableGridCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val transition = updateTransition(isSelected, label = "selection")
-    val padding by transition.animateDp(label = "padding") { selected ->
-        if (selected) 5.dp else 0.dp
-    }
-    val cornerRadius by transition.animateDp(label = "cornerRadius") { selected ->
-        if (selected) 24.dp else 16.dp
-    }
+    val padding by
+        transition.animateDp(label = "padding") { selected ->
+            if (selected) 5.dp else 0.dp
+        }
+    val cornerRadius by
+        transition.animateDp(label = "cornerRadius") { selected ->
+            if (selected) 24.dp else 16.dp
+        }
 
     Card(
-        modifier = modifier
-            .semantics { if (isSelectionMode) selected = isSelected }
-            .padding(padding)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            ),
+        modifier =
+            modifier
+                .semantics { if (isSelectionMode) selected = isSelected }
+                .padding(padding)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
         shape = RoundedCornerShape(cornerRadius),
-        colors = if (isSelected) {
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            )
-        } else {
-            CardDefaults.cardColors()
-        }
+        colors =
+            if (isSelected) {
+                CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            } else {
+                CardDefaults.cardColors()
+            },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             content()
@@ -65,8 +67,10 @@ fun SelectableGridCard(
                 Icon(
                     imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                     contentDescription = null,
-                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(AppSpacing.small)
+                    tint =
+                        if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(AppSpacing.small),
                 )
             }
         }

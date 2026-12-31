@@ -42,7 +42,7 @@ fun TimeIntervalPicker(
     minutes: Int,
     onMinutesChange: (Int) -> Unit,
     minimumMinutes: Int = MIN_INTERVAL_MINUTES,
-    note: String? = null
+    note: String? = null,
 ) {
     val (initialDays, initialHours, initialMins) = splitInterval(minutes)
 
@@ -55,8 +55,10 @@ fun TimeIntervalPicker(
     LaunchedEffect(dayInput, hourInput, minuteInput, edited, minimumMinutes) {
         if (edited) {
             delay(DEBOUNCE_DELAY_MS)
-            val total = (dayInput.toIntOrNull() ?: 0).days +
-                (hourInput.toIntOrNull() ?: 0).hours + (minuteInput.toIntOrNull() ?: 0).minutes
+            val total =
+                (dayInput.toIntOrNull() ?: 0).days +
+                    (hourInput.toIntOrNull() ?: 0).hours +
+                    (minuteInput.toIntOrNull() ?: 0).minutes
             onChange(total.inWholeMinutes.toInt().coerceIn(minimumMinutes, MAX_INTERVAL_MINUTES))
         }
     }
@@ -64,13 +66,13 @@ fun TimeIntervalPicker(
     SettingsRow(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             NumberField(dayInput, MAX_DAYS_INPUT_LENGTH, R.string.days_txt) {
                 dayInput = it
@@ -89,13 +91,13 @@ fun TimeIntervalPicker(
         Text(
             text = stringResource(R.string.total_interval, formatIntervalComposable(minutes)),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (note != null) {
             Text(
                 text = note,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -106,17 +108,23 @@ fun TimeIntervalPicker(
 private fun formatIntervalComposable(minutes: Int): String {
     val (d, h, m) = splitInterval(minutes)
     return listOfNotNull(
-        if (d > 0) pluralStringResource(R.plurals.time_unit_days, d, d) else null,
-        if (h > 0) pluralStringResource(R.plurals.time_unit_hours, h, h) else null,
-        if (m > 0 || d == 0 && h == 0) stringResource(R.string.time_unit_min, m) else null
-    ).joinToString(" ")
+            if (d > 0) pluralStringResource(R.plurals.time_unit_days, d, d) else null,
+            if (h > 0) pluralStringResource(R.plurals.time_unit_hours, h, h) else null,
+            if (m > 0 || d == 0 && h == 0) stringResource(R.string.time_unit_min, m) else null,
+        )
+        .joinToString(" ")
 }
 
 private fun splitInterval(totalMinutes: Int): Triple<Int, Int, Int> =
     totalMinutes.minutes.toComponents { days, hours, minutes, _, _ -> Triple(days.toInt(), hours, minutes) }
 
 @Composable
-private fun RowScope.NumberField(value: String, maxLength: Int, @StringRes label: Int, onValueChange: (String) -> Unit) {
+private fun RowScope.NumberField(
+    value: String,
+    maxLength: Int,
+    @StringRes label: Int,
+    onValueChange: (String) -> Unit,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = { if (it.all(Char::isDigit) && it.length <= maxLength) onValueChange(it) },
@@ -124,6 +132,6 @@ private fun RowScope.NumberField(value: String, maxLength: Int, @StringRes label
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
         modifier = Modifier.weight(1f),
-        textStyle = MaterialTheme.typography.bodyLarge
+        textStyle = MaterialTheme.typography.bodyLarge,
     )
 }

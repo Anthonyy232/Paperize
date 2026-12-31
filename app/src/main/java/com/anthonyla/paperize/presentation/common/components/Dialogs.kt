@@ -21,10 +21,11 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 
 @Composable
 fun AddAlbumDialog(
+    onAddSubfolders: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     errorMessage: String?,
-    isSaving: Boolean
+    isSaving: Boolean,
 ) {
     var albumName by rememberSaveable { mutableStateOf("") }
 
@@ -42,17 +43,21 @@ fun AddAlbumDialog(
                     label = { Text(stringResource(R.string.album_name)) },
                     singleLine = true,
                     isError = errorMessage != null,
-                    supportingText = if (errorMessage != null) {
-                        { Text(errorMessage, color = MaterialTheme.colorScheme.error) }
-                    } else null,
-                    modifier = Modifier.fillMaxWidth()
+                    supportingText =
+                        if (errorMessage != null) {
+                            { Text(errorMessage, color = MaterialTheme.colorScheme.error) }
+                        } else null,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                TextButton(onClick = onAddSubfolders, enabled = !isSaving) {
+                    Text(stringResource(R.string.add_folder))
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(albumName.trim()) },
-                enabled = !isSaving && albumName.isNotBlank()
+                enabled = !isSaving && albumName.isNotBlank(),
             ) {
                 Text(stringResource(R.string.save))
             }
@@ -61,7 +66,7 @@ fun AddAlbumDialog(
             TextButton(onClick = onDismiss, enabled = !isSaving) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        },
     )
 }
 
@@ -71,7 +76,7 @@ fun ConfirmDialog(
     text: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    confirmLabel: String = stringResource(R.string.confirm)
+    confirmLabel: String = stringResource(R.string.confirm),
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -86,6 +91,6 @@ fun ConfirmDialog(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        },
     )
 }

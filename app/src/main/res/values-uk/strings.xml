@@ -139,7 +139,6 @@
   <string name="wallpaper_changer_disabled_empty_album">Зміну шпалер вимкнено, оскільки альбом порожній.</string>
   <string name="error_no_valid_wallpaper_after_retries">Не вдалося знайти дійсні шпалери після кількох спроб</string>
   <string name="wallpaper_not_found">Ці шпалери більше недоступні.</string>
-  <string name="parallax_may_not_work">Ефект паралаксу може не працювати з вашим пристроєм або лаунчером.</string>
   <plurals name="time_unit_hours">
     <item quantity="one">%d година</item>
     <item quantity="few">%d години</item>
@@ -184,7 +183,6 @@
   <string name="change_wallpaper_now">Змінити шпалери зараз</string>
   <string name="set_wallpaper">Установити шпалери</string>
   <string name="home_and_lock_screens">Головний екран і екран блокування</string>
-  <string name="individual_wallpaper_static_only">Перейдіть у статичний режим, щоб установити окремі шпалери.</string>
   <string name="change_next_wallpaper_shortcut">Перейти до наступних налаштованих шпалер</string>
   <string name="import_failed">Не вдалося завершити імпорт. Переконайтеся, що файли або папка доступні, і спробуйте ще раз.</string>
   <string name="import_permission_error">Не вдалося зберегти доступ до цього вибору. Виберіть файли або папку знову з доступного розташування.</string>

@@ -43,7 +43,7 @@ fun OnboardingLayout(
     title: String,
     iconContent: @Composable () -> Unit,
     content: @Composable () -> Unit,
-    actions: @Composable () -> Unit
+    actions: @Composable () -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
 
@@ -55,28 +55,23 @@ fun OnboardingLayout(
     BoxWithConstraints(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         val minContentHeight = maxHeight - (AppSpacing.extraLarge * 2)
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(AppSpacing.extraLarge),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(AppSpacing.extraLarge),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = minContentHeight),
+                modifier = Modifier.fillMaxWidth().heightIn(min = minContentHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
             ) {
                 Entrance(visible = visible, delayMillis = 0) {
                     Box(
-                        modifier = Modifier
-                            .size(120.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
+                        modifier =
+                            Modifier.size(120.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                    shape = CircleShape,
+                                ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         iconContent()
                     }
@@ -89,7 +84,7 @@ fun OnboardingLayout(
                         text = title,
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
                     )
                 }
 
@@ -102,7 +97,7 @@ fun OnboardingLayout(
                 Entrance(visible = visible, delayMillis = 300, offsetY = 100) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.medium),
                     ) {
                         actions()
                     }
@@ -116,18 +111,18 @@ fun OnboardingLayout(
 fun OnboardingButton(
     text: String,
     onClick: () -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
-        shape = MaterialTheme.shapes.large
+        shape = MaterialTheme.shapes.large,
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(vertical = AppSpacing.small)
+            modifier = Modifier.padding(vertical = AppSpacing.small),
         )
     }
 }
@@ -137,12 +132,13 @@ private fun ColumnScope.Entrance(
     visible: Boolean,
     delayMillis: Int,
     offsetY: Int = 50,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(500, delayMillis)) +
-            slideInVertically(animationSpec = tween(500, delayMillis)) { offsetY }
+        enter =
+            fadeIn(animationSpec = tween(500, delayMillis)) +
+                slideInVertically(animationSpec = tween(500, delayMillis)) { offsetY },
     ) {
         content()
     }
