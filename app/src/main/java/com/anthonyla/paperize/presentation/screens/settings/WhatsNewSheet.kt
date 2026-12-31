@@ -16,6 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -24,8 +28,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.presentation.common.startFirstAvailable
 import com.anthonyla.paperize.presentation.common.theme.AppSpacing
+
+@Composable
+internal fun WhatsNewOnUpdate(settings: AppSettings, onSeen: () -> Unit) {
+    if (settings.firstLaunch || settings.lastSeenVersionCode >= BuildConfig.VERSION_CODE) return
+
+    var dismissed by rememberSaveable { mutableStateOf(false) }
+    if (!dismissed) {
+        WhatsNewSheet(onDismiss = {
+            dismissed = true
+            onSeen()
+        })
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,9 +63,9 @@ internal fun WhatsNewSheet(onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() }
             )
-            ReleaseSection(stringResource(R.string.release_new), stringResource(R.string.release_5_0_0_new))
-            ReleaseSection(stringResource(R.string.release_improved), stringResource(R.string.release_5_0_0_improved))
-            ReleaseSection(stringResource(R.string.release_fixed), stringResource(R.string.release_5_0_0_fixed))
+            ReleaseSection(stringResource(R.string.release_new), stringResource(R.string.highlights_new))
+            ReleaseSection(stringResource(R.string.release_improved), stringResource(R.string.highlights_improved))
+            ReleaseSection(stringResource(R.string.release_fixed), stringResource(R.string.highlights_fixed))
             TextButton(onClick = {
                 val history = "https://github.com/Anthonyy232/Paperize/releases".toUri()
                 context.startFirstAvailable(Intent(Intent.ACTION_VIEW, history))
@@ -63,6 +81,8 @@ internal fun WhatsNewSheet(onDismiss: () -> Unit) {
 
 @Composable
 private fun ReleaseSection(title: String, changes: String) {
+    if (changes.isBlank()) return
+
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         changes.lines().forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }

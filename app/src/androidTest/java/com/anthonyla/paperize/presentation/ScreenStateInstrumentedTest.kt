@@ -38,6 +38,7 @@ import com.anthonyla.paperize.data.repository.SettingsRepositoryImpl
 import com.anthonyla.paperize.data.repository.WallpaperRepositoryImpl
 import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.data.source.AndroidDocumentSource
+import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.domain.model.ScheduleSettings
 import com.anthonyla.paperize.domain.model.WallpaperFrame
@@ -57,6 +58,7 @@ import com.anthonyla.paperize.presentation.screens.folder_view.FolderViewScreen
 import com.anthonyla.paperize.presentation.screens.folder_view.FolderViewViewModel
 import com.anthonyla.paperize.presentation.screens.settings.SettingsScreen
 import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
+import com.anthonyla.paperize.presentation.screens.settings.WhatsNewOnUpdate
 import com.anthonyla.paperize.presentation.screens.wallpaper_mode_selection.WallpaperModeSelectionScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewScreen
 import com.anthonyla.paperize.presentation.screens.wallpaper_view.WallpaperViewViewModel
@@ -64,6 +66,7 @@ import com.anthonyla.paperize.service.worker.WallpaperScheduler
 import com.anthonyla.paperize.testFolder
 import com.anthonyla.paperize.testWallpaper
 import java.io.File
+import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -97,6 +100,25 @@ class ScreenStateInstrumentedTest {
         compose.setContent { PaperizeTheme(darkMode = DarkMode.FOLLOW_SYSTEM, dynamicTheming = false, content = content) }
 
     private fun node(text: Int) = compose.onNodeWithText(context.getString(text))
+
+    @Test fun releaseNotesDismissEvenWhenSavingFails() {
+        val failedWrite = CompletableDeferred<Unit>()
+        val failingSettings = object : SettingsRepository by settings {
+            override suspend fun markReleaseSeen() {
+                failedWrite.complete(Unit)
+                throw IOException("Storage full")
+            }
+        }
+        val viewModel = SettingsViewModel(failingSettings, coordinator)
+        try {
+            setContent { WhatsNewOnUpdate(AppSettings(firstLaunch = false), viewModel::markReleaseSeen) }
+            node(R.string.got_it).performScrollTo().performClick()
+            compose.waitUntil(10_000) { failedWrite.isCompleted }
+            node(R.string.got_it).assertDoesNotExist()
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
 
     @Test fun settingsOfferNoModeSwitchUntilTheModeLoads() {
         val viewModel = SettingsViewModel(settings, coordinator)

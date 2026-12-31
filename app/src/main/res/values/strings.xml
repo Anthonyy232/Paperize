@@ -221,6 +221,9 @@
   <string name="release_fixed" tools:ignore="MissingTranslation">Fixed</string>
   <string name="release_history" tools:ignore="MissingTranslation">View release history</string>
   <string name="got_it" tools:ignore="MissingTranslation">Got it</string>
+  <string name="highlights_new" translatable="false">@string/release_5_0_0_new</string>
+  <string name="highlights_improved" translatable="false">@string/release_5_0_0_improved</string>
+  <string name="highlights_fixed" translatable="false">@string/release_5_0_0_fixed</string>
   <string name="release_5_0_0_new" tools:ignore="MissingTranslation">Share photos from your gallery directly into an existing album.\nPreview your current wallpaper and adjust how it fills the screen.</string>
   <string name="release_5_0_0_improved" tools:ignore="MissingTranslation">Large albums open faster and importing photos takes less time.</string>
   <string name="release_5_0_0_fixed" tools:ignore="MissingTranslation">Changing effects keeps the current wallpaper in sync with your rotation.</string>

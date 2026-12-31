@@ -22,6 +22,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.data.settingsStore
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.presentation.common.navigation.HomeRoute
 import com.anthonyla.paperize.presentation.common.navigation.NotificationRoute
@@ -29,7 +30,9 @@ import com.anthonyla.paperize.presentation.common.navigation.SettingsRoute
 import com.anthonyla.paperize.presentation.common.navigation.StartupRoute
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.withRawStore
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -68,14 +71,18 @@ class NavigationInstrumentedTest {
     @Test fun updatesShowOnceAndSettingsCanReopenTheNotes() = runBlocking {
         val title = hasText(context.getString(R.string.whats_new_title, BuildConfig.VERSION_NAME))
         val dismiss = hasText(context.getString(R.string.got_it))
+        val lastSeen = intPreferencesKey("last_seen_version")
         withRawStore(context, {
             this[booleanPreferencesKey("first_launch")] = false
-            this[intPreferencesKey("last_seen_version")] = BuildConfig.VERSION_CODE - 1
+            this[lastSeen] = BuildConfig.VERSION_CODE - 1
         }) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 compose.waitUntil(10_000) { compose.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
                 compose.onNode(dismiss).performScrollTo().performClick()
                 compose.waitUntil(10_000) { compose.onAllNodes(title).fetchSemanticsNodes().isEmpty() }
+                withTimeout(10_000) {
+                    context.settingsStore.data.first { it[lastSeen] == BuildConfig.VERSION_CODE }
+                }
                 scenario.recreate()
                 val settings = hasContentDescription(context.getString(R.string.settings_screen))
                 compose.waitUntil(10_000) { compose.onAllNodes(settings).fetchSemanticsNodes().isNotEmpty() }
