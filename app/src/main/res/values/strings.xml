@@ -144,6 +144,7 @@
 
   <string name="error_no_valid_wallpaper_after_retries">Could not change the wallpaper. Please try again.</string>
   <string name="wallpaper_not_found">This wallpaper is no longer available.</string>
+  <string name="no_app_available" tools:ignore="MissingTranslation">No app is available to open this.</string>
 
 
   <plurals name="time_unit_hours">
