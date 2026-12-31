@@ -224,8 +224,8 @@
   <string name="highlights_new" translatable="false">@string/release_5_0_0_new</string>
   <string name="highlights_improved" translatable="false">@string/release_5_0_0_improved</string>
   <string name="highlights_fixed" translatable="false">@string/release_5_0_0_fixed</string>
-  <string name="release_5_0_0_new" tools:ignore="MissingTranslation">Share photos from your gallery directly into an existing album.\nPreview your current wallpaper and adjust how it fills the screen.</string>
-  <string name="release_5_0_0_improved" tools:ignore="MissingTranslation">Large albums open faster and importing photos takes less time.</string>
-  <string name="release_5_0_0_fixed" tools:ignore="MissingTranslation">Changing effects keeps the current wallpaper in sync with your rotation.</string>
+  <string name="release_5_0_0_new" tools:ignore="MissingTranslation">Use Add folder to turn each direct subfolder with photos into an album.\nShare photos from your gallery directly into an existing album.\nWith Shuffle off, rotate wallpapers by name, date added or date modified.\nPause or resume automatic changes from Quick Settings.\nTap your current wallpaper to see the full photo and copy its filename.</string>
+  <string name="release_5_0_0_improved" tools:ignore="MissingTranslation">Pinch and drag to frame a photo in Fill mode. Paperize remembers the framing.\nLarge albums open faster and importing photos takes less time.</string>
+  <string name="release_5_0_0_fixed" tools:ignore="MissingTranslation">Turning off rotation for the home or lock screen no longer clears its album choice.\nChanging effects keeps the current wallpaper in sync with your rotation.</string>
   <string name="upgrading_from_paperize_4" tools:ignore="MissingTranslation">Coming from Paperize 4? Your photos are safe, but albums and schedules start fresh. Add your photos again and turn on wallpaper changing. If your live wallpaper looks blank, select an album.</string>
 </resources>
