@@ -4,6 +4,7 @@ kotlin = "2.5.0"
 hilt = "2.61"
 ksp = "2.3.16"
 coil = "3.7.0"
+paging = "3.5.3"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.1" }
@@ -23,7 +24,8 @@ androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", 
 androidx-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-material3 = { module = "androidx.compose.material3:material3" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version = "2.10.2" }
-androidx-paging-compose = { module = "androidx.paging:paging-compose", version = "3.5.3" }
+androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
+androidx-paging-testing = { module = "androidx.paging:paging-testing", version.ref = "paging" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version = "1.4.1" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version = "2.8.5" }
 androidx-room-testing = { module = "androidx.room:room-testing", version = "2.8.5" }

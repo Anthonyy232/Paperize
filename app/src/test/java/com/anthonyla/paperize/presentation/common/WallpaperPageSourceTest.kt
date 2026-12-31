@@ -4,11 +4,13 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingSource.LoadParams
 import androidx.paging.PagingSource.LoadResult
 import androidx.paging.PagingState
+import androidx.paging.testing.asSnapshot
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperPages
 import com.anthonyla.paperize.testWallpaper
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,6 +18,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WallpaperPageSourceTest {
+    @Test
+    fun `switching to a smaller collection replaces all cached wallpapers`() = runTest {
+        fun pages(images: List<Wallpaper>) =
+            WallpaperPages(images.size) { start, limit -> images.subList(start, start + limit) }
+
+        val original = List(100) { testWallpaper(id = "old-$it") }
+        val replacement = List(7) { testWallpaper(id = "new-$it") }
+        val collection = MutableStateFlow(pages(original))
+        val wallpapers = collection.wallpaperPages(backgroundScope)
+
+        assertEquals(original, wallpapers.asSnapshot { scrollTo(original.lastIndex) })
+        assertEquals(replacement, wallpapers.asSnapshot { collection.value = pages(replacement) })
+    }
+
     @Test
     fun `a jump can page both ways without overlapping or dropping photos`() = runTest {
         val images = List(137) { testWallpaper(id = "$it") }

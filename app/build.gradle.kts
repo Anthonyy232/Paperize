@@ -141,6 +141,7 @@ dependencies {
     implementation(libs.androidx.foundation)
     implementation(libs.androidx.profileinstaller)
     lintChecks(libs.compose.lint.checks)
+    testImplementation(libs.androidx.paging.testing)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
