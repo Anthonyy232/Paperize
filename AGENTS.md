@@ -12,6 +12,8 @@ An Android app that changes the home and lock screen wallpaper on a schedule. `.
 
 ## Release notes
 
+Write the current highlights in `app/src/main/res/values/strings.xml` using versioned keys such as `release_5_0_0_new`. Replace the previous version’s keys and update `WhatsNewSheet.kt` to match. Separate changes with `\n`. Run `python .github/release-notes.py` to preview the GitHub draft sections.
+
 Open with the release banner. If users need to act before updating, put a bold **Before updating** notice immediately below it with the steps and what happens if they skip them.
 
 Use only the sections `### New`, `### Improved` and `### Fixed` that have changes. Write one line per change from the user's perspective. Finish with install links and a **Full changelog** comparison with the previous release.

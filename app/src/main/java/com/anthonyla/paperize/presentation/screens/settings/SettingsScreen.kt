@@ -39,6 +39,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
@@ -63,6 +64,7 @@ fun SettingsScreen(
     val isResetting by viewModel.isResetting.collectAsStateWithLifecycle()
     val resetFailed by viewModel.resetFailed.collectAsStateWithLifecycle()
     val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
+    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     var pendingMode by rememberSaveable { mutableStateOf<WallpaperMode?>(null) }
     val context = LocalContext.current
@@ -201,6 +203,12 @@ fun SettingsScreen(
             }
 
             SettingsGroup(title = stringResource(R.string.about)) {
+                SettingsRow(onClick = { showWhatsNew = true }) {
+                    SettingText(
+                        title = stringResource(R.string.whats_new),
+                        description = BuildConfig.VERSION_NAME
+                    )
+                }
                 SettingsRow(onClick = onNavigateToPrivacy) {
                     SettingText(
                         title = stringResource(R.string.privacy_policy),
@@ -220,6 +228,10 @@ fun SettingsScreen(
             ) {
                 Text(text = stringResource(R.string.reset_all_data))
             }
+        }
+
+        if (showWhatsNew) {
+            WhatsNewSheet(onDismiss = { showWhatsNew = false })
         }
 
         if (showResetDialog) {

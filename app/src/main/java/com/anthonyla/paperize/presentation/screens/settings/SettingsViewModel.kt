@@ -46,6 +46,8 @@ class SettingsViewModel @Inject constructor(
 
     fun completeFirstLaunch() = launchWrite { settingsRepository.completeFirstLaunch() }
 
+    fun markReleaseSeen() = launchWrite { settingsRepository.markReleaseSeen() }
+
     fun switchWallpaperMode(newMode: WallpaperMode, onSuccess: () -> Unit = {}) = resetData(newMode, onSuccess)
 
     fun resetAllData() = resetData(mode = null)

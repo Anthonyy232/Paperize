@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
+import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.ScreenType
 import com.anthonyla.paperize.core.WallpaperMode
@@ -88,7 +89,9 @@ class SettingsRepositoryInstrumentedTest {
             for (mode in WallpaperMode.entries) assertTrue(schedule.activeScreens(mode).isEmpty())
 
             preferences.completeFirstLaunch()
-            assertFalse(preferences.getAppSettingsFlow().first().firstLaunch)
+            val settings = preferences.getAppSettingsFlow().first()
+            assertFalse(settings.firstLaunch)
+            assertEquals(BuildConfig.VERSION_CODE, settings.lastSeenVersionCode)
             assertTrue(context.preferencesDataStoreFile("paperize_v5").isFile)
         }
     }

@@ -8,14 +8,19 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.R
 import com.anthonyla.paperize.domain.model.DarkMode
 import com.anthonyla.paperize.presentation.common.navigation.HomeRoute
@@ -23,6 +28,8 @@ import com.anthonyla.paperize.presentation.common.navigation.NotificationRoute
 import com.anthonyla.paperize.presentation.common.navigation.SettingsRoute
 import com.anthonyla.paperize.presentation.common.navigation.StartupRoute
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
+import com.anthonyla.paperize.withRawStore
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,6 +63,28 @@ class NavigationInstrumentedTest {
             }
         }
         block()
+    }
+
+    @Test fun updatesShowOnceAndSettingsCanReopenTheNotes() = runBlocking {
+        val title = hasText(context.getString(R.string.whats_new_title, BuildConfig.VERSION_NAME))
+        val dismiss = hasText(context.getString(R.string.got_it))
+        withRawStore(context, {
+            this[booleanPreferencesKey("first_launch")] = false
+            this[intPreferencesKey("last_seen_version")] = BuildConfig.VERSION_CODE - 1
+        }) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                compose.waitUntil(10_000) { compose.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNode(dismiss).performScrollTo().performClick()
+                compose.waitUntil(10_000) { compose.onAllNodes(title).fetchSemanticsNodes().isEmpty() }
+                scenario.recreate()
+                val settings = hasContentDescription(context.getString(R.string.settings_screen))
+                compose.waitUntil(10_000) { compose.onAllNodes(settings).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNode(title).assertDoesNotExist()
+                compose.onNode(settings).performClick()
+                compose.onNode(hasText(context.getString(R.string.whats_new))).performScrollTo().performClick()
+                compose.onNode(title).assertExists()
+            }
+        }
     }
 
     private fun openNotificationStep() = compose.runOnIdle {

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.core.ScalingType
 import com.anthonyla.paperize.core.WallpaperMode
 import com.anthonyla.paperize.domain.model.AppSettings
@@ -32,6 +33,7 @@ internal fun darkModeFromStored(stored: Boolean?): DarkMode = when (stored) {
 private val DYNAMIC_THEMING = booleanPreferencesKey("dynamic_theming")
 private val ANIMATE = booleanPreferencesKey("animate")
 private val FIRST_LAUNCH = booleanPreferencesKey("first_launch")
+private val LAST_SEEN_VERSION = intPreferencesKey("last_seen_version")
 private val WALLPAPER_MODE = stringPreferencesKey("wallpaper_mode")
 private val ENABLE_CHANGER = booleanPreferencesKey("enable_changer")
 private val SEPARATE_SCHEDULES = booleanPreferencesKey("separate_schedules")
@@ -80,7 +82,8 @@ class SettingsRepositoryImpl @Inject constructor(
             darkMode = darkModeFromStored(prefs[DARK_MODE]),
             dynamicTheming = prefs[DYNAMIC_THEMING] ?: defaults.dynamicTheming,
             animate = prefs[ANIMATE] ?: defaults.animate,
-            firstLaunch = prefs[FIRST_LAUNCH] ?: defaults.firstLaunch
+            firstLaunch = prefs[FIRST_LAUNCH] ?: defaults.firstLaunch,
+            lastSeenVersionCode = prefs[LAST_SEEN_VERSION] ?: defaults.lastSeenVersionCode
         )
     }.distinctUntilChanged()
 
@@ -124,7 +127,14 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun completeFirstLaunch() {
-        dataStore.edit { it[FIRST_LAUNCH] = false }
+        dataStore.edit {
+            it[FIRST_LAUNCH] = false
+            it[LAST_SEEN_VERSION] = BuildConfig.VERSION_CODE
+        }
+    }
+
+    override suspend fun markReleaseSeen() {
+        dataStore.edit { it[LAST_SEEN_VERSION] = BuildConfig.VERSION_CODE }
     }
 
     private fun MutablePreferences.writeScheduleSettings(settings: ScheduleSettings) {

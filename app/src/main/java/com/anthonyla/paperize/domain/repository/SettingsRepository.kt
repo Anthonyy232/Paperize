@@ -26,4 +26,5 @@ interface SettingsRepository {
     suspend fun updateDynamicTheming(enabled: Boolean)
     suspend fun updateAnimate(enabled: Boolean)
     suspend fun completeFirstLaunch()
+    suspend fun markReleaseSeen()
 }

@@ -11,9 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anthonyla.paperize.BuildConfig
 import com.anthonyla.paperize.domain.model.AppSettings
 import com.anthonyla.paperize.presentation.common.theme.PaperizeTheme
 import com.anthonyla.paperize.presentation.screens.settings.SettingsViewModel
+import com.anthonyla.paperize.presentation.screens.settings.WhatsNewSheet
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -45,6 +47,9 @@ class MainActivity : ComponentActivity() {
                             animate = settings.animate,
                             onFirstLaunchComplete = settingsViewModel::completeFirstLaunch
                         )
+                        if (!settings.firstLaunch && settings.lastSeenVersionCode < BuildConfig.VERSION_CODE) {
+                            WhatsNewSheet(onDismiss = { settingsViewModel.markReleaseSeen() })
+                        }
                     }
                 }
             }

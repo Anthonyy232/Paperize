@@ -214,4 +214,15 @@
   <string name="removed_wallpapers">Removed</string>
   <string name="removed_wallpapers_hint">These stay out of rotation when the folder is checked again. Tap one to put it back.</string>
   <string name="reset_failed">Could not finish resetting data. Please try again.</string>
+  <string name="whats_new" tools:ignore="MissingTranslation">What’s new</string>
+  <string name="whats_new_title" tools:ignore="MissingTranslation">What’s new in Paperize %1$s</string>
+  <string name="release_new" tools:ignore="MissingTranslation">New</string>
+  <string name="release_improved" tools:ignore="MissingTranslation">Improved</string>
+  <string name="release_fixed" tools:ignore="MissingTranslation">Fixed</string>
+  <string name="release_history" tools:ignore="MissingTranslation">View release history</string>
+  <string name="got_it" tools:ignore="MissingTranslation">Got it</string>
+  <string name="release_5_0_0_new" tools:ignore="MissingTranslation">Share photos from your gallery directly into an existing album.\nPreview your current wallpaper and adjust how it fills the screen.</string>
+  <string name="release_5_0_0_improved" tools:ignore="MissingTranslation">Large albums open faster and importing photos takes less time.</string>
+  <string name="release_5_0_0_fixed" tools:ignore="MissingTranslation">Changing effects keeps the current wallpaper in sync with your rotation.</string>
+  <string name="upgrading_from_paperize_4" tools:ignore="MissingTranslation">Coming from Paperize 4? Your photos are safe, but albums and schedules start fresh. Add your photos again and turn on wallpaper changing. If your live wallpaper looks blank, select an album.</string>
 </resources>

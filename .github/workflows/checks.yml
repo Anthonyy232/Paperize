@@ -28,6 +28,9 @@ jobs:
       - name: Check GitHub workflows
         run: ruby .github/check-workflows.rb
 
+      - name: Check bundled release notes
+        run: python -X utf8 .github/release-notes.py
+
       - name: Set up JDK 17 and Gradle
         uses: ./.github/actions/setup
         with:

@@ -12,15 +12,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.graphics.drawable.toBitmap
 import com.anthonyla.paperize.R
+import com.anthonyla.paperize.data.hasPaperize4Settings
 import com.anthonyla.paperize.presentation.common.components.OnboardingButton
 import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.components.SettingText
@@ -33,6 +37,10 @@ fun StartupScreen(
     onAgree: () -> Unit,
     onNavigateToPrivacy: () -> Unit
 ) {
+    val context = LocalContext.current
+    val hasPreviousSetup by produceState(false, context) {
+        value = context.hasPaperize4Settings()
+    }
     val resources = LocalResources.current
     val appIcon = remember(resources) {
         resources.getDrawable(R.mipmap.ic_launcher, null)
@@ -60,6 +68,14 @@ fun StartupScreen(
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (hasPreviousSetup) {
+                    Text(
+                        text = stringResource(R.string.upgrading_from_paperize_4),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 SettingsGroup {
                     SettingsRow(onClick = onNavigateToPrivacy) {

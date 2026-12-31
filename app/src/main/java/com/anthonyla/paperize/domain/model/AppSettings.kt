@@ -6,5 +6,6 @@ data class AppSettings(
     val darkMode: DarkMode = DarkMode.FOLLOW_SYSTEM,
     val dynamicTheming: Boolean = false,
     val animate: Boolean = true,
-    val firstLaunch: Boolean = true
+    val firstLaunch: Boolean = true,
+    val lastSeenVersionCode: Int = 0
 )
