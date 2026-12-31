@@ -28,6 +28,9 @@ jobs:
       - name: Check GitHub workflows
         run: ruby .github/check-workflows.rb
 
+      - name: Check repository files
+        run: pipx run prek==0.6.2 run --all-files --show-diff-on-failure
+
       - name: Check bundled release notes
         run: python -X utf8 .github/release-notes.py
 
@@ -37,7 +40,7 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Run unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug
+        run: ./gradlew spotlessCheck testDebugUnitTest lintDebug
         env:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 

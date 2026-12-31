@@ -45,6 +45,7 @@ kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 zoomable = { module = "net.engawapg.lib:zoomable", version = "2.17.0" }
 
 [plugins]
+spotless = { id = "com.diffplug.spotless", version = "8.12.0" }
 androidApplication = { id = "com.android.application", version.ref = "androidGradlePlugin" }
 kotlinCompose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 hiltAndroid = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
