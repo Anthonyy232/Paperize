@@ -3,7 +3,7 @@
 An Android app that changes the home and lock screen wallpaper on a schedule. `./gradlew testDebugUnitTest lintDebug` needs Java 17 and the Android SDK, and must pass with zero warnings.
 
 - Run `prek run --all-files` to check tracked files and run Ruff. Use `./gradlew spotlessApply` for Kotlin and Gradle scripts. Run `./gradlew spotlessCheck` to verify formatting.
-- CI runs `ruby .github/check-workflows.rb` to check job timeouts and action pins.
+- Run `prek run actionlint --all-files` to check workflow syntax and expressions. Run `ruby .github/check-workflows.rb` to check job timeouts and action pins.
 - In a clone without custom Git hooks, `git config --local core.hooksPath .githooks` enables commit message checks.
 - Pushing, amending and force-pushing are allowed. Ask before publishing a release or submitting to a store.
 - The README is for users: update it only for a feature big enough that they would care.
