@@ -32,8 +32,11 @@ internal inline fun measureWork(name: String, beforeEach: () -> Unit = {}, actio
     }
     times.sort()
     allocations.sort()
-    Log.i("PaperizeBench", "$name median us=${times[count / 2] / 1000} mean cpu ms=${cpuMs.toDouble() / count} " +
-        "median allocated=${allocations[count / 2]}")
+    Log.i(
+        "PaperizeBench",
+        "$name median us=${times[count / 2] / 1000} mean cpu ms=${cpuMs.toDouble() / count} " +
+            "median allocated=${allocations[count / 2]}",
+    )
 }
 
 private fun allocatedBytes() = Debug.getRuntimeStat("art.gc.bytes-allocated")!!.toLong()

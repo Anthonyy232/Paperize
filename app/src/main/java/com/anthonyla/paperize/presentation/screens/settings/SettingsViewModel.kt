@@ -22,9 +22,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
+class SettingsViewModel
+@Inject
+constructor(
     private val settingsRepository: SettingsRepository,
-    private val coordinator: SettingsCoordinator
+    private val coordinator: SettingsCoordinator,
 ) : ViewModel() {
 
     val appSettings: StateFlow<AppSettings?> =
@@ -60,10 +62,11 @@ class SettingsViewModel @Inject constructor(
                 coordinator.resetData(mode)
                 currentCoroutineContext().ensureActive()
                 onSuccess()
-            }.onFailure { e ->
-                Log.e(TAG, "Could not reset app data", e)
-                _resetFailed.value = true
             }
+                .onFailure { e ->
+                    Log.e(TAG, "Could not reset app data", e)
+                    _resetFailed.value = true
+                }
         }
     }
 

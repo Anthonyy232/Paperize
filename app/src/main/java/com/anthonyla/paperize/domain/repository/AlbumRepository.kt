@@ -2,10 +2,10 @@ package com.anthonyla.paperize.domain.repository
 
 import com.anthonyla.paperize.domain.model.Album
 import com.anthonyla.paperize.domain.model.AlbumSummary
-import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.model.Folder
 import com.anthonyla.paperize.domain.model.FolderSummary
 import com.anthonyla.paperize.domain.model.SortOption
+import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.source.ChildDirectory
 import com.anthonyla.paperize.domain.source.SourceImage
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +18,7 @@ class FolderContents(val folder: FolderSummary?, val wallpapers: WallpaperPages,
 
 class FolderAlbumPlan(
     val children: List<ChildDirectory>,
-    val save: suspend (Folder, (Int, Int) -> Unit) -> Boolean
+    val save: suspend (Folder, (Int, Int) -> Unit) -> Boolean,
 )
 
 interface AlbumRepository {
@@ -51,12 +51,12 @@ interface AlbumRepository {
     suspend fun addWallpapersToAlbum(
         albumId: String,
         wallpapers: List<Wallpaper>,
-        onProgress: (saved: Int, total: Int) -> Unit
+        onProgress: (saved: Int, total: Int) -> Unit,
     ): Int
 
     suspend fun addFolderToAlbum(
         folder: Folder,
-        onProgress: (saved: Int, total: Int) -> Unit
+        onProgress: (saved: Int, total: Int) -> Unit,
     ): Boolean
 
     suspend fun syncFolderToCompleteScan(folderId: String, completeScan: List<SourceImage>)

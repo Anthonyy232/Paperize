@@ -7,15 +7,12 @@ import com.anthonyla.paperize.data.database.entities.FolderEntity
 import com.anthonyla.paperize.domain.model.FolderSummary
 
 data class AlbumWithDetails(
-    @Embedded
-    val album: AlbumEntity,
-
+    @Embedded val album: AlbumEntity,
     val directCount: Int,
-
     @Relation(
         parentColumn = "id",
         entityColumn = "albumId",
-        entity = FolderEntity::class
+        entity = FolderEntity::class,
     )
-    val folders: List<FolderSummary>
+    val folders: List<FolderSummary>,
 )

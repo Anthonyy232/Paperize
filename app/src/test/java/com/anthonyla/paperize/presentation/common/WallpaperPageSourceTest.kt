@@ -16,11 +16,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WallpaperPageSourceTest {
-    @Test fun `a jump can page both ways without overlapping or dropping photos`() = runTest {
+    @Test
+    fun `a jump can page both ways without overlapping or dropping photos`() = runTest {
         val images = List(137) { testWallpaper(id = "$it") }
-        val source = WallpaperPageSource(WallpaperPages(images.size) { start, limit ->
-            images.subList(start, start + limit)
-        })
+        val source =
+            WallpaperPageSource(
+                WallpaperPages(images.size) { start, limit ->
+                    images.subList(start, start + limit)
+                }
+            )
         val state = PagingState<Int, Wallpaper>(emptyList(), 87, PagingConfig(64, initialLoadSize = 64), 0)
         val middle = source.load(LoadParams.Refresh(source.getRefreshKey(state), 64, true)) as LoadResult.Page
         val top = source.load(LoadParams.Prepend(checkNotNull(middle.prevKey), 64, true)) as LoadResult.Page
@@ -32,7 +36,8 @@ class WallpaperPageSourceTest {
         assertNull(bottom.nextKey)
     }
 
-    @Test fun `an empty collection needs no query and a concurrent deletion invalidates the page`() = runTest {
+    @Test
+    fun `an empty collection needs no query and a concurrent deletion invalidates the page`() = runTest {
         val params = LoadParams.Refresh<Int>(null, 64, true)
         val empty = WallpaperPageSource(WallpaperPages(0) { _, _ -> error("Unexpected query") })
         assertTrue((empty.load(params) as LoadResult.Page).data.isEmpty())
@@ -40,7 +45,8 @@ class WallpaperPageSourceTest {
         assertTrue(stale.load(params) is LoadResult.Invalid)
     }
 
-    @Test fun `a failed page is retryable while cancellation propagates`() = runTest {
+    @Test
+    fun `a failed page is retryable while cancellation propagates`() = runTest {
         val params = LoadParams.Refresh<Int>(null, 64, true)
         val failed = WallpaperPageSource(WallpaperPages(1) { _, _ -> throw IOException() })
         assertTrue(failed.load(params) is LoadResult.Error)

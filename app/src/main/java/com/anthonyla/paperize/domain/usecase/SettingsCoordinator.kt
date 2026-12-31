@@ -21,12 +21,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Singleton
-class SettingsCoordinator @Inject constructor(
+class SettingsCoordinator
+@Inject
+constructor(
     private val settingsRepository: SettingsRepository,
     private val albumRepository: AlbumRepository,
     private val scheduler: RotationScheduler,
     private val actions: WallpaperActions,
-    private val wallpapers: WallpaperRepository
+    private val wallpapers: WallpaperRepository,
 ) {
     private val mutex = Mutex()
 
@@ -42,13 +44,20 @@ class SettingsCoordinator @Inject constructor(
     suspend fun selectLiveWallpaper(
         wallpaperId: String,
         startSequenceHere: Boolean,
-        frame: WallpaperFrame? = null
+        frame: WallpaperFrame? = null,
     ): Boolean = runEditUncancellable {
         check(settingsRepository.getWallpaperMode() == WallpaperMode.LIVE)
         val wallpaper = checkNotNull(wallpapers.getWallpaperById(wallpaperId))
         val settings = settingsRepository.getScheduleSettings()
         val newFrame = frame?.takeIf { settings.liveScalingType == ScalingType.FILL && it != wallpaper.frame }
-        wallpapers.recordSelection(wallpaper.albumId, ScreenType.LIVE, wallpaperId, settings.playbackOrder, startSequenceHere, newFrame)
+        wallpapers.recordSelection(
+            wallpaper.albumId,
+            ScreenType.LIVE,
+            wallpaperId,
+            settings.playbackOrder,
+            startSequenceHere,
+            newFrame,
+        )
         if (settings.liveAlbumId == wallpaper.albumId) {
             actions.reloadLiveWallpaper()
             scheduler.resetAfterManualChange(ScreenType.LIVE, settings, WallpaperMode.LIVE)
@@ -90,7 +99,10 @@ class SettingsCoordinator @Inject constructor(
             edit(current).stoppedIfIdle(mode)
         }
         if (updated.hasSchedulingChanges(previous)) {
-            val changedIntervals = ScreenType.entries.filterTo(mutableSetOf()) { updated.intervalMinutes(it) != previous.intervalMinutes(it) }
+            val changedIntervals =
+                ScreenType.entries.filterTo(mutableSetOf()) {
+                    updated.intervalMinutes(it) != previous.intervalMinutes(it)
+                }
             scheduler.updateSchedules(updated, mode, ScheduleUpdate.Edit(changedIntervals))
         }
         if (mode == WallpaperMode.STATIC && updated.enableChanger) {
@@ -99,7 +111,11 @@ class SettingsCoordinator @Inject constructor(
     }
 
     suspend fun resetAfterManualChange(screen: ScreenType) = mutex.withLock {
-        scheduler.resetAfterManualChange(screen, settingsRepository.getScheduleSettings(), settingsRepository.getWallpaperMode())
+        scheduler.resetAfterManualChange(
+            screen,
+            settingsRepository.getScheduleSettings(),
+            settingsRepository.getWallpaperMode(),
+        )
     }
 
     suspend fun reconcileOnOpen() = runEditUncancellable {
@@ -123,13 +139,14 @@ class SettingsCoordinator @Inject constructor(
         }
     }
 
-    private suspend fun <T> runEditUncancellable(block: suspend () -> T): T =
-        mutex.withLock { withContext(NonCancellable) { block() } }
+    private suspend fun <T> runEditUncancellable(block: suspend () -> T): T = mutex.withLock {
+        withContext(NonCancellable) { block() }
+    }
 
     private suspend fun editAlbums(
         mode: WallpaperMode,
         update: ScheduleUpdate = ScheduleUpdate.Edit(),
-        edit: (ScheduleSettings) -> ScheduleSettings
+        edit: (ScheduleSettings) -> ScheduleSettings,
     ): ScheduleSettings {
         lateinit var previous: ScheduleSettings
         val settings = settingsRepository.updateScheduleSettings { current ->

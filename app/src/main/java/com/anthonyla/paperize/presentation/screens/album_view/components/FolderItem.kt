@@ -33,28 +33,27 @@ fun FolderItem(
     isSelectionMode: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     SelectableGridCard(
         isSelected = isSelected,
         isSelectionMode = isSelectionMode,
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier
+        modifier = modifier,
     ) {
         val coverUri = folder.coverUri
         if (coverUri == null) {
             Icon(
                 imageVector = Icons.Default.Folder,
                 contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize(0.5f)
-                    .align(Alignment.Center),
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
+                modifier = Modifier.fillMaxSize(0.5f).align(Alignment.Center),
+                tint =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
             )
         } else {
             AsyncImage(
@@ -62,31 +61,29 @@ fun FolderItem(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                alpha = if (isSelected) 0.7f else 1f
+                alpha = if (isSelected) 0.7f else 1f,
             )
         }
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = AppSpacing.small, vertical = AppSpacing.extraSmall),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.extraSmall),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Default.Folder,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = folder.displayName,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

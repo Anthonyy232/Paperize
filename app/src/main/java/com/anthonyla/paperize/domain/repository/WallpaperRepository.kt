@@ -23,14 +23,14 @@ interface WallpaperRepository {
         screenType: ScreenType,
         wallpaperId: String,
         order: PlaybackOrder,
-        frame: WallpaperFrame? = null
+        frame: WallpaperFrame? = null,
     )
 
     suspend fun restoreWallpaperToQueueFront(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
-        order: PlaybackOrder = PlaybackOrder.Album
+        order: PlaybackOrder = PlaybackOrder.Album,
     )
 
     suspend fun startSequenceAfter(
@@ -39,7 +39,7 @@ interface WallpaperRepository {
         wallpaperId: String,
         order: PlaybackOrder = PlaybackOrder.Album,
         frame: WallpaperFrame? = null,
-        advanceHome: Boolean = false
+        advanceHome: Boolean = false,
     )
 
     suspend fun sampleWallpaper(albumId: String, offset: Int): Wallpaper?
@@ -58,7 +58,7 @@ suspend fun WallpaperRepository.recordSelection(
     order: PlaybackOrder,
     startSequenceHere: Boolean,
     frame: WallpaperFrame? = null,
-    advanceHome: Boolean = false
+    advanceHome: Boolean = false,
 ) {
     if (startSequenceHere && order !is PlaybackOrder.Shuffled) {
         startSequenceAfter(albumId, screen, wallpaperId, order, frame, advanceHome)

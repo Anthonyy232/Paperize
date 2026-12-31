@@ -25,7 +25,13 @@ fun rememberThumbnailRequest(uri: String?, width: Int, height: Int = width, anim
     return remember(context, uri, width, height, animate) { thumbnailRequest(context, uri, width, height, animate) }
 }
 
-internal fun thumbnailRequest(context: Context, uri: String?, width: Int, height: Int, animate: Boolean = false): ImageRequest =
+internal fun thumbnailRequest(
+    context: Context,
+    uri: String?,
+    width: Int,
+    height: Int,
+    animate: Boolean = false,
+): ImageRequest =
     ImageRequest.Builder(context)
         .data(uri)
         .size(width, height)
@@ -34,14 +40,20 @@ internal fun thumbnailRequest(context: Context, uri: String?, width: Int, height
         .fetcherFactory<Uri> { data, options, _ ->
             if (data.scheme != ContentResolver.SCHEME_CONTENT) return@fetcherFactory null
             Fetcher {
-                val bitmap = suspendCancellableCoroutine<Bitmap?> { continuation ->
-                    val signal = CancellationSignal()
-                    continuation.invokeOnCancellation { signal.cancel() }
-                    val result = runCatchingCancellable {
-                        options.context.contentResolver.loadThumbnail(data.toAndroidUri(), Size(width, height), signal)
-                    }.getOrNull()
-                    continuation.resume(result) { _, value, _ -> value?.recycle() }
-                }
+                val bitmap =
+                    suspendCancellableCoroutine<Bitmap?> { continuation ->
+                        val signal = CancellationSignal()
+                        continuation.invokeOnCancellation { signal.cancel() }
+                        val result = runCatchingCancellable {
+                            options.context.contentResolver.loadThumbnail(
+                                data.toAndroidUri(),
+                                Size(width, height),
+                                signal,
+                            )
+                        }
+                            .getOrNull()
+                        continuation.resume(result) { _, value, _ -> value?.recycle() }
+                    }
                 bitmap?.let { ImageFetchResult(it.asImage(), isSampled = true, dataSource = DataSource.DISK) }
             }
         }

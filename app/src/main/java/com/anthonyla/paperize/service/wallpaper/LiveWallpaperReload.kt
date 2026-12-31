@@ -8,7 +8,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 
 @Singleton
 class LiveWallpaperReload @Inject constructor() {
-    enum class Reason { RESTORE, AUTOMATIC, MANUAL }
+    enum class Reason {
+        RESTORE,
+        AUTOMATIC,
+        MANUAL,
+    }
 
     private val _requests = MutableSharedFlow<Reason>(extraBufferCapacity = 1)
     val requests: SharedFlow<Reason> = _requests.asSharedFlow()

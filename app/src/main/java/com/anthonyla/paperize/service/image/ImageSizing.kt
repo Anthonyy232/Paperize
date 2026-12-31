@@ -8,16 +8,16 @@ internal fun calculateDecodeSize(
     sourceHeight: Int,
     targetWidth: Int,
     targetHeight: Int,
-    scaling: ScalingType
+    scaling: ScalingType,
 ): Pair<Int, Int> {
     val widthRatio = targetWidth.toFloat() / sourceWidth
     val heightRatio = targetHeight.toFloat() / sourceHeight
-    val scale = when (scaling) {
-        ScalingType.FILL -> maxOf(widthRatio, heightRatio)
-        ScalingType.FIT -> minOf(widthRatio, heightRatio)
-        ScalingType.NONE -> minOf(1f, widthRatio * 2, heightRatio * 2)
-        ScalingType.STRETCH -> return targetWidth to targetHeight
-    }
-    return (sourceWidth * scale).roundToInt().coerceAtLeast(1) to
-        (sourceHeight * scale).roundToInt().coerceAtLeast(1)
+    val scale =
+        when (scaling) {
+            ScalingType.FILL -> maxOf(widthRatio, heightRatio)
+            ScalingType.FIT -> minOf(widthRatio, heightRatio)
+            ScalingType.NONE -> minOf(1f, widthRatio * 2, heightRatio * 2)
+            ScalingType.STRETCH -> return targetWidth to targetHeight
+        }
+    return (sourceWidth * scale).roundToInt().coerceAtLeast(1) to (sourceHeight * scale).roundToInt().coerceAtLeast(1)
 }

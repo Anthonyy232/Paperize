@@ -12,7 +12,7 @@ import kotlin.math.min
 internal class GLPicture(
     bitmap: Bitmap,
     val sourceBrightness: Float,
-    val frame: WallpaperFrame = WallpaperFrame()
+    val frame: WallpaperFrame = WallpaperFrame(),
 ) {
 
     val width = bitmap.width
@@ -42,22 +42,29 @@ internal class GLPicture(
                 val bottom = 1f - ((tileY + tileHeight).toFloat() / height) * 2f
                 val top = 1f - (tileY.toFloat() / height) * 2f
 
-                val vertices = floatArrayOf(
-                    left, bottom,
-                    right, bottom,
-                    left, top,
-                    right, top
-                )
+                val vertices =
+                    floatArrayOf(
+                        left,
+                        bottom,
+                        right,
+                        bottom,
+                        left,
+                        top,
+                        right,
+                        top,
+                    )
 
                 val vertexBuffer = GLGeometry.createFloatBuffer(vertices)
 
-                val tileBitmap = if (cols == 1 && rows == 1) bitmap
+                val tileBitmap =
+                    if (cols == 1 && rows == 1) bitmap
                     else Bitmap.createBitmap(bitmap, tileX, tileY, tileWidth, tileHeight)
-                val textureId = try {
-                    loadTexture(tileBitmap)
-                } finally {
-                    if (tileBitmap !== bitmap) tileBitmap.recycle()
-                }
+                val textureId =
+                    try {
+                        loadTexture(tileBitmap)
+                    } finally {
+                        if (tileBitmap !== bitmap) tileBitmap.recycle()
+                    }
 
                 partialTiles.add(Tile(textureId, vertexBuffer))
             }
@@ -105,7 +112,7 @@ internal class GLPicture(
 
     private data class Tile(
         val textureId: Int,
-        val vertexBuffer: FloatBuffer
+        val vertexBuffer: FloatBuffer,
     )
 
     private companion object {

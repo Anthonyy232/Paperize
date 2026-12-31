@@ -25,16 +25,22 @@ class WallpaperSchedulerInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val workManager = WorkManager.getInstance(context)
     private val scheduler = WallpaperScheduler(context)
-    private val targets = mapOf(
-        ScreenType.HOME to WORK_NAME_HOME,
-        ScreenType.LOCK to WORK_NAME_LOCK,
-        ScreenType.BOTH to WORK_NAME_BOTH,
-        ScreenType.LIVE to WORK_NAME_LIVE
-    )
-    private val twoAlbums = ScheduleSettings(
-        enableChanger = true, homeEnabled = true, lockEnabled = true,
-        homeAlbumId = "a", lockAlbumId = "b", homeIntervalMinutes = 60
-    )
+    private val targets =
+        mapOf(
+            ScreenType.HOME to WORK_NAME_HOME,
+            ScreenType.LOCK to WORK_NAME_LOCK,
+            ScreenType.BOTH to WORK_NAME_BOTH,
+            ScreenType.LIVE to WORK_NAME_LIVE,
+        )
+    private val twoAlbums =
+        ScheduleSettings(
+            enableChanger = true,
+            homeEnabled = true,
+            lockEnabled = true,
+            homeAlbumId = "a",
+            lockAlbumId = "b",
+            homeIntervalMinutes = 60,
+        )
 
     private fun resetCountdown(screen: ScreenType, minutes: Int) {
         scheduler.scheduleWallpaperChange(screen, minutes, ScheduleUpdate.Edit(setOf(screen)))
@@ -53,7 +59,7 @@ class WallpaperSchedulerInstrumentedTest {
         val before = System.currentTimeMillis()
         scheduler.updateSchedules(
             twoAlbums.copy(homeAlbumId = null, separateSchedules = true, lockIntervalMinutes = 90),
-            WallpaperMode.STATIC
+            WallpaperMode.STATIC,
         )
         assertWaitsAFullInterval(awaitEnqueued(WORK_NAME_LOCK), 90, before)
     }
@@ -99,7 +105,9 @@ class WallpaperSchedulerInstrumentedTest {
         for (minutes in listOf(15, 60)) {
             val before = System.currentTimeMillis()
             scheduler.updateSchedules(
-                settings.copy(homeIntervalMinutes = minutes), WallpaperMode.STATIC, ScheduleUpdate.Edit(setOf(ScreenType.HOME))
+                settings.copy(homeIntervalMinutes = minutes),
+                WallpaperMode.STATIC,
+                ScheduleUpdate.Edit(setOf(ScreenType.HOME)),
             )
             val edited = awaitEnqueued(WORK_NAME_HOME, minimumGeneration = home.generation + 1)
             assertEquals(home.id, edited.id)
@@ -123,7 +131,7 @@ class WallpaperSchedulerInstrumentedTest {
         scheduler.resetAfterManualChange(
             ScreenType.HOME,
             twoAlbums.copy(separateSchedules = true, lockIntervalMinutes = 90),
-            WallpaperMode.STATIC
+            WallpaperMode.STATIC,
         )
 
         val newHome = awaitEnqueued(WORK_NAME_HOME, minimumGeneration = home.generation + 1)
@@ -141,11 +149,17 @@ class WallpaperSchedulerInstrumentedTest {
         val home = awaitEnqueued(WORK_NAME_HOME)
         val lock = awaitEnqueued(WORK_NAME_LOCK)
 
-        val settings = ScheduleSettings(
-            enableChanger = true, homeEnabled = true, lockEnabled = true,
-            homeAlbumId = "home", lockAlbumId = "lock", separateSchedules = true,
-            homeIntervalMinutes = 15, lockIntervalMinutes = 15
-        )
+        val settings =
+            ScheduleSettings(
+                enableChanger = true,
+                homeEnabled = true,
+                lockEnabled = true,
+                homeAlbumId = "home",
+                lockAlbumId = "lock",
+                separateSchedules = true,
+                homeIntervalMinutes = 15,
+                lockIntervalMinutes = 15,
+            )
         scheduler.updateSchedules(settings, WallpaperMode.STATIC, ScheduleUpdate.Resume)
         awaitEnqueued(WORK_NAME_REFRESH)
         for ((name, previous) in listOf(WORK_NAME_HOME to home, WORK_NAME_LOCK to lock)) {
@@ -155,12 +169,20 @@ class WallpaperSchedulerInstrumentedTest {
             assertEquals(previous.nextScheduleTimeMillis, kept.nextScheduleTimeMillis)
         }
 
-        scheduler.updateSchedules(settings.copy(homeIntervalMinutes = 60, lockAlbumId = "home", separateSchedules = false), WallpaperMode.STATIC, ScheduleUpdate.Resume)
+        scheduler.updateSchedules(
+            settings.copy(homeIntervalMinutes = 60, lockAlbumId = "home", separateSchedules = false),
+            WallpaperMode.STATIC,
+            ScheduleUpdate.Resume,
+        )
         awaitEnqueued(WORK_NAME_BOTH)
         awaitCancelled(WORK_NAME_HOME)
         awaitCancelled(WORK_NAME_LOCK)
 
-        scheduler.updateSchedules(settings.copy(homeIntervalMinutes = 30, lockIntervalMinutes = 45), WallpaperMode.STATIC, ScheduleUpdate.Resume)
+        scheduler.updateSchedules(
+            settings.copy(homeIntervalMinutes = 30, lockIntervalMinutes = 45),
+            WallpaperMode.STATIC,
+            ScheduleUpdate.Resume,
+        )
         val newHome = awaitEnqueued(WORK_NAME_HOME)
         val newLock = awaitEnqueued(WORK_NAME_LOCK)
         awaitCancelled(WORK_NAME_BOTH)
@@ -186,25 +208,27 @@ class WallpaperSchedulerInstrumentedTest {
         assertTrue(info.nextScheduleTimeMillis in enqueuedAfter + interval..System.currentTimeMillis() + interval)
     }
 
-    private suspend fun awaitCancelled(name: String) = withTimeout(10_000) {
-        workManager.getWorkInfosForUniqueWorkFlow(name).first { infos ->
-            infos.isNotEmpty() && infos.all { it.state == WorkInfo.State.CANCELLED }
+    private suspend fun awaitCancelled(name: String) =
+        withTimeout(10_000) {
+            workManager.getWorkInfosForUniqueWorkFlow(name).first { infos ->
+                infos.isNotEmpty() && infos.all { it.state == WorkInfo.State.CANCELLED }
+            }
         }
-    }
 
     private suspend fun awaitEnqueued(
         name: String,
-        minimumGeneration: Int = 0
+        minimumGeneration: Int = 0,
     ): WorkInfo =
         withTimeout(10_000) {
-            workManager.getWorkInfosForUniqueWorkFlow(name).first { infos ->
-                infos.any {
-                    it.state == WorkInfo.State.ENQUEUED &&
-                        it.generation >= minimumGeneration
+            workManager
+                .getWorkInfosForUniqueWorkFlow(name)
+                .first { infos ->
+                    infos.any {
+                        it.state == WorkInfo.State.ENQUEUED && it.generation >= minimumGeneration
+                    }
                 }
-            }.single {
-                it.state == WorkInfo.State.ENQUEUED &&
-                    it.generation >= minimumGeneration
-            }
+                .single {
+                    it.state == WorkInfo.State.ENQUEUED && it.generation >= minimumGeneration
+                }
         }
 }

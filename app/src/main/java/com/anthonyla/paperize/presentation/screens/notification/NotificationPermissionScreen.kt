@@ -22,16 +22,13 @@ import com.anthonyla.paperize.presentation.common.components.OnboardingLayout
 import com.anthonyla.paperize.presentation.common.theme.AppIconSizes
 
 @Composable
-fun NotificationPermissionScreen(
-    onContinue: () -> Unit
-) {
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            onContinue()
+fun NotificationPermissionScreen(onContinue: () -> Unit) {
+    val permissionLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                onContinue()
+            }
         }
-    }
 
     OnboardingLayout(
         title = stringResource(R.string.notification_permission_title),
@@ -40,7 +37,7 @@ fun NotificationPermissionScreen(
                 imageVector = Icons.Default.Notifications,
                 contentDescription = null,
                 modifier = Modifier.size(AppIconSizes.huge),
-                tint = MaterialTheme.colorScheme.primary
+                tint = MaterialTheme.colorScheme.primary,
             )
         },
         content = {
@@ -48,7 +45,7 @@ fun NotificationPermissionScreen(
                 text = stringResource(R.string.notification_permission_description),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
         actions = {
@@ -58,12 +55,12 @@ fun NotificationPermissionScreen(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                }
+                },
             )
 
             TextButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
                 Text(text = stringResource(R.string.skip))
             }
-        }
+        },
     )
 }

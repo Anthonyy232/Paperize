@@ -18,7 +18,8 @@ import org.junit.Test
 class PaperizeRenderControllerTest {
     private val uploads = mutableListOf<Pair<ImageLoader, Boolean>>()
 
-    @Test fun `reload during selection discards the stale loader and selects again`() = runTest {
+    @Test
+    fun `reload during selection discards the stale loader and selects again`() = runTest {
         val first = CompletableDeferred<ImageLoader>()
         val stale = mockk<ContentUriImageLoader>(relaxUnitFun = true)
         val current = mockk<ContentUriImageLoader>()
@@ -37,7 +38,8 @@ class PaperizeRenderControllerTest {
         verify(exactly = 1) { stale.releasePendingFile() }
     }
 
-    @Test fun `reloads requested while hidden select once when visible`() = runTest {
+    @Test
+    fun `reloads requested while hidden select once when visible`() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         var selections = 0
         val controller = createController {
@@ -55,7 +57,8 @@ class PaperizeRenderControllerTest {
         assertEquals(1, selections)
     }
 
-    @Test fun `selection with nothing readable is retried until it succeeds`() = runTest {
+    @Test
+    fun `selection with nothing readable is retried until it succeeds`() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         var selections = 0
         val controller = createController {
@@ -77,7 +80,8 @@ class PaperizeRenderControllerTest {
         assertEquals(3, selections)
     }
 
-    @Test fun `failed selection is retried`() = runTest {
+    @Test
+    fun `failed selection is retried`() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         var selections = 0
         val controller = createController {
@@ -89,7 +93,8 @@ class PaperizeRenderControllerTest {
         assertEquals(listOf(loader to false), uploads)
     }
 
-    @Test fun `retry while hidden waits until visible`() = runTest {
+    @Test
+    fun `retry while hidden waits until visible`() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         var selections = 0
         val controller = createController {
@@ -107,7 +112,8 @@ class PaperizeRenderControllerTest {
         assertEquals(listOf(loader to false), uploads)
     }
 
-    @Test fun `corrupt files retry with backoff and stop at the load budget`() = runTest {
+    @Test
+    fun `corrupt files retry with backoff and stop at the load budget`() = runTest {
         val controller = createController { mockk<ContentUriImageLoader>() }
         controller.visible = true
         controller.reload(Reason.MANUAL)
@@ -123,7 +129,8 @@ class PaperizeRenderControllerTest {
         assertEquals(MAX_WALLPAPER_LOAD_RETRIES, uploads.size)
     }
 
-    @Test fun `new selection supersedes failed decodes and empty loaders never retry`() = runTest {
+    @Test
+    fun `new selection supersedes failed decodes and empty loaders never retry`() = runTest {
         val first = mockk<ContentUriImageLoader>()
         val controller = createController { if (uploads.isEmpty()) first else EmptyImageLoader }
         controller.visible = true
@@ -138,7 +145,8 @@ class PaperizeRenderControllerTest {
         assertEquals(listOf(first, EmptyImageLoader), uploads.map { it.first })
     }
 
-    @Test fun `pause drops hidden automatic advances but keeps manual actions`() = runTest {
+    @Test
+    fun `pause drops hidden automatic advances but keeps manual actions`() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         val calls = mutableListOf<Reason>()
         val controller = createController {
@@ -155,7 +163,8 @@ class PaperizeRenderControllerTest {
         assertEquals(listOf(Reason.MANUAL), calls)
     }
 
-    @Test fun `pause cancels automatic decode and ignores its result`() = runTest {
+    @Test
+    fun `pause cancels automatic decode and ignores its result`() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         val controller = createController { loader }
         controller.visible = true
@@ -169,7 +178,8 @@ class PaperizeRenderControllerTest {
         assertTrue(applied.isEmpty())
     }
 
-    @Test fun hiddenEngineAdvancesInsteadOfRestoringUnlessPaused() = runTest {
+    @Test
+    fun hiddenEngineAdvancesInsteadOfRestoringUnlessPaused() = runTest {
         for (pause in listOf(false, true)) {
             val calls = mutableListOf<Reason>()
             val controller = createController {
@@ -185,7 +195,8 @@ class PaperizeRenderControllerTest {
         }
     }
 
-    @Test fun pauseAfterScheduledChangeInterruptedTheInitialDecodeRestartsRestoration() = runTest {
+    @Test
+    fun pauseAfterScheduledChangeInterruptedTheInitialDecodeRestartsRestoration() = runTest {
         val calls = mutableListOf<Reason>()
         val controller = createController {
             calls += it
@@ -204,7 +215,8 @@ class PaperizeRenderControllerTest {
         assertEquals(listOf("2"), applied)
     }
 
-    @Test fun pauseDuringScreenOffDecodeRestoresWhenVisible() = runTest {
+    @Test
+    fun pauseDuringScreenOffDecodeRestoresWhenVisible() = runTest {
         val calls = mutableListOf<Reason>()
         val controller = createController {
             calls += it
@@ -220,18 +232,20 @@ class PaperizeRenderControllerTest {
         assertEquals(listOf("0"), restored)
     }
 
-    @Test fun pauseAfterFailedScreenOffAdvanceRestoresTheSavedImageBeforeTryingSamples() = runTest {
+    @Test
+    fun pauseAfterFailedScreenOffAdvanceRestoresTheSavedImageBeforeTryingSamples() = runTest {
         val calls = mutableListOf<Pair<Reason, Int?>>()
         val loader = mockk<ContentUriImageLoader>()
-        val controller = PaperizeRenderController(
-            queueWallpaper = { _, _ -> },
-            controllerScope = backgroundScope,
-            openWallpaper = { reason, index ->
-                calls += reason to index
-                LiveSelection(loader)
-            },
-            cancelPending = {}
-        )
+        val controller =
+            PaperizeRenderController(
+                queueWallpaper = { _, _ -> },
+                controllerScope = backgroundScope,
+                openWallpaper = { reason, index ->
+                    calls += reason to index
+                    LiveSelection(loader)
+                },
+                cancelPending = {},
+            )
         controller.rotationEnabled = true
         controller.reload(Reason.RESTORE)
         controller.reload(Reason.AUTOMATIC, skipCrossfade = true)
@@ -243,7 +257,8 @@ class PaperizeRenderControllerTest {
         assertEquals(listOf(Reason.AUTOMATIC to null, Reason.RESTORE to null), calls)
     }
 
-    @Test fun pausingCancelsAutomaticRetryAfterFailedRestoreEvenWhenResumedImmediately() = runTest {
+    @Test
+    fun pausingCancelsAutomaticRetryAfterFailedRestoreEvenWhenResumedImmediately() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         val controller = createController { loader }
         controller.visible = true
@@ -256,7 +271,8 @@ class PaperizeRenderControllerTest {
         assertEquals(1, uploads.size)
     }
 
-    @Test fun failedAutomaticLoaderIsRetiredBeforePause() = runTest {
+    @Test
+    fun failedAutomaticLoaderIsRetiredBeforePause() = runTest {
         val loader = mockk<ContentUriImageLoader>()
         val controller = createController { loader }
         controller.visible = true
@@ -270,7 +286,8 @@ class PaperizeRenderControllerTest {
         assertTrue(applied.isEmpty())
     }
 
-    @Test fun `only the latest successful upload becomes current once`() = runTest {
+    @Test
+    fun `only the latest successful upload becomes current once`() = runTest {
         val first = mockk<ContentUriImageLoader>()
         val second = mockk<ContentUriImageLoader>()
         val controller = createController { if (uploads.isEmpty()) first else second }
@@ -293,11 +310,15 @@ class PaperizeRenderControllerTest {
 
     private fun TestScope.createController(open: suspend (Reason) -> ImageLoader?) =
         PaperizeRenderController(
-            { loader, skip -> uploads.add(loader to skip) }, backgroundScope,
-            openWallpaper = { reason, _ ->
-                val id = uploads.size.toString()
-                open(reason)?.let { LiveSelection(it, applied = { applied.add(id) }, restore = { restored.add(id) }) }
-            },
-            cancelPending = { cancelled.add(it) }
-        ).apply { rotationEnabled = true }
+                { loader, skip -> uploads.add(loader to skip) },
+                backgroundScope,
+                openWallpaper = { reason, _ ->
+                    val id = uploads.size.toString()
+                    open(reason)?.let {
+                        LiveSelection(it, applied = { applied.add(id) }, restore = { restored.add(id) })
+                    }
+                },
+                cancelPending = { cancelled.add(it) },
+            )
+            .apply { rotationEnabled = true }
 }

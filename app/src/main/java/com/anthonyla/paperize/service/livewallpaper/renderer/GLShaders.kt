@@ -6,7 +6,8 @@ import com.anthonyla.paperize.service.image.BT709_RED
 
 object GLShaders {
 
-    const val VERTEX_SHADER = """
+    const val VERTEX_SHADER =
+        """
         uniform mat4 u_mvpMatrix;
         attribute vec4 a_position;
         attribute vec2 a_texCoord;
@@ -20,7 +21,8 @@ object GLShaders {
         }
     """
 
-    const val COPY_FRAGMENT_SHADER = """
+    const val COPY_FRAGMENT_SHADER =
+        """
         precision mediump float;
         uniform sampler2D u_texture;
         varying vec2 v_texCoord;
@@ -30,7 +32,8 @@ object GLShaders {
         }
     """
 
-    const val BLUR_FRAGMENT_SHADER = """
+    const val BLUR_FRAGMENT_SHADER =
+        """
         precision mediump float;
         uniform sampler2D u_texture;
         uniform vec2 u_resolution;
@@ -64,7 +67,8 @@ object GLShaders {
         }
     """
 
-    const val EFFECTS_FRAGMENT_SHADER = """
+    const val EFFECTS_FRAGMENT_SHADER =
+        """
         precision mediump float;
         uniform sampler2D u_texture;
         uniform float u_alpha;

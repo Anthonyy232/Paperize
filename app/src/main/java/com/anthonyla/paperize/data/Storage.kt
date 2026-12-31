@@ -10,6 +10,7 @@ private const val STORAGE_NAME = "paperize_v5"
 internal const val DATABASE_NAME = "$STORAGE_NAME.db"
 internal val Context.settingsStore by preferencesDataStore(name = STORAGE_NAME)
 
-internal suspend fun Context.hasPaperize4Settings(): Boolean = withContext(Dispatchers.IO) {
-    preferencesDataStoreFile("paperize_preferences").isFile
-}
+internal suspend fun Context.hasPaperize4Settings(): Boolean =
+    withContext(Dispatchers.IO) {
+        preferencesDataStoreFile("paperize_preferences").isFile
+    }

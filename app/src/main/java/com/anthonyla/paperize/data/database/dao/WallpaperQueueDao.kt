@@ -11,20 +11,23 @@ import com.anthonyla.paperize.data.database.entities.QueuePolicy
 import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
 
-private const val QUEUE_ITEMS = """
+private const val QUEUE_ITEMS =
+    """
     SELECT wallpaperId, queuePosition FROM wallpaper_queue WHERE albumId = :albumId AND screenType = :screenType
     UNION ALL
     SELECT wallpaperId, queuePosition FROM wallpaper_queue
     WHERE albumId = :albumId AND screenType = 'BOTH' AND :screenType IN ('HOME', 'LOCK')
 """
 
-internal const val NEXT_QUEUED_WALLPAPER = """
+internal const val NEXT_QUEUED_WALLPAPER =
+    """
     SELECT * FROM wallpapers WHERE id = (
         SELECT wallpaperId FROM ($QUEUE_ITEMS ORDER BY queuePosition LIMIT 1)
     )
 """
 
-private const val ORDERED_TAIL = """
+private const val ORDERED_TAIL =
+    """
     SELECT * FROM wallpapers WHERE albumId = :albumId AND (displayOrder, id) > (
         SELECT displayOrder, wallpaperId FROM ordered_queue WHERE albumId = :albumId AND screenType = :screenType
     ) AND NOT EXISTS (
@@ -38,19 +41,20 @@ interface WallpaperQueueDao {
     @Query("SELECT policy FROM queue_policy WHERE albumId = :albumId AND screenType = :screenType")
     suspend fun policy(albumId: String, screenType: ScreenType): String?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun savePolicy(policy: QueuePolicy)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun savePolicy(policy: QueuePolicy)
 
     @Query(NEXT_QUEUED_WALLPAPER)
     suspend fun getNextWallpaperInQueue(albumId: String, screenType: ScreenType): WallpaperEntity?
 
-    @Query("""
+    @Query(
+        """
         SELECT wallpaperId FROM (
             $QUEUE_ITEMS
             UNION ALL
             SELECT id, displayOrder FROM ($ORDERED_TAIL)
         ) ORDER BY queuePosition, wallpaperId
-    """)
+    """
+    )
     suspend fun getQueuedWallpaperIds(albumId: String, screenType: ScreenType): List<String>
 
     @Query("$ORDERED_TAIL ORDER BY displayOrder, id LIMIT 1")
@@ -59,21 +63,24 @@ interface WallpaperQueueDao {
     @Query("SELECT * FROM wallpapers WHERE albumId = :albumId ORDER BY displayOrder, id LIMIT 1 OFFSET :offset")
     suspend fun getWallpaperAt(albumId: String, offset: Int = 0): WallpaperEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun startOrderedQueue(position: OrderedQueuePosition)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun startOrderedQueue(position: OrderedQueuePosition)
 
-    @Query("""
+    @Query(
+        """
         UPDATE ordered_queue SET displayOrder = :displayOrder, wallpaperId = :wallpaperId
         WHERE albumId = :albumId AND screenType = :screenType
-    """)
+    """
+    )
     suspend fun advanceOrderedQueue(albumId: String, screenType: ScreenType, displayOrder: Int, wallpaperId: String)
 
-    @Query("""
+    @Query(
+        """
         INSERT OR IGNORE INTO ordered_queue_skip (albumId, screenType, wallpaperId)
         SELECT o.albumId, o.screenType, w.id FROM ordered_queue o JOIN wallpapers w ON w.albumId = o.albumId
         WHERE o.albumId = :albumId AND o.screenType = :screenType AND w.id = :wallpaperId
           AND (w.displayOrder, w.id) > (o.displayOrder, o.wallpaperId)
-    """)
+    """
+    )
     suspend fun skipInOrderedQueue(albumId: String, screenType: ScreenType, wallpaperId: String)
 
     @Query("DELETE FROM ordered_queue WHERE albumId = :albumId AND screenType = :screenType")
@@ -82,14 +89,17 @@ interface WallpaperQueueDao {
     @Query("UPDATE wallpaper_queue SET screenType = 'BOTH' WHERE albumId = :albumId AND screenType = :screenType")
     suspend fun sharePendingQueue(albumId: String, screenType: ScreenType)
 
-    @Query("""
+    @Query(
+        """
         INSERT INTO wallpaper_queue (albumId, wallpaperId, screenType, queuePosition)
         SELECT :albumId, id, :screenType, ROW_NUMBER() OVER (ORDER BY RANDOM()) - 1
         FROM wallpapers WHERE albumId = :albumId
-    """)
+    """
+    )
     suspend fun fillShuffledQueue(albumId: String, screenType: ScreenType)
 
-    @Query("""
+    @Query(
+        """
         INSERT INTO wallpaper_queue (albumId, wallpaperId, screenType, queuePosition)
         SELECT :albumId, w.id, :screenType, ROW_NUMBER() OVER (ORDER BY RANDOM()) + (
             SELECT MAX(queuePosition) FROM wallpaper_queue WHERE albumId = :albumId AND screenType = 'BOTH'
@@ -99,23 +109,27 @@ interface WallpaperQueueDao {
             SELECT 1 FROM wallpaper_queue q INDEXED BY index_wallpaper_queue_wallpaperId
             WHERE q.wallpaperId = w.id AND q.albumId = w.albumId AND q.screenType = 'BOTH'
         )
-    """)
+    """
+    )
     suspend fun appendShuffledRemainder(albumId: String, screenType: ScreenType)
 
-    @Insert
-    suspend fun insertQueueItem(item: WallpaperQueueEntity)
+    @Insert suspend fun insertQueueItem(item: WallpaperQueueEntity)
 
-    @Query("""
+    @Query(
+        """
         DELETE FROM wallpaper_queue INDEXED BY index_wallpaper_queue_wallpaperId
         WHERE albumId = :albumId AND screenType = :screenType
         AND wallpaperId = :wallpaperId
-    """)
+    """
+    )
     suspend fun deleteQueueItem(albumId: String, screenType: ScreenType, wallpaperId: String): Int
 
-    @Query("""
+    @Query(
+        """
         UPDATE wallpaper_queue INDEXED BY index_wallpaper_queue_wallpaperId SET screenType = :remaining
         WHERE albumId = :albumId AND screenType = 'BOTH' AND wallpaperId = :wallpaperId
-    """)
+    """
+    )
     suspend fun keepSharedItemFor(albumId: String, remaining: ScreenType, wallpaperId: String)
 
     @Transaction
@@ -132,7 +146,7 @@ interface WallpaperQueueDao {
     suspend fun restoreQueueItem(
         albumId: String,
         screenType: ScreenType,
-        wallpaperId: String
+        wallpaperId: String,
     ) {
         removeQueueItem(albumId, screenType, wallpaperId)
         skipInOrderedQueue(albumId, screenType, wallpaperId)
@@ -142,7 +156,7 @@ interface WallpaperQueueDao {
                 albumId = albumId,
                 wallpaperId = wallpaperId,
                 screenType = screenType,
-                queuePosition = firstPosition - 1
+                queuePosition = firstPosition - 1,
             )
         )
     }
@@ -156,14 +170,11 @@ interface WallpaperQueueDao {
     @Query("DELETE FROM queue_policy WHERE albumId = :albumId AND screenType = :screenType")
     suspend fun clearPolicy(albumId: String, screenType: ScreenType)
 
-    @Query("DELETE FROM queue_policy WHERE albumId = :albumId")
-    suspend fun clearAlbumPolicies(albumId: String)
+    @Query("DELETE FROM queue_policy WHERE albumId = :albumId") suspend fun clearAlbumPolicies(albumId: String)
 
-    @Query("DELETE FROM wallpaper_queue WHERE albumId = :albumId")
-    suspend fun clearAlbumItems(albumId: String)
+    @Query("DELETE FROM wallpaper_queue WHERE albumId = :albumId") suspend fun clearAlbumItems(albumId: String)
 
-    @Query("DELETE FROM ordered_queue WHERE albumId = :albumId")
-    suspend fun clearAlbumPositions(albumId: String)
+    @Query("DELETE FROM ordered_queue WHERE albumId = :albumId") suspend fun clearAlbumPositions(albumId: String)
 
     @Transaction
     suspend fun clearAlbumQueues(albumId: String) {
@@ -172,14 +183,11 @@ interface WallpaperQueueDao {
         clearAlbumPolicies(albumId)
     }
 
-    @Query("DELETE FROM queue_policy")
-    suspend fun clearPolicies()
+    @Query("DELETE FROM queue_policy") suspend fun clearPolicies()
 
-    @Query("DELETE FROM wallpaper_queue")
-    suspend fun clearAllItems()
+    @Query("DELETE FROM wallpaper_queue") suspend fun clearAllItems()
 
-    @Query("DELETE FROM ordered_queue")
-    suspend fun clearAllPositions()
+    @Query("DELETE FROM ordered_queue") suspend fun clearAllPositions()
 
     @Transaction
     suspend fun clearAllQueues() {
@@ -190,8 +198,9 @@ interface WallpaperQueueDao {
 }
 
 internal val ScreenType.otherScreen: ScreenType?
-    get() = when (this) {
-        ScreenType.HOME -> ScreenType.LOCK
-        ScreenType.LOCK -> ScreenType.HOME
-        else -> null
-    }
+    get() =
+        when (this) {
+            ScreenType.HOME -> ScreenType.LOCK
+            ScreenType.LOCK -> ScreenType.HOME
+            else -> null
+        }

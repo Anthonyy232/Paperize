@@ -7,5 +7,5 @@ data class Folder(
     val uri: String,
     val coverUri: String?,
     val wallpapers: List<Wallpaper> = emptyList(),
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
 )

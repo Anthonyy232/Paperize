@@ -31,17 +31,17 @@ internal fun SettingSwitchWithSlider(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     percentage: Int,
-    onPercentageChange: (Int) -> Unit
+    onPercentageChange: (Int) -> Unit,
 ) {
     SettingsRow(
         contentModifier = Modifier.animateContentSize(),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.small),
     ) {
         SettingSwitchRow(
             title = stringResource(title),
             description = if (checked) null else stringResource(description),
             checked = checked,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = onCheckedChange,
         )
         if (checked) {
             PercentageSlider(label = description, value = percentage, onValueChange = onPercentageChange)
@@ -55,25 +55,25 @@ internal fun ScreenEffectControl(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     value: Int,
-    onValueChange: (Int) -> Unit
+    onValueChange: (Int) -> Unit,
 ) {
     val slider = rememberEffectSliderState(value)
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(label),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             if (checked) Percentage(slider.value)
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange
+                onCheckedChange = onCheckedChange,
             )
         }
         if (checked) EffectSlider(slider, onValueChange)
@@ -84,19 +84,19 @@ internal fun ScreenEffectControl(
 private fun PercentageSlider(
     @StringRes label: Int,
     value: Int,
-    onValueChange: (Int) -> Unit
+    onValueChange: (Int) -> Unit,
 ) {
     val slider = rememberEffectSliderState(value)
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium),
         ) {
             Text(
                 text = stringResource(label),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             Percentage(slider.value)
         }
@@ -109,24 +109,25 @@ private fun Percentage(value: Float) {
     Text(
         text = "${value.roundToInt()}%",
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary
+        color = MaterialTheme.colorScheme.primary,
     )
 }
 
 @Composable
-private fun rememberEffectSliderState(value: Int) = remember(value) {
-    SliderState(
-        value.toFloat(),
-        SLIDER_EFFECT_STEPS,
-        EFFECT_PERCENTAGES.first.toFloat()..EFFECT_PERCENTAGES.last.toFloat()
-    )
-}
+private fun rememberEffectSliderState(value: Int) =
+    remember(value) {
+        SliderState(
+            value.toFloat(),
+            SLIDER_EFFECT_STEPS,
+            EFFECT_PERCENTAGES.first.toFloat()..EFFECT_PERCENTAGES.last.toFloat(),
+        )
+    }
 
 @Composable
 private fun EffectSlider(state: SliderState, onValueChange: (Int) -> Unit) {
     Slider(
         state = state,
         onValueChange = { state.value = it },
-        onValueChangeFinished = { onValueChange(state.value.roundToInt()) }
+        onValueChangeFinished = { onValueChange(state.value.roundToInt()) },
     )
 }

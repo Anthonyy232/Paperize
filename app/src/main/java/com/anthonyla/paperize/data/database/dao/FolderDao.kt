@@ -11,18 +11,16 @@ import kotlinx.coroutines.flow.Flow
 data class FolderWithCounts(
     @Embedded val folder: FolderSummary,
     val wallpaperCount: Int,
-    val removedCount: Int
+    val removedCount: Int,
 )
 
 data class FolderLocation(val id: String, val uri: String)
 
 @Dao
 interface FolderDao {
-    @Query("SELECT * FROM folders")
-    suspend fun getAllFolders(): List<FolderSummary>
+    @Query("SELECT * FROM folders") suspend fun getAllFolders(): List<FolderSummary>
 
-    @Query("SELECT uri FROM folders")
-    suspend fun getFolderUris(): List<String>
+    @Query("SELECT uri FROM folders") suspend fun getFolderUris(): List<String>
 
     @Query("SELECT id, uri FROM folders WHERE albumId = :albumId")
     suspend fun getFolderLocations(albumId: String): List<FolderLocation>
@@ -30,21 +28,22 @@ interface FolderDao {
     @Query("DELETE FROM folders WHERE albumId = :albumId AND id IN (:folderIds)")
     suspend fun deleteAlbumFolders(albumId: String, folderIds: List<String>): Int
 
-    @Query("""
+    @Query(
+        """
         SELECT f.*,
             (SELECT COUNT(*) FROM wallpapers WHERE folderId = :folderId) AS wallpaperCount,
             (SELECT COUNT(*) FROM excluded_wallpapers WHERE folderId = :folderId) AS removedCount
         FROM folders f WHERE f.id = :folderId
-    """)
+    """
+    )
     fun getFolderWithCounts(folderId: String): Flow<FolderWithCounts?>
 
-    @Query("SELECT * FROM folders WHERE id = :folderId")
-    suspend fun getFolderById(folderId: String): FolderSummary?
+    @Query("SELECT * FROM folders WHERE id = :folderId") suspend fun getFolderById(folderId: String): FolderSummary?
 
-    @Insert
-    suspend fun insertFolder(folder: FolderEntity)
+    @Insert suspend fun insertFolder(folder: FolderEntity)
 
-    @Query("""
+    @Query(
+        """
         UPDATE folders SET coverUri = (
             SELECT uri FROM wallpapers WHERE folderId = folders.id ORDER BY displayOrder, id LIMIT 1
         ) WHERE albumId = :albumId
@@ -55,6 +54,7 @@ interface FolderDao {
                 WHERE uri = folders.coverUri AND folderId = folders.id
             )
         )
-    """)
+    """
+    )
     suspend fun refreshFolderCovers(albumId: String, reorderedFolderId: String? = null)
 }

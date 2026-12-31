@@ -48,34 +48,39 @@ class NavigationInstrumentedTest {
     private lateinit var nav: NavHostController
 
     // the host must be a Hilt activity
-    private fun withGraph(block: () -> Unit) = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-        scenario.onActivity {
-            it.setContent {
-                key(savedState) {
-                    val controller = rememberNavController()
-                    nav = remember(controller) { controller.apply { savedState?.let(::restoreState) } }
-                    PaperizeTheme(darkMode = DarkMode.FOLLOW_SYSTEM, dynamicTheming = false) {
-                        NavigationGraph(
-                            firstLaunch = firstLaunch,
-                            animate = animate,
-                            onFirstLaunchComplete = { firstLaunch = false },
-                            navController = nav
-                        )
+    private fun withGraph(block: () -> Unit) =
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                it.setContent {
+                    key(savedState) {
+                        val controller = rememberNavController()
+                        nav = remember(controller) { controller.apply { savedState?.let(::restoreState) } }
+                        PaperizeTheme(darkMode = DarkMode.FOLLOW_SYSTEM, dynamicTheming = false) {
+                            NavigationGraph(
+                                firstLaunch = firstLaunch,
+                                animate = animate,
+                                onFirstLaunchComplete = { firstLaunch = false },
+                                navController = nav,
+                            )
+                        }
                     }
                 }
             }
+            block()
         }
-        block()
-    }
 
-    @Test fun updatesShowOnceAndSettingsCanReopenTheNotes() = runBlocking {
+    @Test
+    fun updatesShowOnceAndSettingsCanReopenTheNotes() = runBlocking {
         val title = hasText(context.getString(R.string.whats_new_title, BuildConfig.VERSION_NAME))
         val dismiss = hasText(context.getString(R.string.got_it))
         val lastSeen = intPreferencesKey("last_seen_version")
-        withRawStore(context, {
-            this[booleanPreferencesKey("first_launch")] = false
-            this[lastSeen] = BuildConfig.VERSION_CODE - 1
-        }) {
+        withRawStore(
+            context,
+            {
+                this[booleanPreferencesKey("first_launch")] = false
+                this[lastSeen] = BuildConfig.VERSION_CODE - 1
+            },
+        ) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 compose.waitUntil(10_000) { compose.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
                 compose.onNode(dismiss).performScrollTo().performClick()
@@ -104,7 +109,8 @@ class NavigationInstrumentedTest {
         compose.onNode(skip).performClick()
     }
 
-    @Test fun onlyFirstLaunchReplacesTheBackStack() = withGraph {
+    @Test
+    fun onlyFirstLaunchReplacesTheBackStack() = withGraph {
         val homeEntries = mutableSetOf<String>()
         compose.runOnIdle {
             nav.addOnDestinationChangedListener { controller, destination, _ ->
@@ -133,7 +139,8 @@ class NavigationInstrumentedTest {
         }
     }
 
-    @Test fun onboardingRestoredAfterItFinishedStillOpensHome() = withGraph {
+    @Test
+    fun onboardingRestoredAfterItFinishedStillOpensHome() = withGraph {
         openNotificationStep()
         compose.runOnIdle {
             firstLaunch = false

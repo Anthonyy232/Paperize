@@ -86,13 +86,14 @@ import net.engawapg.lib.zoomable.zoomable
 @Composable
 fun WallpaperViewScreen(
     onNavigateBack: () -> Unit,
-    viewModel: WallpaperViewViewModel = hiltViewModel()
+    viewModel: WallpaperViewViewModel = hiltViewModel(),
 ) {
     val zoomState = rememberZoomState()
     var applyMode by rememberSaveable { mutableStateOf<WallpaperMode?>(null) }
-    var imageState by remember(viewModel.wallpaperUri) {
-        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
-    }
+    var imageState by
+        remember(viewModel.wallpaperUri) {
+            mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+        }
     val unavailable = imageState is AsyncImagePainter.State.Error
 
     LightBarIconsWhileResumed(themeColors = MaterialTheme.colorScheme)
@@ -101,19 +102,20 @@ fun WallpaperViewScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White,
+                        actionIconContentColor = Color.White,
+                    ),
                 title = {
                     if (zoomState.scale <= 1.01f) {
                         Text(
                             text = viewModel.wallpaperName,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
@@ -121,10 +123,13 @@ fun WallpaperViewScreen(
                     val context = LocalContext.current
                     val name = viewModel.wallpaperName
                     if (name.isNotBlank()) {
-                        IconButton(onClick = {
-                            context.getSystemService(ClipboardManager::class.java)
-                                .setPrimaryClip(ClipData.newPlainText(null, name))
-                        }) {
+                        IconButton(
+                            onClick = {
+                                context
+                                    .getSystemService(ClipboardManager::class.java)
+                                    .setPrimaryClip(ClipData.newPlainText(null, name))
+                            }
+                        ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = stringResource(android.R.string.copy))
                         }
                     }
@@ -132,50 +137,44 @@ fun WallpaperViewScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier
-                            .padding(AppSpacing.large)
-                            .requiredSize(24.dp)
+                        modifier = Modifier.padding(AppSpacing.large).requiredSize(24.dp),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
-                }
+                },
             )
         },
         bottomBar = bar@{
-            if (!viewModel.showApply) return@bar
-            val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
-            BottomAppBar(
-                containerColor = Color.Transparent,
-                contentColor = Color.White,
-                actions = {
-                    if (wallpaperMode != null) {
-                        Button(
-                            onClick = { applyMode = wallpaperMode },
-                            enabled = !unavailable,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = AppSpacing.large)
-                        ) {
-                            Text(stringResource(R.string.set_wallpaper))
+                if (!viewModel.showApply) return@bar
+                val wallpaperMode by viewModel.wallpaperMode.collectAsStateWithLifecycle()
+                BottomAppBar(
+                    containerColor = Color.Transparent,
+                    contentColor = Color.White,
+                    actions = {
+                        if (wallpaperMode != null) {
+                            Button(
+                                onClick = { applyMode = wallpaperMode },
+                                enabled = !unavailable,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.large),
+                            ) {
+                                Text(stringResource(R.string.set_wallpaper))
+                            }
                         }
-                    }
-                }
-            )
-        }
+                    },
+                )
+            },
     ) { padding ->
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.scrim
+            color = MaterialTheme.colorScheme.scrim,
         ) {
             Column(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .padding(padding)
-                    .zoomable(zoomState)
+                modifier = Modifier.padding(padding).zoomable(zoomState),
             ) {
                 if (unavailable) {
                     Text(stringResource(R.string.wallpaper_not_found), color = Color.White)
@@ -185,7 +184,7 @@ fun WallpaperViewScreen(
                         onState = { imageState = it },
                         contentDescription = viewModel.wallpaperName,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
@@ -203,7 +202,7 @@ fun WallpaperViewScreen(
             applyTo = viewModel::applyTo,
             applyLive = viewModel::applyLive,
             image = (imageState as? AsyncImagePainter.State.Success)?.painter,
-            onDismiss = { applyMode = null }
+            onDismiss = { applyMode = null },
         )
     }
 }
@@ -217,7 +216,7 @@ private fun ApplyWallpaperDialog(
     applyTo: (ScreenType, Boolean, WallpaperFrame?) -> Unit,
     applyLive: suspend (Boolean, WallpaperFrame?) -> Boolean,
     image: Painter?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -233,21 +232,30 @@ private fun ApplyWallpaperDialog(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (albums != null) {
                     if (switching) {
-                        Text(stringResource(R.string.currently_selected_album), style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            stringResource(R.string.currently_selected_album),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
                         Text(albums.currentName, modifier = Modifier.padding(bottom = AppSpacing.small))
                     }
                     Text(
-                        stringResource(if (schedule?.liveAlbumId == albums.selectedId) R.string.currently_selected_album else R.string.select_album),
-                        style = MaterialTheme.typography.labelMedium
+                        stringResource(
+                            if (schedule?.liveAlbumId == albums.selectedId) R.string.currently_selected_album
+                            else R.string.select_album
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
                     )
                     Text(albums.selectedName, modifier = Modifier.padding(bottom = AppSpacing.small))
                 }
                 if (failed) {
-                    Text(stringResource(R.string.error_no_valid_wallpaper_after_retries), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        stringResource(R.string.error_no_valid_wallpaper_after_retries),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 if (scaling == ScalingType.FILL && image != null) {
                     val size = remember(context) { getDeviceScreenSize(context) }
@@ -268,45 +276,47 @@ private fun ApplyWallpaperDialog(
                 if (schedule?.shuffleEnabled == false) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = continueFromHere,
-                                enabled = !applying,
-                                role = Role.Checkbox,
-                                onValueChange = { continueFromHere = it }
-                            )
-                            .padding(bottom = AppSpacing.small)
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .toggleable(
+                                    value = continueFromHere,
+                                    enabled = !applying,
+                                    role = Role.Checkbox,
+                                    onValueChange = { continueFromHere = it },
+                                )
+                                .padding(bottom = AppSpacing.small),
                     ) {
                         Checkbox(checked = continueFromHere, onCheckedChange = null, enabled = !applying)
                         Column(modifier = Modifier.padding(start = AppSpacing.small)) {
                             Text(
                                 text = stringResource(R.string.continue_rotation_from_here),
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
                             )
                             Text(
                                 text = stringResource(R.string.continue_rotation_from_here_desc),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
-                if (!live) listOf(
-                    ScreenType.HOME to R.string.home_screen_btn,
-                    ScreenType.LOCK to R.string.lock_screen_btn,
-                    ScreenType.BOTH to R.string.home_and_lock_screens
-                ).forEach { (screenType, label) ->
-                    TextButton(
-                        onClick = {
-                            onDismiss()
-                            applyTo(screenType, continueFromHere, frame)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(label))
-                    }
-                }
+                if (!live)
+                    listOf(
+                            ScreenType.HOME to R.string.home_screen_btn,
+                            ScreenType.LOCK to R.string.lock_screen_btn,
+                            ScreenType.BOTH to R.string.home_and_lock_screens,
+                        )
+                        .forEach { (screenType, label) ->
+                            TextButton(
+                                onClick = {
+                                    onDismiss()
+                                    applyTo(screenType, continueFromHere, frame)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(label))
+                            }
+                        }
             }
         },
         confirmButton = {
@@ -326,7 +336,7 @@ private fun ApplyWallpaperDialog(
                                     failed = true
                                 }
                         }
-                    }
+                    },
                 ) {
                     Text(stringResource(if (switching) R.string.switch_button else R.string.confirm))
                 }
@@ -336,7 +346,7 @@ private fun ApplyWallpaperDialog(
             TextButton(enabled = !applying, onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        },
     )
 }
 
@@ -355,31 +365,30 @@ private fun LightBarIconsWhileResumed(themeColors: ColorScheme) {
     }
 }
 
-private val FrameSaver = Saver<WallpaperFrame?, FloatArray>(
-    save = { it?.toArray() },
-    restore = WallpaperFrame::fromArray
-)
+private val FrameSaver =
+    Saver<WallpaperFrame?, FloatArray>(
+        save = { it?.toArray() },
+        restore = WallpaperFrame::fromArray,
+    )
 
 @Composable
 private fun FillPreview(
     image: Painter,
     ratio: Float,
     frame: WallpaperFrame,
-    update: ((WallpaperFrame) -> WallpaperFrame) -> Unit
+    update: ((WallpaperFrame) -> WallpaperFrame) -> Unit,
 ) {
     Image(
         painter = image,
         contentDescription = stringResource(R.string.fill),
         contentScale = frame.contentScale,
         alignment = frame.alignment,
-        modifier = Modifier
-            .height(180.dp)
-            .aspectRatio(ratio)
-            .pointerInput(image, ratio) {
+        modifier =
+            Modifier.height(180.dp).aspectRatio(ratio).pointerInput(image, ratio) {
                 val source = image.intrinsicSize
                 detectTransformGestures { center, pan, zoom, _ ->
                     update { it.transform(size.toSize(), source, center, pan, zoom) }
                 }
-            }
+            },
     )
 }

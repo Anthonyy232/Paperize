@@ -39,7 +39,8 @@ class AlbumViewViewModelTest {
 
     @get:Rule val viewModelRule = ViewModelTestRule()
 
-    @Before fun setUp() {
+    @Before
+    fun setUp() {
         val savedState = SavedStateHandle()
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<AlbumRoute>() } returns AlbumRoute("album")
@@ -47,7 +48,8 @@ class AlbumViewViewModelTest {
         viewModelRule.store.put("album", viewModel)
     }
 
-    @Test fun `failed import restores idle and shows a retry message`() = runTest {
+    @Test
+    fun `failed import restores idle and shows a retry message`() = runTest {
         coEvery { imports.addImages(any(), any(), any()) } throws IllegalStateException("Disk full")
         viewModel.addWallpapers(listOf("image"))
         advanceUntilIdle()
@@ -55,7 +57,8 @@ class AlbumViewViewModelTest {
         assertEquals(R.string.import_failed, viewModel.message.value)
     }
 
-    @Test fun `a second import is ignored while one runs and cancellation restores idle silently`() = runTest {
+    @Test
+    fun `a second import is ignored while one runs and cancellation restores idle silently`() = runTest {
         coEvery { imports.addImages(any(), any(), any()) } coAnswers { awaitCancellation() }
         viewModel.addWallpapers(listOf("image"))
         viewModel.addFolder("folder")
@@ -68,7 +71,8 @@ class AlbumViewViewModelTest {
         coVerify(exactly = 0) { imports.addFolder(any(), any(), any(), any()) }
     }
 
-    @Test fun `cancelling before import starts also restores idle`() = runTest {
+    @Test
+    fun `cancelling before import starts also restores idle`() = runTest {
         viewModel.addWallpapers(listOf("image"))
         viewModel.cancelImport()
         advanceUntilIdle()
@@ -76,7 +80,8 @@ class AlbumViewViewModelTest {
         assertNull(viewModel.message.value)
     }
 
-    @Test fun `navigation waits for deletion and ignores duplicate requests`() = runTest {
+    @Test
+    fun `navigation waits for deletion and ignores duplicate requests`() = runTest {
         val completion = CompletableDeferred<Unit>()
         coEvery { coordinator.deleteAlbum("album") } coAnswers { completion.await() }
         viewModel.deleteAlbum()
@@ -91,7 +96,8 @@ class AlbumViewViewModelTest {
         coVerify(exactly = 1) { coordinator.deleteAlbum("album") }
     }
 
-    @Test fun `a pending select all cannot replace a later user selection`() = runTest {
+    @Test
+    fun `a pending select all cannot replace a later user selection`() = runTest {
         val ids = CompletableDeferred<Set<String>>()
         coEvery { albums.getDirectWallpaperIds("album") } coAnswers { ids.await() }
         viewModel.toggleWallpaperSelection("first")
@@ -105,7 +111,8 @@ class AlbumViewViewModelTest {
         assertNull(viewModel.message.value)
     }
 
-    @Test fun `changing a bulk selection deletes only the final snapshot`() = runTest {
+    @Test
+    fun `changing a bulk selection deletes only the final snapshot`() = runTest {
         val originals = (0..600).mapTo(mutableSetOf()) { "image-$it" }
         coEvery { albums.getDirectWallpaperIds("album") } returns originals
         viewModel.selectAll()
@@ -127,7 +134,8 @@ class AlbumViewViewModelTest {
         assertEquals(expected, selected)
     }
 
-    @Test fun `partial removal keeps failed items selected`() = runTest {
+    @Test
+    fun `partial removal keeps failed items selected`() = runTest {
         viewModel.toggleWallpaperSelection("wallpaper")
         viewModel.toggleFolderSelection("folder")
         coEvery { albums.removeWallpapersFromAlbum("album", setOf("wallpaper")) } just Runs

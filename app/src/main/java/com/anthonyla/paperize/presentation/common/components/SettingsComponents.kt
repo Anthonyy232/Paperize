@@ -22,7 +22,7 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 @Composable
 fun SettingsGroup(
     title: String? = null,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         if (title != null) {
@@ -30,13 +30,14 @@ fun SettingsGroup(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = AppSpacing.large, end = AppSpacing.large, bottom = AppSpacing.small)
+                modifier =
+                    Modifier.padding(start = AppSpacing.large, end = AppSpacing.large, bottom = AppSpacing.small),
             )
         }
         Column(
             modifier = Modifier.clip(MaterialTheme.shapes.large),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.hairline),
-            content = content
+            content = content,
         )
     }
 }
@@ -47,14 +48,14 @@ fun SettingsRow(
     contentModifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.surfaceContainer
     val body: @Composable () -> Unit = {
         Column(
             modifier = contentModifier.padding(horizontal = AppSpacing.large, vertical = AppSpacing.medium),
             verticalArrangement = verticalArrangement,
-            content = content
+            content = content,
         )
     }
     if (onClick == null) {
@@ -69,7 +70,7 @@ fun SettingSwitchItem(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    description: String? = null
+    description: String? = null,
 ) {
     SettingsRow(modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)) {
         SettingSwitchRow(title, description, checked, onCheckedChange = null)
@@ -81,21 +82,17 @@ fun SettingSwitchRow(
     title: String,
     description: String?,
     checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)?
+    onCheckedChange: ((Boolean) -> Unit)?,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {},
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingText(
             title = title,
             description = description,
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = AppSpacing.large)
+            modifier = Modifier.weight(1f).padding(end = AppSpacing.large),
         )
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
@@ -107,13 +104,13 @@ fun SettingText(title: String, description: String?, modifier: Modifier = Modifi
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
         )
         if (description != null) {
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

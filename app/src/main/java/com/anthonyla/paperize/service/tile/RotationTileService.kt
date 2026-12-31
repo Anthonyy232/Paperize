@@ -32,15 +32,18 @@ class RotationTileService : TileService() {
         super.onStartListening()
         listening?.cancel()
         listening = scope.launch {
-            settings.rotationTileStates(actions).catch { error ->
-                Log.e("RotationTile", "Could not read rotation settings", error)
-                emit(Tile.STATE_UNAVAILABLE)
-            }.collect { state ->
-                qsTile?.apply {
-                    this.state = state
-                    updateTile()
+            settings
+                .rotationTileStates(actions)
+                .catch { error ->
+                    Log.e("RotationTile", "Could not read rotation settings", error)
+                    emit(Tile.STATE_UNAVAILABLE)
                 }
-            }
+                .collect { state ->
+                    qsTile?.apply {
+                        this.state = state
+                        updateTile()
+                    }
+                }
         }
     }
 
@@ -67,10 +70,11 @@ class RotationTileService : TileService() {
 
 internal fun SettingsRepository.rotationTileStates(actions: WallpaperActions): Flow<Int> =
     combine(getScheduleSettingsFlow(), getWallpaperModeFlow()) { schedule, mode ->
-        when {
-            schedule.activeScreens(mode).isEmpty() -> Tile.STATE_UNAVAILABLE
-            mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive() -> Tile.STATE_UNAVAILABLE
-            schedule.enableChanger -> Tile.STATE_ACTIVE
-            else -> Tile.STATE_INACTIVE
+            when {
+                schedule.activeScreens(mode).isEmpty() -> Tile.STATE_UNAVAILABLE
+                mode == WallpaperMode.LIVE && !actions.isLiveWallpaperActive() -> Tile.STATE_UNAVAILABLE
+                schedule.enableChanger -> Tile.STATE_ACTIVE
+                else -> Tile.STATE_INACTIVE
+            }
         }
-    }.distinctUntilChanged()
+        .distinctUntilChanged()

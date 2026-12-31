@@ -35,8 +35,8 @@ import com.anthonyla.paperize.presentation.common.components.SnackbarMessageEffe
 import com.anthonyla.paperize.presentation.common.components.SortBottomSheet
 import com.anthonyla.paperize.presentation.common.components.WallpaperGrid
 import com.anthonyla.paperize.presentation.common.components.isEmpty
-import com.anthonyla.paperize.presentation.common.components.wallpaperItems
 import com.anthonyla.paperize.presentation.common.components.wallpaperGridItem
+import com.anthonyla.paperize.presentation.common.components.wallpaperItems
 import com.anthonyla.paperize.presentation.screens.album_view.components.AlbumViewTopBar
 import com.anthonyla.paperize.presentation.screens.album_view.components.FolderItem
 
@@ -45,7 +45,7 @@ fun AlbumViewScreen(
     onNavigateBack: () -> Unit,
     onNavigateToFolder: (String) -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
-    viewModel: AlbumViewViewModel = hiltViewModel()
+    viewModel: AlbumViewViewModel = hiltViewModel(),
 ) {
     val album by viewModel.album.collectAsStateWithLifecycle()
     val folders = album?.folders.orEmpty()
@@ -77,17 +77,16 @@ fun AlbumViewScreen(
         viewModel.clearSelection()
     }
 
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris: List<Uri> ->
-        viewModel.addWallpapers(uris.map { it.toString() })
-    }
+    val imagePickerLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri>
+            ->
+            viewModel.addWallpapers(uris.map { it.toString() })
+        }
 
-    val folderPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
-        uri?.let { viewModel.addFolder(it.toString()) }
-    }
+    val folderPickerLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+            uri?.let { viewModel.addFolder(it.toString()) }
+        }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -102,7 +101,7 @@ fun AlbumViewScreen(
                 onDeleteAlbum = { if (!isDeleting) showDeleteAlbumDialog = true },
                 onSelectAll = { if (allSelected) viewModel.clearSelection() else viewModel.selectAll() },
                 onDeleteSelected = { if (!isDeleting) showDeleteSelectedDialog = true },
-                onClearSelection = { viewModel.clearSelection() }
+                onClearSelection = { viewModel.clearSelection() },
             )
         },
         floatingActionButton = {
@@ -110,16 +109,16 @@ fun AlbumViewScreen(
                 AddAlbumAnimatedFab(
                     isLoading = importProgress !is ImportProgress.Idle,
                     onImageClick = { imagePickerLauncher.launch(arrayOf("image/*")) },
-                    onFolderClick = { folderPickerLauncher.launch(null) }
+                    onFolderClick = { folderPickerLauncher.launch(null) },
                 )
             }
-        }
+        },
     ) { paddingValues ->
         if (album != null && folders.isEmpty() && wallpapers.isEmpty) {
             EmptyCollection(
                 title = stringResource(R.string.folder_empty_title),
                 hint = stringResource(R.string.album_empty_hint),
-                modifier = Modifier.padding(paddingValues)
+                modifier = Modifier.padding(paddingValues),
             ) {
                 FilledTonalButton(onClick = { imagePickerLauncher.launch(arrayOf("image/*")) }) {
                     Text(stringResource(R.string.add_wallpapers))
@@ -133,7 +132,7 @@ fun AlbumViewScreen(
         WallpaperGrid(modifier = Modifier.padding(paddingValues)) {
             items(
                 items = folders,
-                key = { folder -> "folder-${folder.id}" }
+                key = { folder -> "folder-${folder.id}" },
             ) { folder ->
                 FolderItem(
                     folder = folder,
@@ -149,7 +148,7 @@ fun AlbumViewScreen(
                     onLongClick = {
                         viewModel.toggleFolderSelection(folder.id)
                     },
-                    modifier = Modifier.wallpaperGridItem(this)
+                    modifier = Modifier.wallpaperGridItem(this),
                 )
             }
 
@@ -161,7 +160,7 @@ fun AlbumViewScreen(
                     if (isSelectionMode) viewModel.toggleWallpaperSelection(wallpaper.id)
                     else onNavigateToWallpaperView(wallpaper)
                 },
-                onLongClick = viewModel::toggleWallpaperSelection
+                onLongClick = viewModel::toggleWallpaperSelection,
             )
         }
     }
@@ -171,7 +170,7 @@ fun AlbumViewScreen(
             selectedOption = sortOption,
             hint = if (folders.isNotEmpty()) stringResource(R.string.sort_folders_hint) else null,
             onSortSelected = { viewModel.sortOption.value = it },
-            onDismiss = { showSortSheet = false }
+            onDismiss = { showSortSheet = false },
         )
     }
 
@@ -185,7 +184,7 @@ fun AlbumViewScreen(
                 showDeleteSelectedDialog = false
                 viewModel.deleteSelected()
             },
-            onDismiss = { showDeleteSelectedDialog = false }
+            onDismiss = { showDeleteSelectedDialog = false },
         )
     }
 
@@ -197,7 +196,7 @@ fun AlbumViewScreen(
                 showDeleteAlbumDialog = false
                 viewModel.deleteAlbum()
             },
-            onDismiss = { showDeleteAlbumDialog = false }
+            onDismiss = { showDeleteAlbumDialog = false },
         )
     }
 }

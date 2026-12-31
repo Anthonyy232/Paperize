@@ -26,33 +26,37 @@ internal const val WORK_NAME_REFRESH = "album_refresh"
 private const val WORK_NAME_FOREGROUND_REFRESH = "album_refresh_on_foreground"
 
 @Singleton
-class WallpaperScheduler @Inject constructor(
-    @param:ApplicationContext private val context: Context
-) : RotationScheduler {
+class WallpaperScheduler @Inject constructor(@param:ApplicationContext private val context: Context) :
+    RotationScheduler {
     // Lazy: the Application injects this before WorkManager can read its Hilt worker factory.
     private val workManager by lazy { WorkManager.getInstance(context) }
 
     fun scheduleWallpaperChange(
         screenType: ScreenType,
         intervalMinutes: Int,
-        update: ScheduleUpdate = ScheduleUpdate.Edit()
+        update: ScheduleUpdate = ScheduleUpdate.Edit(),
     ) {
         val interval = intervalMinutes.toLong()
-        val workRequest = PeriodicWorkRequestBuilder<WallpaperChangeWorker>(interval, TimeUnit.MINUTES)
-            .setInputData(WallpaperChangeWorker.inputFor(screenType))
-            .apply {
-                // UPDATE measures the initial delay from the original enqueue time.
-                setInitialDelay(update.initialDelayMinutes(interval), TimeUnit.MINUTES)
-                if (update is ScheduleUpdate.Edit && screenType in update.resetCountdowns) {
-                    setNextScheduleTimeOverride(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(interval))
+        val workRequest =
+            PeriodicWorkRequestBuilder<WallpaperChangeWorker>(interval, TimeUnit.MINUTES)
+                .setInputData(WallpaperChangeWorker.inputFor(screenType))
+                .apply {
+                    // UPDATE measures the initial delay from the original enqueue time.
+                    setInitialDelay(update.initialDelayMinutes(interval), TimeUnit.MINUTES)
+                    if (update is ScheduleUpdate.Edit && screenType in update.resetCountdowns) {
+                        setNextScheduleTimeOverride(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(interval))
+                    }
                 }
-            }
-            .build()
+                .build()
 
         workManager.enqueueUniquePeriodicWork(workName(screenType), update.policy, workRequest)
     }
 
-    override fun resetAfterManualChange(screenType: ScreenType, settings: ScheduleSettings, wallpaperMode: WallpaperMode) {
+    override fun resetAfterManualChange(
+        screenType: ScreenType,
+        settings: ScheduleSettings,
+        wallpaperMode: WallpaperMode,
+    ) {
         val screens = scheduledScreensToReset(screenType, settings, wallpaperMode)
         val update = ScheduleUpdate.Edit(screens)
         screens.forEach { scheduleWallpaperChange(it, settings.intervalMinutes(it), update) }
@@ -61,7 +65,7 @@ class WallpaperScheduler @Inject constructor(
     override fun updateSchedules(
         settings: ScheduleSettings,
         mode: WallpaperMode,
-        update: ScheduleUpdate
+        update: ScheduleUpdate,
     ) {
         if (!settings.isRotating(mode)) return cancelAll()
         val targets = settings.periodicScreens(mode)
@@ -84,7 +88,7 @@ class WallpaperScheduler @Inject constructor(
         workManager.enqueueUniqueWork(
             WORK_NAME_FOREGROUND_REFRESH,
             ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<AlbumRefreshWorker>().build()
+            OneTimeWorkRequestBuilder<AlbumRefreshWorker>().build(),
         )
     }
 
@@ -92,27 +96,32 @@ class WallpaperScheduler @Inject constructor(
         val now = ZonedDateTime.now()
         val today3am = now.toLocalDate().atTime(3, 0).atZone(now.zone)
         val next3am = if (today3am.isAfter(now)) today3am else today3am.plusDays(1)
-        val workRequest = PeriodicWorkRequestBuilder<AlbumRefreshWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(Duration.between(now, next3am))
-            .build()
+        val workRequest =
+            PeriodicWorkRequestBuilder<AlbumRefreshWorker>(1, TimeUnit.DAYS)
+                .setInitialDelay(Duration.between(now, next3am))
+                .build()
         workManager.enqueueUniquePeriodicWork(WORK_NAME_REFRESH, policy, workRequest)
     }
 
     private val ScheduleUpdate.policy: ExistingPeriodicWorkPolicy
-        get() = when (this) {
-            ScheduleUpdate.ChangerToggled, ScheduleUpdate.Resume -> ExistingPeriodicWorkPolicy.KEEP
-            is ScheduleUpdate.Edit -> ExistingPeriodicWorkPolicy.UPDATE
-        }
+        get() =
+            when (this) {
+                ScheduleUpdate.ChangerToggled,
+                ScheduleUpdate.Resume -> ExistingPeriodicWorkPolicy.KEEP
+                is ScheduleUpdate.Edit -> ExistingPeriodicWorkPolicy.UPDATE
+            }
 
-    private fun workName(screenType: ScreenType): String = when (screenType) {
-        ScreenType.HOME -> WORK_NAME_HOME
-        ScreenType.LOCK -> WORK_NAME_LOCK
-        ScreenType.BOTH -> WORK_NAME_BOTH
-        ScreenType.LIVE -> WORK_NAME_LIVE
-    }
+    private fun workName(screenType: ScreenType): String =
+        when (screenType) {
+            ScreenType.HOME -> WORK_NAME_HOME
+            ScreenType.LOCK -> WORK_NAME_LOCK
+            ScreenType.BOTH -> WORK_NAME_BOTH
+            ScreenType.LIVE -> WORK_NAME_LIVE
+        }
 }
 
-internal fun ScheduleUpdate.initialDelayMinutes(interval: Long): Long = if (this == ScheduleUpdate.ChangerToggled) 0 else interval
+internal fun ScheduleUpdate.initialDelayMinutes(interval: Long): Long =
+    if (this == ScheduleUpdate.ChangerToggled) 0 else interval
 
 internal fun ScheduleSettings.periodicScreens(mode: WallpaperMode): Set<ScreenType> =
     if (!enableChanger || visibleLiveInterval(mode) != null) emptySet() else activeScreens(mode)
@@ -120,7 +129,7 @@ internal fun ScheduleSettings.periodicScreens(mode: WallpaperMode): Set<ScreenTy
 internal fun scheduledScreensToReset(
     manualScreen: ScreenType,
     settings: ScheduleSettings,
-    wallpaperMode: WallpaperMode
+    wallpaperMode: WallpaperMode,
 ): Set<ScreenType> {
     return settings.periodicScreens(wallpaperMode).filterTo(mutableSetOf()) { screen ->
         when (screen) {

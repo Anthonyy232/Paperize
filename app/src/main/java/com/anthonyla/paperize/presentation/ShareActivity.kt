@@ -51,18 +51,21 @@ class ShareActivity : ComponentActivity() {
             val settings by model.settings.collectAsStateWithLifecycle(AppSettings())
             PaperizeTheme(darkMode = settings.darkMode, dynamicTheming = settings.dynamicTheming) {
                 when {
-                    model.result != null -> LaunchedEffect(Unit) {
-                        if (model.result?.isFailure == true) importFailed() else finish()
-                    }
-                    model.progress is ImportProgress.Active -> ImportProgressDialog(model.progress) {
-                        model.cancelImport()
-                        finish()
-                    }
-                    else -> ShareAlbumPicker(
-                        albums = model.albums,
-                        onSelect = { model.importInto(it, sources) },
-                        onDismiss = ::finish
-                    )
+                    model.result != null ->
+                        LaunchedEffect(Unit) {
+                            if (model.result?.isFailure == true) importFailed() else finish()
+                        }
+                    model.progress is ImportProgress.Active ->
+                        ImportProgressDialog(model.progress) {
+                            model.cancelImport()
+                            finish()
+                        }
+                    else ->
+                        ShareAlbumPicker(
+                            albums = model.albums,
+                            onSelect = { model.importInto(it, sources) },
+                            onDismiss = ::finish,
+                        )
                 }
             }
         }
@@ -78,7 +81,7 @@ class ShareActivity : ComponentActivity() {
 internal fun ShareAlbumPicker(
     albums: Flow<List<AlbumSummary>>,
     onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val loaded = albums.collectAsStateWithLifecycle(null).value ?: return
     AlbumSelectionBottomSheet(
@@ -86,22 +89,26 @@ internal fun ShareAlbumPicker(
         selectedAlbumId = null,
         emptyMessage = stringResource(R.string.share_no_albums_hint),
         onAlbumSelect = { onSelect(it.id) },
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
     )
 }
 
 @HiltViewModel
-class ShareViewModel @Inject constructor(
+class ShareViewModel
+@Inject
+constructor(
     repository: AlbumRepository,
     settingsRepository: SettingsRepository,
-    private val images: SharedImages
+    private val images: SharedImages,
 ) : ViewModel() {
     val albums = repository.getAlbumSummariesFlow()
     val settings = settingsRepository.getAppSettingsFlow()
     var progress by mutableStateOf<ImportProgress>(ImportProgress.Idle)
         private set
+
     var result by mutableStateOf<Result<Unit>?>(null)
         private set
+
     private var importJob: Job? = null
 
     fun importInto(albumId: String, sources: List<Uri>) {
@@ -114,28 +121,34 @@ class ShareViewModel @Inject constructor(
         }
     }
 
-    fun cancelImport() { importJob?.cancel() }
+    fun cancelImport() {
+        importJob?.cancel()
+    }
 }
 
 internal fun Intent.sharedImageUris(importAuthority: String): List<Uri> {
     if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return emptyList()
     if (type?.startsWith("image/") != true) return emptyList()
     return try {
-        val streams = when {
-            !hasExtra(Intent.EXTRA_STREAM) -> {
-                val clip = clipData ?: return emptyList()
-                List(clip.itemCount) { clip.getItemAt(it).uri ?: return emptyList() }
+        val streams =
+            when {
+                !hasExtra(Intent.EXTRA_STREAM) -> {
+                    val clip = clipData ?: return emptyList()
+                    List(clip.itemCount) { clip.getItemAt(it).uri ?: return emptyList() }
+                }
+                action == Intent.ACTION_SEND ->
+                    listOfNotNull(IntentCompat.getParcelableExtra(this, Intent.EXTRA_STREAM, Uri::class.java))
+                else -> IntentCompat.getParcelableArrayListExtra(this, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
             }
-            action == Intent.ACTION_SEND ->
-                listOfNotNull(IntentCompat.getParcelableExtra(this, Intent.EXTRA_STREAM, Uri::class.java))
-            else -> IntentCompat.getParcelableArrayListExtra(this, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
-        }
         if (action == Intent.ACTION_SEND && streams.size != 1) return emptyList()
         for (uri in streams) {
             val authority = uri.authority?.substringAfterLast('@')
-            if (uri.scheme != ContentResolver.SCHEME_CONTENT || authority.isNullOrBlank() ||
-                authority == importAuthority
-            ) return emptyList()
+            if (
+                uri.scheme != ContentResolver.SCHEME_CONTENT ||
+                    authority.isNullOrBlank() ||
+                    authority == importAuthority
+            )
+                return emptyList()
         }
         streams.distinct()
     } catch (_: RuntimeException) {

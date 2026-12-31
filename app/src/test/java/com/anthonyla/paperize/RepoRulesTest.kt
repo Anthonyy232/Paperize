@@ -24,8 +24,8 @@ class RepoRulesTest {
 
     @Test
     fun `no database build falls back to wiping user data`() {
-        val destructive = File("src/main").walk()
-            .filter { it.extension == "kt" && "fallbackToDestructiveMigration" in it.readText() }
+        val destructive =
+            File("src/main").walk().filter { it.extension == "kt" && "fallbackToDestructiveMigration" in it.readText() }
         assertEquals(emptyList<File>(), destructive.toList())
     }
 

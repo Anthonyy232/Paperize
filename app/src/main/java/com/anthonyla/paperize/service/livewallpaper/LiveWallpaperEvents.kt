@@ -16,7 +16,7 @@ internal class LiveWallpaperEvents(
     private val enableTouch: (Boolean) -> Unit,
     private val enableOffsets: (Boolean) -> Unit,
     private val doubleTap: () -> Unit,
-    private val screenOff: () -> Job
+    private val screenOff: () -> Job,
 ) {
     private var gestureDetector: GestureDetector? = null
     private var screenOffReceiver: BroadcastReceiver? = null
@@ -53,15 +53,18 @@ internal class LiveWallpaperEvents(
     private fun enableDoubleTap(enabled: Boolean) {
         if (enabled == (gestureDetector != null)) return
         enableTouch(enabled)
-        gestureDetector = if (!enabled) null else GestureDetector(
-            context,
-            object : GestureDetector.SimpleOnGestureListener() {
-                override fun onDoubleTap(e: MotionEvent): Boolean {
-                    doubleTap()
-                    return true
-                }
-            }
-        )
+        gestureDetector =
+            if (!enabled) null
+            else
+                GestureDetector(
+                    context,
+                    object : GestureDetector.SimpleOnGestureListener() {
+                        override fun onDoubleTap(e: MotionEvent): Boolean {
+                            doubleTap()
+                            return true
+                        }
+                    },
+                )
     }
 
     private fun enableScreenOffChanges(enabled: Boolean) {
@@ -73,14 +76,18 @@ internal class LiveWallpaperEvents(
             pendingChange = null
             return
         }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                pendingChange?.cancel()
-                pendingChange = screenOff()
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    pendingChange?.cancel()
+                    pendingChange = screenOff()
+                }
             }
-        }
         ContextCompat.registerReceiver(
-            context, receiver, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED
+            context,
+            receiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         screenOffReceiver = receiver
     }

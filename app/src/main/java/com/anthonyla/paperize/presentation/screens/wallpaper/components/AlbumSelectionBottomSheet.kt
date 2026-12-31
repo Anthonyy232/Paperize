@@ -46,25 +46,21 @@ fun AlbumSelectionBottomSheet(
     selectedAlbumId: String?,
     onAlbumSelect: (AlbumSummary) -> Unit,
     onDismiss: () -> Unit,
-    emptyMessage: String = stringResource(R.string.no_albums_found)
+    emptyMessage: String = stringResource(R.string.no_albums_found),
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = AppSpacing.large)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.large)) {
             Text(
                 text = stringResource(R.string.select_album),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = AppSpacing.extraLarge, vertical = AppSpacing.large),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
 
             LazyColumn {
@@ -73,7 +69,7 @@ fun AlbumSelectionBottomSheet(
                     AlbumSelectionItem(
                         album = album,
                         isSelected = isSelected,
-                        onClick = { onAlbumSelect(album) }
+                        onClick = { onAlbumSelect(album) },
                     )
                     HorizontalDivider()
                 }
@@ -83,11 +79,9 @@ fun AlbumSelectionBottomSheet(
                 Spacer(modifier = Modifier.height(AppSpacing.extraLarge))
                 Text(
                     text = emptyMessage,
-                    modifier = Modifier
-                        .padding(AppSpacing.extraLarge)
-                        .align(Alignment.CenterHorizontally),
+                    modifier = Modifier.padding(AppSpacing.extraLarge).align(Alignment.CenterHorizontally),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(AppSpacing.extraLarge))
             }
@@ -99,29 +93,29 @@ fun AlbumSelectionBottomSheet(
 private fun AlbumSelectionItem(
     album: AlbumSummary,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = AppSpacing.extraLarge, vertical = AppSpacing.medium),
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = AppSpacing.extraLarge, vertical = AppSpacing.medium),
         horizontalArrangement = Arrangement.Start,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AlbumCover(
             album = album,
             thumbnailSize = AppThumbnails.LIST_SIZE,
             placeholderModifier = Modifier.size(AppIconSizes.medium),
             placeholderTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-            modifier = Modifier
-                .size(AppIconSizes.extraLarge)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f),
-                    shape = MaterialTheme.shapes.small
-                )
-                .clip(MaterialTheme.shapes.small)
+            modifier =
+                Modifier.size(AppIconSizes.extraLarge)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f),
+                        shape = MaterialTheme.shapes.small,
+                    )
+                    .clip(MaterialTheme.shapes.small),
         )
 
         Spacer(modifier = Modifier.width(AppSpacing.large))
@@ -131,21 +125,21 @@ private fun AlbumSelectionItem(
                 text = album.name,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = pluralStringResource(R.plurals.wallpaper_count, album.wallpaperCount, album.wallpaperCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
         Icon(
             imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
             contentDescription = if (isSelected) stringResource(R.string.currently_selected_album) else null,
-            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

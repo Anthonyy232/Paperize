@@ -31,11 +31,12 @@ class GLGeometryTest {
 
     @Test
     fun `disabled parallax keeps a wide image centered`() {
-        val result = transform(
-            scalingType = ScalingType.FILL,
-            offset = 0f,
-            intensity = 0
-        )
+        val result =
+            transform(
+                scalingType = ScalingType.FILL,
+                offset = 0f,
+                intensity = 0,
+            )
 
         assertEquals(0f, result.horizontalOffset, 0.001f)
     }
@@ -52,9 +53,17 @@ class GLGeometryTest {
 
     @Test
     fun `fit ignores a saved fill frame`() {
-        val result = GLGeometry.calculateWallpaperTransform(
-            100f, 200f, 100f, 100f, ScalingType.FIT, 0, 0f, WallpaperFrame(1f, 0f, 4f)
-        )
+        val result =
+            GLGeometry.calculateWallpaperTransform(
+                100f,
+                200f,
+                100f,
+                100f,
+                ScalingType.FIT,
+                0,
+                0f,
+                WallpaperFrame(1f, 0f, 4f),
+            )
         assertEquals(100f, result.scaledWidth, 0.001f)
         assertEquals(0f, result.verticalOffset, 0.001f)
     }
@@ -62,7 +71,7 @@ class GLGeometryTest {
     private fun transform(
         scalingType: ScalingType,
         offset: Float,
-        intensity: Int = 100
+        intensity: Int = 100,
     ): GLGeometry.WallpaperTransform =
         GLGeometry.calculateWallpaperTransform(
             viewWidth = 100f,
@@ -71,6 +80,6 @@ class GLGeometryTest {
             imageHeight = 200f,
             scalingType = scalingType,
             parallaxIntensity = intensity,
-            normalizedOffsetX = offset
+            normalizedOffsetX = offset,
         )
 }

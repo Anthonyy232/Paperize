@@ -58,7 +58,8 @@ class SystemBarsInstrumentedTest {
         )
     }
 
-    @Test fun iconsFollowTheAppThemeAfterAConfigurationChange() = runBlocking {
+    @Test
+    fun iconsFollowTheAppThemeAfterAConfigurationChange() = runBlocking {
         val appDark = !systemDark
         withRawStore(context) {
             settings.updateDarkMode(appDark)
@@ -71,12 +72,17 @@ class SystemBarsInstrumentedTest {
         }
     }
 
-    private fun viewModel() = WallpaperViewViewModel(
-        SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
-        settings, unused(), unused(), SettingsCoordinator(settings, unused(), unused(), unused(), unused())
-    )
+    private fun viewModel() =
+        WallpaperViewViewModel(
+            SavedStateHandle(mapOf("wallpaperId" to "id", "wallpaperUri" to "", "wallpaperName" to "name")),
+            settings,
+            unused(),
+            unused(),
+            SettingsCoordinator(settings, unused(), unused(), unused(), unused()),
+        )
 
-    @Test fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {
+    @Test
+    fun viewerKeepsLightIconsAndHandsThemBackToTheTheme() {
         val darkMode = mutableStateOf(DarkMode.LIGHT)
         val viewerShown = mutableStateOf(false)
         val viewModel = viewModel()
@@ -114,7 +120,8 @@ class SystemBarsInstrumentedTest {
         }
     }
 
-    @Test fun overlappingViewersKeepLightIconsAndHandThemBackToTheTheme() {
+    @Test
+    fun overlappingViewersKeepLightIconsAndHandThemBackToTheTheme() {
         lateinit var nav: NavHostController
         val viewModel = viewModel()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -129,7 +136,9 @@ class SystemBarsInstrumentedTest {
                     }
                 }
             }
-            fun settle() { compose.mainClock.autoAdvance = true }
+            fun settle() {
+                compose.mainClock.autoAdvance = true
+            }
             fun midTransition(change: () -> Unit) {
                 compose.mainClock.autoAdvance = false
                 compose.runOnUiThread(change)
@@ -155,7 +164,8 @@ class SystemBarsInstrumentedTest {
         }
     }
 
-    @Test fun onboardingScrollsBetweenTheSystemBars() {
+    @Test
+    fun onboardingScrollsBetweenTheSystemBars() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 WindowCompat.enableEdgeToEdge(it.window)
@@ -167,8 +177,10 @@ class SystemBarsInstrumentedTest {
             }
             val scroll = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInWindow
             scenario.onActivity {
-                val bars = ViewCompat.getRootWindowInsets(it.window.decorView)!!
-                    .getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                val bars =
+                    ViewCompat.getRootWindowInsets(it.window.decorView)!!.getInsets(
+                        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                    )
                 assertTrue(bars.top > 0 && bars.bottom > 0)
                 assertEquals(bars.top.toFloat(), scroll.top, 1f)
                 assertEquals((it.window.decorView.height - bars.bottom).toFloat(), scroll.bottom, 1f)

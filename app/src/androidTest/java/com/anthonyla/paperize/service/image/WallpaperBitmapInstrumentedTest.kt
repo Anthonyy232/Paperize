@@ -32,16 +32,27 @@ class WallpaperBitmapInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val files = mutableListOf<File>()
 
-    @Test fun zoomedFillChoosesTheBottomHalfWithoutChangingTheOutputSize() {
+    @Test
+    fun zoomedFillChoosesTheBottomHalfWithoutChangingTheOutputSize() {
         val source = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888)
         source.eraseColor(Color.RED)
         source.setPixels(IntArray(10000) { Color.GREEN }, 0, 100, 0, 100, 100, 100)
         val uri = Uri.fromFile(createPng(source))
         source.recycle()
 
-        val result = checkNotNull(
-            retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, WallpaperFrame(y = 1f, zoom = 2f))
-        )
+        val result =
+            checkNotNull(
+                retrieveBitmap(
+                    context,
+                    uri,
+                    100,
+                    200,
+                    ScalingType.FILL,
+                    false,
+                    false,
+                    WallpaperFrame(y = 1f, zoom = 2f),
+                )
+            )
         assertEquals(100, result.width)
         assertEquals(200, result.height)
         assertEquals(Color.GREEN, result.getPixel(50, 20))
@@ -59,7 +70,8 @@ class WallpaperBitmapInstrumentedTest {
         assumeTrue(width > 0)
         val height = width * 20 / 9
         val uri = Uri.fromFile(benchmarkJpeg(context).also(files::add))
-        fun decode(scaling: ScalingType) = checkNotNull(retrieveBitmap(context, uri, width, height, scaling, false, true))
+        fun decode(scaling: ScalingType) =
+            checkNotNull(retrieveBitmap(context, uri, width, height, scaling, false, true))
         for (scaling in ScalingType.entries) {
             measureWork("static-$scaling") { decode(scaling).recycle() }
         }
@@ -74,12 +86,19 @@ class WallpaperBitmapInstrumentedTest {
         try {
             measureWork("fit-backdrop") { createBlurredBackdrop(source).recycle() }
             measureWork("brightness") { BrightnessCalculator.calculateBitmapBrightness(source) }
-            val color = WallpaperEffects(enableDarken = true, darkenPercentage = 25, enableGrayscale = true, grayscalePercentage = 50)
-            for ((name, effects) in listOf(
-                "color" to color,
-                "vignette" to WallpaperEffects(enableVignette = true, vignettePercentage = 50),
-                "blur" to color.copy(enableBlur = true, blurPercentage = 50)
-            )) {
+            val color =
+                WallpaperEffects(
+                    enableDarken = true,
+                    darkenPercentage = 25,
+                    enableGrayscale = true,
+                    grayscalePercentage = 50,
+                )
+            for ((name, effects) in
+                listOf(
+                    "color" to color,
+                    "vignette" to WallpaperEffects(enableVignette = true, vignettePercentage = 50),
+                    "blur" to color.copy(enableBlur = true, blurPercentage = 50),
+                )) {
                 measureWork(name) {
                     val bitmap = source.copy(Bitmap.Config.ARGB_8888, true)
                     val result = processBitmap(bitmap, effects)
@@ -180,20 +199,21 @@ class WallpaperBitmapInstrumentedTest {
         ExifInterface(image).apply {
             setAttribute(
                 ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_ROTATE_90.toString()
+                ExifInterface.ORIENTATION_ROTATE_90.toString(),
             )
             saveAttributes()
         }
 
-        val result = retrieveBitmap(
-            context = context,
-            wallpaperUri = Uri.fromFile(image),
-            width = 20,
-            height = 40,
-            scaling = ScalingType.FILL,
-            preserveSourceOverflow = true,
-            blurFitBackground = false
-        )
+        val result =
+            retrieveBitmap(
+                context = context,
+                wallpaperUri = Uri.fromFile(image),
+                width = 20,
+                height = 40,
+                scaling = ScalingType.FILL,
+                preserveSourceOverflow = true,
+                blurFitBackground = false,
+            )
 
         assertNotNull(result)
         assertEquals(20, result?.width)
@@ -218,16 +238,19 @@ class WallpaperBitmapInstrumentedTest {
         assertEquals(Color.BLUE, centered.getPixel(99, 100))
         centered.recycle()
 
-        val left = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, WallpaperFrame(0f)))
-        val right = checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, WallpaperFrame(1f)))
+        val left =
+            checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, WallpaperFrame(0f)))
+        val right =
+            checkNotNull(retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, false, false, WallpaperFrame(1f)))
         assertEquals(Color.YELLOW, left.getPixel(0, 100))
         assertEquals(Color.CYAN, right.getPixel(99, 100))
         left.recycle()
         right.recycle()
 
-        val scrolling = checkNotNull(
-            retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, true, false, WallpaperFrame(1f, 1f, 2f))
-        )
+        val scrolling =
+            checkNotNull(
+                retrieveBitmap(context, uri, 100, 200, ScalingType.FILL, true, false, WallpaperFrame(1f, 1f, 2f))
+            )
         assertEquals(400, scrolling.width)
         assertEquals(200, scrolling.height)
         assertEquals(Color.GREEN, scrolling.getPixel(150, 100))
@@ -236,10 +259,11 @@ class WallpaperBitmapInstrumentedTest {
 
     @Test
     fun fitAndNoneAreCentredOnTheCanvasWithTheBackdropOnlyBehindFit() {
-        val source = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.RED)
-            for (y in 0 until 40) for (x in 20 until 60) setPixel(x, y, Color.GREEN)
-        }
+        val source =
+            Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.RED)
+                for (y in 0 until 40) for (x in 20 until 60) setPixel(x, y, Color.GREEN)
+            }
         val uri = Uri.fromFile(createPng(source))
         source.recycle()
 
@@ -290,11 +314,12 @@ class WallpaperBitmapInstrumentedTest {
     fun smallBackdropPreservesEdgesGradientsAndTransparency() {
         for (width in listOf(64, 61, 37, 1)) {
             val height = 43
-            val input = IntArray(width * height) {
-                val x = it % width
-                val y = it / width
-                Color.argb(if (y < 19) 128 else 255, if (x < width / 2) 255 else 0, 255 * y / height, 64)
-            }
+            val input =
+                IntArray(width * height) {
+                    val x = it % width
+                    val y = it / width
+                    Color.argb(if (y < 19) 128 else 255, if (x < width / 2) 255 else 0, 255 * y / height, 64)
+                }
             val source = Bitmap.createBitmap(input, width, height, Bitmap.Config.ARGB_8888)
             val blurred = createBlurredBackdrop(source)
             val reference = processBitmap(source, WallpaperEffects(enableBlur = true, blurPercentage = 25))
@@ -326,13 +351,18 @@ class WallpaperBitmapInstrumentedTest {
         val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         for (y in 0 until 96) for (x in 0 until 96) source.setPixel(x, y, if (x < 48) Color.BLACK else Color.RED)
 
-        val result = processBitmap(
-            source,
-            WallpaperEffects(
-                enableDarken = true, darkenPercentage = 50, enableBlur = true, blurPercentage = 60,
-                enableGrayscale = true, grayscalePercentage = 100
+        val result =
+            processBitmap(
+                source,
+                WallpaperEffects(
+                    enableDarken = true,
+                    darkenPercentage = 50,
+                    enableBlur = true,
+                    blurPercentage = 60,
+                    enableGrayscale = true,
+                    grayscalePercentage = 100,
+                ),
             )
-        )
 
         val side = result.getPixel(95, 48)
         val boundary = result.getPixel(48, 48)

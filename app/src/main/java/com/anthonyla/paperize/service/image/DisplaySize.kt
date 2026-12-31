@@ -10,9 +10,10 @@ import android.view.WindowManager
 fun getDeviceScreenSize(context: Context): Size {
     val window = context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
     val displayManager = context.getSystemService(DisplayManager::class.java)
-    val builtIn = if (Build.VERSION.SDK_INT >= 37) {
-        displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS).asList()
-    } else emptyList()
+    val builtIn =
+        if (Build.VERSION.SDK_INT >= 37) {
+            displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS).asList()
+        } else emptyList()
     val displays = builtIn.ifEmpty {
         displayManager.displays.filter { it.flags and (Display.FLAG_PRESENTATION or Display.FLAG_PRIVATE) == 0 }
     }

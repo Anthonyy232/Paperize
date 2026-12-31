@@ -10,9 +10,11 @@ import com.anthonyla.paperize.service.wallpaper.WallpaperChangeService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
-class AndroidWallpaperActions @Inject constructor(
+class AndroidWallpaperActions
+@Inject
+constructor(
     @param:ApplicationContext private val context: Context,
-    private val liveReload: LiveWallpaperReload
+    private val liveReload: LiveWallpaperReload,
 ) : WallpaperActions {
     override fun change(screen: ScreenType?) = WallpaperChangeService.changeWallpaper(context, screen)
 

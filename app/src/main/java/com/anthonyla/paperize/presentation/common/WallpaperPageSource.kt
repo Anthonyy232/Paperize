@@ -24,10 +24,14 @@ fun <T : Any> StateFlow<SortOption>.sortedContents(scope: CoroutineScope, source
 
 @OptIn(ExperimentalCoroutinesApi::class)
 fun Flow<WallpaperPages>.wallpaperPages(scope: CoroutineScope) = flatMapLatest { pages ->
-    Pager(PagingConfig(pageSize = 64, initialLoadSize = 64, prefetchDistance = 16, maxSize = 320, jumpThreshold = 192)) {
-        WallpaperPageSource(pages)
-    }.flow
-}.cachedIn(scope)
+    Pager(
+            PagingConfig(pageSize = 64, initialLoadSize = 64, prefetchDistance = 16, maxSize = 320, jumpThreshold = 192)
+        ) {
+            WallpaperPageSource(pages)
+        }
+        .flow
+}
+    .cachedIn(scope)
 
 internal class WallpaperPageSource(private val pages: WallpaperPages) : PagingSource<Int, Wallpaper>() {
     override val jumpingSupported = true
@@ -40,16 +44,22 @@ internal class WallpaperPageSource(private val pages: WallpaperPages) : PagingSo
         val prepend = params is LoadParams.Prepend
         val start = if (prepend) maxOf(0, key - params.loadSize) else key
         val end = if (prepend) key else minOf(pages.count, start + params.loadSize)
-        val photos = if (start == end) emptyList() else runCatchingCancellable {
-            pages.load(start, end - start)
-        }.getOrElse { return LoadResult.Error(it) }
+        val photos =
+            if (start == end) emptyList()
+            else
+                runCatchingCancellable {
+                    pages.load(start, end - start)
+                }
+                    .getOrElse {
+                        return LoadResult.Error(it)
+                    }
         if (photos.size != end - start) return LoadResult.Invalid()
         return LoadResult.Page(
             data = photos,
             prevKey = start.takeIf { it > 0 },
             nextKey = end.takeIf { it < pages.count },
             itemsBefore = start,
-            itemsAfter = pages.count - end
+            itemsAfter = pages.count - end,
         )
     }
 }

@@ -57,13 +57,14 @@ import kotlinx.coroutines.launch
 private class HomeTab(
     @StringRes val title: Int,
     val icon: ImageVector,
-    val selectedIcon: ImageVector
+    val selectedIcon: ImageVector,
 )
 
-private val homeTabs = listOf(
-    HomeTab(R.string.wallpaper, Icons.Outlined.Image, Icons.Filled.Image),
-    HomeTab(R.string.library, Icons.Outlined.PhotoLibrary, Icons.Filled.PhotoLibrary)
-)
+private val homeTabs =
+    listOf(
+        HomeTab(R.string.wallpaper, Icons.Outlined.Image, Icons.Filled.Image),
+        HomeTab(R.string.library, Icons.Outlined.PhotoLibrary, Icons.Filled.PhotoLibrary),
+    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +73,7 @@ fun HomeScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToAlbum: (String, String?) -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
-    viewModel: HomeViewModel = hiltViewModel()
+    viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val scheduleSettings by viewModel.scheduleSettings.collectAsStateWithLifecycle()
@@ -107,17 +108,15 @@ fun HomeScreen(
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(
                             imageVector = Icons.Default.Settings,
-                            contentDescription = stringResource(R.string.settings_screen)
+                            contentDescription = stringResource(R.string.settings_screen),
                         )
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         Column(modifier = Modifier.padding(paddingValues).consumeWindowInsets(paddingValues)) {
-            PrimaryTabRow(
-                selectedTabIndex = pagerState.currentPage
-            ) {
+            PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
                 homeTabs.forEachIndexed { index, tab ->
                     val selected = index == pagerState.currentPage
                     val title = stringResource(tab.title)
@@ -132,15 +131,15 @@ fun HomeScreen(
                         icon = {
                             Icon(
                                 imageVector = if (selected) tab.selectedIcon else tab.icon,
-                                contentDescription = title
+                                contentDescription = title,
                             )
-                        }
+                        },
                     )
                 }
             }
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 1
+                beyondViewportPageCount = 1,
             ) { index ->
                 when (index) {
                     0 -> {
@@ -161,20 +160,21 @@ fun HomeScreen(
                                 lockWallpaper = currentLockWallpaper,
                                 liveWallpaper = currentLiveWallpaper,
                                 onNavigateToWallpaperView = onNavigateToWallpaperView,
-                                onRemoveWallpaper = { viewModel.removeCurrentWallpaper(it, mode) }
+                                onRemoveWallpaper = { viewModel.removeCurrentWallpaper(it, mode) },
                             )
                         }
                     }
-                    else -> LibraryScreen(
-                        albums = albums,
-                        onNavigateToAlbum = { albumId ->
-                            coroutineScope.launch {
-                                onNavigateToAlbum(albumId, viewModel.singleFolderId(albumId))
-                            }
-                        },
-                        onAddSubfolders = viewModel::previewSubfolders,
-                        onCreateAlbum = viewModel::createAlbum
-                    )
+                    else ->
+                        LibraryScreen(
+                            albums = albums,
+                            onNavigateToAlbum = { albumId ->
+                                coroutineScope.launch {
+                                    onNavigateToAlbum(albumId, viewModel.singleFolderId(albumId))
+                                }
+                            },
+                            onAddSubfolders = viewModel::previewSubfolders,
+                            onCreateAlbum = viewModel::createAlbum,
+                        )
                 }
             }
         }
@@ -197,7 +197,7 @@ fun HomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissSubfolders) { Text(stringResource(R.string.cancel)) }
-            }
+            },
         )
     }
 
@@ -210,18 +210,18 @@ fun HomeScreen(
             title = {
                 Text(
                     text = stringResource(R.string.select_live_wallpaper),
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Column {
                     Text(
                         text = stringResource(R.string.select_live_wallpaper_instruction),
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
                         text = stringResource(R.string.open_wallpaper_picker_instruction_newline),
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             },
@@ -239,7 +239,7 @@ fun HomeScreen(
                 TextButton(onClick = { viewModel.dismissLiveWallpaperPrompt() }) {
                     Text(stringResource(R.string.later))
                 }
-            }
+            },
         )
     }
 }

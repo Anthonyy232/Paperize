@@ -18,8 +18,8 @@ import com.anthonyla.paperize.domain.model.SortOption
 import com.anthonyla.paperize.domain.model.Wallpaper
 import com.anthonyla.paperize.domain.repository.WallpaperPages
 import com.anthonyla.paperize.domain.source.DocumentSource
-import com.anthonyla.paperize.domain.source.SourceImage
 import com.anthonyla.paperize.domain.source.SourceFolder
+import com.anthonyla.paperize.domain.source.SourceImage
 import com.anthonyla.paperize.domain.usecase.ImportWallpapersUseCase
 import com.anthonyla.paperize.domain.usecase.RefreshFolderUseCase
 import com.anthonyla.paperize.logPeakMemory
@@ -35,7 +35,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class LibraryBenchmark {
-    @Test fun largeLibrary() {
+    @Test
+    fun largeLibrary() {
         val arguments = InstrumentationRegistry.getArguments()
         val size = arguments.getString("librarySize")?.toInt() ?: 0
         assumeTrue(size > 20)
@@ -43,17 +44,26 @@ class LibraryBenchmark {
         val albumId = UUID.randomUUID().toString()
         val folderId = UUID.randomUUID().toString()
         val uri = "content://com.android.externalstorage.documents/tree/primary%3APictures%2FPhotos"
-        val images = List(size) {
-            val name = "IMG_${it.toString().padStart(6, '0')}.jpg"
-            testWallpaper(UUID.randomUUID().toString(), albumId, "$uri/document/primary%3APictures%2FPhotos%2F$name", folderId)
-                .copy(fileName = name)
-        }
+        val images =
+            List(size) {
+                val name = "IMG_${it.toString().padStart(6, '0')}.jpg"
+                testWallpaper(
+                        UUID.randomUUID().toString(),
+                        albumId,
+                        "$uri/document/primary%3APictures%2FPhotos%2F$name",
+                        folderId,
+                    )
+                    .copy(fileName = name)
+            }
         val scan = images.map { SourceImage(it.uri, it.fileName, it.dateModified) }
-        val documents = object : DocumentSource by AndroidDocumentSource(context) {
-            override fun retainReadPermission(uri: String) {}
-            override suspend fun readFolder(uri: String, onProgress: (Int) -> Unit) = SourceFolder("Photos", scan)
-            override suspend fun scanFolder(uri: String, onProgress: (Int) -> Unit) = scan
-        }
+        val documents =
+            object : DocumentSource by AndroidDocumentSource(context) {
+                override fun retainReadPermission(uri: String) {}
+
+                override suspend fun readFolder(uri: String, onProgress: (Int) -> Unit) = SourceFolder("Photos", scan)
+
+                override suspend fun scanFolder(uri: String, onProgress: (Int) -> Unit) = scan
+            }
         val db = Room.databaseBuilder(context, PaperizeDatabase::class.java, "benchmark-$albumId").build()
         try {
             runBlocking {
@@ -61,10 +71,11 @@ class LibraryBenchmark {
                 val rotation = WallpaperRepositoryImpl(db)
                 val refresh = RefreshFolderUseCase(albums, documents)
                 val sql = db.openHelper.readableDatabase
-                fun pragma(key: String) = sql.query("PRAGMA $key").use {
-                    it.moveToFirst()
-                    it.getLong(0)
-                }
+                fun pragma(key: String) =
+                    sql.query("PRAGMA $key").use {
+                        it.moveToFirst()
+                        it.getLong(0)
+                    }
                 fun databaseBytes() = (pragma("page_count") - pragma("freelist_count")) * pragma("page_size")
                 if (arguments.getString("importOnly") == "true") {
                     val importer = ImportWallpapersUseCase(documents, albums)
@@ -85,13 +96,18 @@ class LibraryBenchmark {
                     val folders = ids.mapIndexed { i, id ->
                         testFolder(id, albumId).copy(uri = "$uri-$i", coverUri = images[i].uri).toEntity()
                     }
-                    val nested = images.mapIndexed { i, image -> image.copy(folderId = ids[i], displayOrder = i).toEntity() }
-                    measureWork("remove-folders", beforeEach = {
-                        db.withTransaction {
-                            folders.forEach { db.folderDao().insertFolder(it) }
-                            db.wallpaperDao().insertWallpapers(nested)
-                        }
-                    }) {
+                    val nested = images.mapIndexed { i, image ->
+                        image.copy(folderId = ids[i], displayOrder = i).toEntity()
+                    }
+                    measureWork(
+                        "remove-folders",
+                        beforeEach = {
+                            db.withTransaction {
+                                folders.forEach { db.folderDao().insertFolder(it) }
+                                db.wallpaperDao().insertWallpapers(nested)
+                            }
+                        },
+                    ) {
                         albums.removeFoldersFromAlbum(albumId, ids)
                     }
                     assertEquals(0, albums.getAlbumSummariesFlow().first().single().wallpaperCount)
@@ -99,10 +115,13 @@ class LibraryBenchmark {
                 }
                 if (arguments.getString("directImportOnly") == "true") {
                     val direct = images.map { it.copy(folderId = null) }.shuffled(kotlin.random.Random(1))
-                    measureWork("import-direct", beforeEach = {
-                        db.clearAllTables()
-                        db.albumDao().insertAlbum(AlbumEntity(albumId, "Album", null))
-                    }) {
+                    measureWork(
+                        "import-direct",
+                        beforeEach = {
+                            db.clearAllTables()
+                            db.albumDao().insertAlbum(AlbumEntity(albumId, "Album", null))
+                        },
+                    ) {
                         assertEquals(size, albums.addWallpapersToAlbum(albumId, direct) { _, _ -> })
                     }
                     logPeakMemory()
@@ -139,24 +158,36 @@ class LibraryBenchmark {
                 if (arguments.getString("shortcutOnly") == "true") {
                     measureWork("shortcut") { assertEquals(folderId, db.albumDao().singleFolderId(albumId)) }
                     db.albumDao().insertAlbum(AlbumEntity("other", "Other", null))
-                    db.wallpaperDao().insertWallpapers(images.map { it.copy(id = "other-" + it.id, albumId = "other", folderId = null).toEntity() })
+                    db.wallpaperDao()
+                        .insertWallpapers(
+                            images.map { it.copy(id = "other-" + it.id, albumId = "other", folderId = null).toEntity() }
+                        )
                     measureWork("shortcut-mixed") { assertEquals(folderId, db.albumDao().singleFolderId(albumId)) }
                     return@runBlocking
                 }
                 if (arguments.getString("skewOnly") == "true") {
-                    measureWork("shuffle-lapping-lock", beforeEach = {
-                        db.wallpaperQueueDao().clearAllQueues()
-                        db.wallpaperQueueDao().savePolicy(QueuePolicy(albumId, ScreenType.LOCK, "SHUFFLE"))
-                        sql.execSQL("""
+                    measureWork(
+                        "shuffle-lapping-lock",
+                        beforeEach = {
+                            db.wallpaperQueueDao().clearAllQueues()
+                            db.wallpaperQueueDao().savePolicy(QueuePolicy(albumId, ScreenType.LOCK, "SHUFFLE"))
+                            sql.execSQL(
+                                """
                             INSERT INTO wallpaper_queue (albumId, wallpaperId, screenType, queuePosition)
                             SELECT albumId, id, 'LOCK', ? - displayOrder FROM wallpapers
                             WHERE albumId = ? AND displayOrder >= ?
-                        """, arrayOf<Any>(size - 1, albumId, size / 10))
-                    }) {
+                        """,
+                                arrayOf<Any>(size - 1, albumId, size / 10),
+                            )
+                        },
+                    ) {
                         val home = rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Shuffle)
                         assertEquals(images.last().id, home?.id)
                     }
-                    assertEquals(images.last().id, rotation.getAndDequeueWallpaper(albumId, ScreenType.LOCK, PlaybackOrder.Shuffle)?.id)
+                    assertEquals(
+                        images.last().id,
+                        rotation.getAndDequeueWallpaper(albumId, ScreenType.LOCK, PlaybackOrder.Shuffle)?.id,
+                    )
                     Log.i("PaperizeBench", "uneven queues database bytes=" + databaseBytes())
                     return@runBlocking
                 }
@@ -194,23 +225,50 @@ class LibraryBenchmark {
                     val beforeQueue = databaseBytes()
                     measureWork("sorted-first") {
                         db.wallpaperQueueDao().clearAllQueues()
-                        val first = rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Sorted(SortOption.NAME_DESC))
+                        val first =
+                            rotation.getAndDequeueWallpaper(
+                                albumId,
+                                ScreenType.HOME,
+                                PlaybackOrder.Sorted(SortOption.NAME_DESC),
+                            )
                         assertEquals(images.last().id, first?.id)
                     }
                     Log.i("PaperizeBench", "sorted queue bytes=" + (databaseBytes() - beforeQueue))
                     measureWork("sorted-next") {
-                        checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Sorted(SortOption.NAME_DESC)))
+                        checkNotNull(
+                            rotation.getAndDequeueWallpaper(
+                                albumId,
+                                ScreenType.HOME,
+                                PlaybackOrder.Sorted(SortOption.NAME_DESC),
+                            )
+                        )
                     }
                     measureWork("sorted-midpoint") {
-                        rotation.startSequenceAfter(albumId, ScreenType.HOME, images[size / 2].id, PlaybackOrder.Sorted(SortOption.NAME_ASC))
-                        val next = rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Sorted(SortOption.NAME_ASC))
+                        rotation.startSequenceAfter(
+                            albumId,
+                            ScreenType.HOME,
+                            images[size / 2].id,
+                            PlaybackOrder.Sorted(SortOption.NAME_ASC),
+                        )
+                        val next =
+                            rotation.getAndDequeueWallpaper(
+                                albumId,
+                                ScreenType.HOME,
+                                PlaybackOrder.Sorted(SortOption.NAME_ASC),
+                            )
                         assertEquals(images[size / 2 + 1].id, next?.id)
                     }
                     val ascending = PlaybackOrder.Sorted(SortOption.NAME_ASC)
-                    measureWork("sorted-wrap", beforeEach = {
-                        rotation.startSequenceAfter(albumId, ScreenType.HOME, images.last().id, ascending)
-                    }) {
-                        assertEquals(images.first().id, rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, ascending)?.id)
+                    measureWork(
+                        "sorted-wrap",
+                        beforeEach = {
+                            rotation.startSequenceAfter(albumId, ScreenType.HOME, images.last().id, ascending)
+                        },
+                    ) {
+                        assertEquals(
+                            images.first().id,
+                            rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, ascending)?.id,
+                        )
                     }
                     measureWork("sorted-two-screens") {
                         for (screen in listOf(ScreenType.HOME, ScreenType.LOCK)) {
@@ -223,18 +281,33 @@ class LibraryBenchmark {
                         rotation.startSequenceAfter(albumId, ScreenType.LOCK, home.id, ascending)
                     }
                     assertEquals(null, db.wallpaperQueueDao().getFirstQueuePosition(albumId, ScreenType.LOCK))
-                    measureWork("manual-skip", beforeEach = {
-                        db.wallpaperQueueDao().clearAllQueues()
-                        rotation.setCurrentWallpaper(albumId, ScreenType.HOME, images.last().id)
-                    }) {
-                        rotation.recordAppliedAndSkip(albumId, ScreenType.HOME, images[size / 2].id, PlaybackOrder.Album)
-                        assertEquals(images.first().id, rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id)
+                    measureWork(
+                        "manual-skip",
+                        beforeEach = {
+                            db.wallpaperQueueDao().clearAllQueues()
+                            rotation.setCurrentWallpaper(albumId, ScreenType.HOME, images.last().id)
+                        },
+                    ) {
+                        rotation.recordAppliedAndSkip(
+                            albumId,
+                            ScreenType.HOME,
+                            images[size / 2].id,
+                            PlaybackOrder.Album,
+                        )
+                        assertEquals(
+                            images.first().id,
+                            rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id,
+                        )
                     }
                     measureWork("restore-front") {
                         db.wallpaperQueueDao().clearAllQueues()
-                        val first = checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album))
+                        val first =
+                            checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album))
                         rotation.restoreWallpaperToQueueFront(albumId, ScreenType.HOME, first.id)
-                        assertEquals(first.id, rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id)
+                        assertEquals(
+                            first.id,
+                            rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id,
+                        )
                     }
                     return@runBlocking
                 }
@@ -254,19 +327,36 @@ class LibraryBenchmark {
                 }
                 if (arguments.getString("folderOnly") == "true") {
                     measureWork("folder-name-page") {
-                        assertEquals(images.first().id, albums.folderContents(folderId, SortOption.NAME_ASC).first().wallpapers.page().data.first().id)
+                        assertEquals(
+                            images.first().id,
+                            albums
+                                .folderContents(folderId, SortOption.NAME_ASC)
+                                .first()
+                                .wallpapers
+                                .page()
+                                .data
+                                .first()
+                                .id,
+                        )
                     }
                     measureWork("folder-middle-page") {
-                        val page = albums.folderContents(folderId, SortOption.DATE_ADDED_DESC).first().wallpapers.page(start = size / 2)
+                        val page =
+                            albums
+                                .folderContents(folderId, SortOption.DATE_ADDED_DESC)
+                                .first()
+                                .wallpapers
+                                .page(start = size / 2)
                         assertEquals(size / 2, page.itemsBefore)
                     }
-                    for (sort in listOf(SortOption.DATE_ADDED_DESC, SortOption.NAME_DESC, SortOption.DATE_MODIFIED_ASC)) {
+                    for (sort in
+                        listOf(SortOption.DATE_ADDED_DESC, SortOption.NAME_DESC, SortOption.DATE_MODIFIED_ASC)) {
                         val pages = albums.folderContents(folderId, sort).first().wallpapers
                         measureWork("folder-deep-$sort") {
                             val offset = maxOf(0, size - 128)
                             val page = pages.load(offset, 64)
                             assertEquals(minOf(size, 64), page.size)
-                            if (sort == SortOption.NAME_DESC) assertEquals(images[size - offset - 1].id, page.first().id)
+                            if (sort == SortOption.NAME_DESC)
+                                assertEquals(images[size - offset - 1].id, page.first().id)
                         }
                         measureWork("folder-scroll-$sort") {
                             val window = minOf(64, size / 8)
@@ -274,7 +364,8 @@ class LibraryBenchmark {
                                 val offset = size / 2 + index * window
                                 val page = pages.load(offset, window)
                                 assertEquals(window, page.size)
-                                if (sort == SortOption.NAME_DESC) assertEquals(images[size - offset - 1].id, page.first().id)
+                                if (sort == SortOption.NAME_DESC)
+                                    assertEquals(images[size - offset - 1].id, page.first().id)
                             }
                         }
                     }
@@ -284,18 +375,27 @@ class LibraryBenchmark {
                 measureWork("restore-existing") { albums.restoreWallpaper(images.last()) }
                 measureWork("refill") {
                     db.wallpaperQueueDao().clearAllQueues()
-                    assertEquals(images.first().id, rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id)
+                    assertEquals(
+                        images.first().id,
+                        rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id,
+                    )
                 }
-                measureWork("rotate") { checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)) }
-                fun queueRows() = sql.query("SELECT COUNT(*) FROM wallpaper_queue").use {
-                    it.moveToFirst()
-                    it.getInt(0)
+                measureWork("rotate") {
+                    checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album))
                 }
+                fun queueRows() =
+                    sql.query("SELECT COUNT(*) FROM wallpaper_queue").use {
+                        it.moveToFirst()
+                        it.getInt(0)
+                    }
                 assertEquals(0, queueRows())
                 Log.i("PaperizeBench", "one queue database bytes=" + databaseBytes())
                 measureWork("pick") {
                     rotation.startSequenceAfter(albumId, ScreenType.HOME, images[size / 2].id)
-                    assertEquals(images[size / 2 + 1].id, rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id)
+                    assertEquals(
+                        images[size / 2 + 1].id,
+                        rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Album)?.id,
+                    )
                 }
                 measureWork("shuffle-both") {
                     db.wallpaperQueueDao().clearAllQueues()
@@ -305,8 +405,10 @@ class LibraryBenchmark {
                 Log.i("PaperizeBench", "two queues database bytes=" + databaseBytes())
                 checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.LOCK, PlaybackOrder.Shuffle))
                 measureWork("shuffle-rotate-pair") {
-                    val home = checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Shuffle))
-                    val lock = checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.LOCK, PlaybackOrder.Shuffle))
+                    val home =
+                        checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.HOME, PlaybackOrder.Shuffle))
+                    val lock =
+                        checkNotNull(rotation.getAndDequeueWallpaper(albumId, ScreenType.LOCK, PlaybackOrder.Shuffle))
                     assertEquals(home.id, lock.id)
                 }
                 logPeakMemory()
@@ -319,7 +421,8 @@ class LibraryBenchmark {
 }
 
 internal suspend fun WallpaperPages.page(start: Int? = null): PagingSource.LoadResult.Page<Int, Wallpaper> {
-    val params = if (start == null) PagingSource.LoadParams.Refresh<Int>(null, loadSize = 64, placeholdersEnabled = true)
+    val params =
+        if (start == null) PagingSource.LoadParams.Refresh<Int>(null, loadSize = 64, placeholdersEnabled = true)
         else PagingSource.LoadParams.Append(start, loadSize = 64, placeholdersEnabled = true)
     val result = WallpaperPageSource(this).load(params)
     if (result is PagingSource.LoadResult.Error) throw result.throwable

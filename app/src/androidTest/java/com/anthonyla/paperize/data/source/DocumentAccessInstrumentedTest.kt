@@ -60,14 +60,16 @@ class DocumentAccessInstrumentedTest {
     private val appContext = ApplicationProvider.getApplicationContext<Context>()
     private val provider = TestProvider()
     private val resolver = ContentResolver.wrap(provider)
-    private val context = object : ContextWrapper(appContext) {
-        override fun getContentResolver(): ContentResolver = resolver
-    }
+    private val context =
+        object : ContextWrapper(appContext) {
+            override fun getContentResolver(): ContentResolver = resolver
+        }
     private val documents = AndroidDocumentSource(context)
     private val documentUri = "content://test/document/image"
     private val treeUri = Uri.parse("content://test/tree/root")
 
-    @Test fun sharedCopySurvivesSourceLossUntilLastAlbumIsRemoved() = withSharedImages { images, albums, db, directory ->
+    @Test
+    fun sharedCopySurvivesSourceLossUntilLastAlbumIsRemoved() = withSharedImages { images, albums, db, directory ->
         provider.mimeType = "application/octet-stream"
         images.importInto("target", listOf(Uri.parse(documentUri))) {}
         check(checkNotNull(provider.original).delete())
@@ -95,51 +97,56 @@ class DocumentAccessInstrumentedTest {
         assertTrue(directory.listFiles()!!.isEmpty())
     }
 
-    @Test fun invalidSecondImageRollsBackTheWholeShare() = withSharedImages { images, _, db, directory ->
+    @Test
+    fun invalidSecondImageRollsBackTheWholeShare() = withSharedImages { images, _, db, directory ->
         val error = runCatching {
             images.importInto("target", listOf(Uri.parse(documentUri), Uri.parse("content://test/other"))) {
                 checkNotNull(provider.original).writeText("invalid")
             }
-        }.exceptionOrNull()
+        }
+            .exceptionOrNull()
         assertTrue(error is IOException)
         assertTrue(db.wallpaperDao().getUrisInCollection("target", null).isEmpty())
         assertTrue(directory.listFiles()!!.isEmpty())
     }
 
-    @Test fun cancelledShareDiscardsStagedFiles() = withSharedImages { images, _, db, directory ->
+    @Test
+    fun cancelledShareDiscardsStagedFiles() = withSharedImages { images, _, db, directory ->
         val error = runCatching {
             images.importInto("target", listOf(Uri.parse(documentUri))) { throw CancellationException() }
-        }.exceptionOrNull()
+        }
+            .exceptionOrNull()
         assertTrue(error is CancellationException)
         assertTrue(db.wallpaperDao().getUrisInCollection("target", null).isEmpty())
         assertTrue(directory.listFiles()!!.isEmpty())
     }
 
-    private fun withSharedImages(
-        test: suspend (SharedImages, AlbumRepositoryImpl, PaperizeDatabase, File) -> Unit
-    ) = runBlocking {
-        val root = File(context.filesDir, "imports/test-${Random.nextLong()}")
-        val isolated = object : ContextWrapper(context) {
-            override fun getFilesDir() = root
-        }
-        val db = Room.inMemoryDatabaseBuilder(appContext, PaperizeDatabase::class.java).build()
-        val albums = AlbumRepositoryImpl(documents, db)
-        val source = File.createTempFile("share", ".jpg", context.cacheDir)
-        try {
-            writeJpeg(source, Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888))
-            provider.original = source
-            for (id in listOf("target", "second")) {
-                db.albumDao().insertAlbum(AlbumEntity(id, id, null))
+    private fun withSharedImages(test: suspend (SharedImages, AlbumRepositoryImpl, PaperizeDatabase, File) -> Unit) =
+        runBlocking {
+            val root = File(context.filesDir, "imports/test-${Random.nextLong()}")
+            val isolated =
+                object : ContextWrapper(context) {
+                    override fun getFilesDir() = root
+                }
+            val db = Room.inMemoryDatabaseBuilder(appContext, PaperizeDatabase::class.java).build()
+            val albums = AlbumRepositoryImpl(documents, db)
+            val source = File.createTempFile("share", ".jpg", context.cacheDir)
+            try {
+                writeJpeg(source, Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888))
+                provider.original = source
+                for (id in listOf("target", "second")) {
+                    db.albumDao().insertAlbum(AlbumEntity(id, id, null))
+                }
+                test(SharedImages(isolated, documents, albums, db), albums, db, File(root, "imports"))
+            } finally {
+                db.close()
+                source.delete()
+                root.deleteRecursively()
             }
-            test(SharedImages(isolated, documents, albums, db), albums, db, File(root, "imports"))
-        } finally {
-            db.close()
-            source.delete()
-            root.deleteRecursively()
         }
-    }
 
-    @Test fun thumbnailRequestsPreferProviderPreviewsAndFallBackToTheOriginal() = runBlocking {
+    @Test
+    fun thumbnailRequestsPreferProviderPreviewsAndFallBackToTheOriginal() = runBlocking {
         val original = File.createTempFile("photo", ".jpg", context.cacheDir)
         val preview = File.createTempFile("preview", ".jpg", context.cacheDir)
         val loader = ImageLoader(context)
@@ -164,7 +171,8 @@ class DocumentAccessInstrumentedTest {
         }
     }
 
-    @Test fun liveDecodeReusesTheReadableFileAndReopensOnlyOnResize() = runBlocking {
+    @Test
+    fun liveDecodeReusesTheReadableFileAndReopensOnlyOnResize() = runBlocking {
         val file = File.createTempFile("live", ".jpg", context.cacheDir)
         try {
             writeJpeg(file, Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888))
@@ -182,12 +190,18 @@ class DocumentAccessInstrumentedTest {
         }
     }
 
-    @Test fun supersededLiveFilesAreClosedEvenWithoutASurface() = runBlocking {
+    @Test
+    fun supersededLiveFilesAreClosedEvenWithoutASurface() = runBlocking {
         val file = File.createTempFile("live", ".jpg", context.cacheDir)
-        val renderer = PaperizeWallpaperRenderer(context, object : PaperizeWallpaperRenderer.Callbacks {
-            override fun queueEventOnGlThread(event: () -> Unit) = false
-            override fun requestRender() = Unit
-        })
+        val renderer =
+            PaperizeWallpaperRenderer(
+                context,
+                object : PaperizeWallpaperRenderer.Callbacks {
+                    override fun queueEventOnGlThread(event: () -> Unit) = false
+
+                    override fun requestRender() = Unit
+                },
+            )
         try {
             provider.original = file
             renderer.queueWallpaper(checkNotNull(ContentUriImageLoader.open(resolver, Uri.parse(documentUri))))
@@ -206,34 +220,49 @@ class DocumentAccessInstrumentedTest {
         }
     }
 
-    @Test fun thumbnailBenchmark() = runBlocking<Unit> {
-        val width = InstrumentationRegistry.getArguments().getString("thumbnailWidth")?.toInt() ?: 0
-        assumeTrue(width > 0)
-        val original = benchmarkJpeg(context)
-        val preview = File.createTempFile("preview", ".jpg", context.cacheDir)
-        val loader = ImageLoader(context)
-        try {
-            writeJpeg(preview, BitmapFactory.decodeFile(original.path, BitmapFactory.Options().apply { inSampleSize = 8 }))
-            provider.original = original
-            provider.preview = preview
-            val height = width * 5 / 3
-            val full = ImageRequest.Builder(context).data(documentUri).size(width, height)
-                .memoryCachePolicy(CachePolicy.DISABLED).build()
-            val thumb = thumbnailRequest(context, documentUri, width, height).newBuilder()
-                .memoryCachePolicy(CachePolicy.DISABLED).build()
-            measureWork("grid-original") { loader.checkImage(full) }
-            val fullOpens = provider.originalOpens
-            assertTrue(fullOpens > 0)
-            measureWork("grid-preview") { loader.checkImage(thumb) }
-            assertEquals(fullOpens, provider.originalOpens)
-            assertEquals(Point(width, height), provider.requestedSize)
-            Log.i("PaperizeBench", "provider payload bytes original=${original.length()} thumbnail=${preview.length()}")
-        } finally {
-            loader.shutdown()
-            original.delete()
-            preview.delete()
+    @Test
+    fun thumbnailBenchmark() =
+        runBlocking<Unit> {
+            val width = InstrumentationRegistry.getArguments().getString("thumbnailWidth")?.toInt() ?: 0
+            assumeTrue(width > 0)
+            val original = benchmarkJpeg(context)
+            val preview = File.createTempFile("preview", ".jpg", context.cacheDir)
+            val loader = ImageLoader(context)
+            try {
+                writeJpeg(
+                    preview,
+                    BitmapFactory.decodeFile(original.path, BitmapFactory.Options().apply { inSampleSize = 8 }),
+                )
+                provider.original = original
+                provider.preview = preview
+                val height = width * 5 / 3
+                val full =
+                    ImageRequest.Builder(context)
+                        .data(documentUri)
+                        .size(width, height)
+                        .memoryCachePolicy(CachePolicy.DISABLED)
+                        .build()
+                val thumb =
+                    thumbnailRequest(context, documentUri, width, height)
+                        .newBuilder()
+                        .memoryCachePolicy(CachePolicy.DISABLED)
+                        .build()
+                measureWork("grid-original") { loader.checkImage(full) }
+                val fullOpens = provider.originalOpens
+                assertTrue(fullOpens > 0)
+                measureWork("grid-preview") { loader.checkImage(thumb) }
+                assertEquals(fullOpens, provider.originalOpens)
+                assertEquals(Point(width, height), provider.requestedSize)
+                Log.i(
+                    "PaperizeBench",
+                    "provider payload bytes original=${original.length()} thumbnail=${preview.length()}",
+                )
+            } finally {
+                loader.shutdown()
+                original.delete()
+                preview.delete()
+            }
         }
-    }
 
     private suspend fun ImageLoader.checkImage(request: ImageRequest) {
         val result = execute(request)
@@ -245,18 +274,24 @@ class DocumentAccessInstrumentedTest {
         bitmap.recycle()
     }
 
-    @Test fun scanBenchmark() = runBlocking {
+    @Test
+    fun scanBenchmark() = runBlocking {
         val count = InstrumentationRegistry.getArguments().getString("scanSize")?.toInt() ?: 0
         assumeTrue(count > 0)
         val tree = "content://com.android.externalstorage.documents/tree/primary%3APictures%2FPhotos"
-        val rows = List(count) {
-            val name = "IMG_${it.toString().padStart(6, '0')}.jpg"
-            arrayOf<Any>("primary:Pictures/Photos/$name", name, "image/jpeg", it.toLong())
-        }.shuffled(Random(1))
+        val rows =
+            List(count) {
+                    val name = "IMG_${it.toString().padStart(6, '0')}.jpg"
+                    arrayOf<Any>("primary:Pictures/Photos/$name", name, "image/jpeg", it.toLong())
+                }
+                .shuffled(Random(1))
         provider.answer = { uri ->
             directoryCursor().apply {
                 if (uri.lastPathSegment == "children") rows.forEach { addRow(it) }
-                else addRow(arrayOf<Any>("primary:Pictures/Photos", "Photos", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                else
+                    addRow(
+                        arrayOf<Any>("primary:Pictures/Photos", "Photos", DocumentsContract.Document.MIME_TYPE_DIR, 0L)
+                    )
             }
         }
         measureWork("scan") {
@@ -268,10 +303,12 @@ class DocumentAccessInstrumentedTest {
         logPeakMemory()
     }
 
-    @Test fun imageMetadataUsesOneQueryAndClosesTheCursor() = runBlocking {
-        val cursor = directoryCursor().apply {
-            addRow(arrayOf<Any>("image", "photo.png", "image/png", 42L))
-        }
+    @Test
+    fun imageMetadataUsesOneQueryAndClosesTheCursor() = runBlocking {
+        val cursor =
+            directoryCursor().apply {
+                addRow(arrayOf<Any>("image", "photo.png", "image/png", 42L))
+            }
         provider.answer = { cursor }
         val image = documents.readImage(documentUri)
         assertEquals("photo.png", image.name)
@@ -280,10 +317,13 @@ class DocumentAccessInstrumentedTest {
         assertTrue(cursor.isClosed)
     }
 
-    @Test fun missingRequiresACompleteSuccessfulQuery() = runBlocking {
+    @Test
+    fun missingRequiresACompleteSuccessfulQuery() = runBlocking {
         provider.answer = { MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)) }
         assertTrue(documents.isMissing(documentUri))
-        provider.answer = { MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf<Any>("photo")) } }
+        provider.answer = {
+            MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf<Any>("photo")) }
+        }
         assertFalse(documents.isMissing(documentUri))
         provider.answer = { null }
         assertFalse(documents.isMissing(documentUri))
@@ -293,11 +333,13 @@ class DocumentAccessInstrumentedTest {
         assertFalse(documents.isMissing(documentUri))
     }
 
-    @Test fun loadingAndErrorResponsesDoNotProveDeletion() = runBlocking {
-        for (metadata in listOf(
-            Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) },
-            Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "Offline") }
-        )) {
+    @Test
+    fun loadingAndErrorResponsesDoNotProveDeletion() = runBlocking {
+        for (metadata in
+            listOf(
+                Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) },
+                Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "Offline") },
+            )) {
             provider.answer = {
                 MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { extras = metadata }
             }
@@ -305,17 +347,20 @@ class DocumentAccessInstrumentedTest {
         }
     }
 
-    @Test fun scanRejectsPartialResultsAndClosesItsCursor() = runBlocking {
-        val cursor = directoryCursor().apply {
-            addRow(arrayOf<Any>("image", "photo.png", "image/png", 1L))
-            extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
-        }
+    @Test
+    fun scanRejectsPartialResultsAndClosesItsCursor() = runBlocking {
+        val cursor =
+            directoryCursor().apply {
+                addRow(arrayOf<Any>("image", "photo.png", "image/png", 1L))
+                extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
+            }
         provider.answer = { cursor }
         assertTrue(runCatching { treeUri.scanFolderImages(context) {} }.exceptionOrNull() is IOException)
         assertTrue(cursor.isClosed)
     }
 
-    @Test fun scanKeepsImagesWithoutAModificationTime() = runBlocking {
+    @Test
+    fun scanKeepsImagesWithoutAModificationTime() = runBlocking {
         provider.answer = {
             directoryCursor().apply { addRow(arrayOf<Any?>("image", "photo.png", "image/png", null)) }
         }
@@ -324,29 +369,34 @@ class DocumentAccessInstrumentedTest {
         assertEquals(0L, image.modifiedAt)
     }
 
-    @Test fun incompleteRowsCannotTurnAPartialScanIntoDeletions() = runBlocking {
+    @Test
+    fun incompleteRowsCannotTurnAPartialScanIntoDeletions() = runBlocking {
         for (missing in listOf(0, 1, 2)) {
-            val cursor = directoryCursor().apply {
-                addRow(arrayOf<Any>("valid", "valid.png", "image/png", 1L))
-                addRow(arrayOf<Any?>("other", "other.png", "image/png", 2L).apply { this[missing] = null })
-            }
+            val cursor =
+                directoryCursor().apply {
+                    addRow(arrayOf<Any>("valid", "valid.png", "image/png", 1L))
+                    addRow(arrayOf<Any?>("other", "other.png", "image/png", 2L).apply { this[missing] = null })
+                }
             provider.answer = { cursor }
             assertTrue(runCatching { documents.scanFolder(treeUri.toString()) }.exceptionOrNull() is IOException)
             assertTrue(cursor.isClosed)
         }
     }
 
-    @Test fun scanDetectsCyclesAndKeepsMetadata() = runBlocking {
+    @Test
+    fun scanDetectsCyclesAndKeepsMetadata() = runBlocking {
         provider.answer = { uri ->
             when (DocumentsContract.getDocumentId(uri)) {
-                "root" -> directoryCursor().apply {
-                    addRow(arrayOf<Any>("child", "Child", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
-                    addRow(arrayOf<Any>("image", "photo.PNG", "image/png", 42L))
-                }
-                else -> directoryCursor().apply {
-                    addRow(arrayOf<Any>("root", "Root", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
-                    addRow(arrayOf<Any>("image", "photo.PNG", "image/png", 42L))
-                }
+                "root" ->
+                    directoryCursor().apply {
+                        addRow(arrayOf<Any>("child", "Child", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                        addRow(arrayOf<Any>("image", "photo.PNG", "image/png", 42L))
+                    }
+                else ->
+                    directoryCursor().apply {
+                        addRow(arrayOf<Any>("root", "Root", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                        addRow(arrayOf<Any>("image", "photo.PNG", "image/png", 42L))
+                    }
             }
         }
         val found = treeUri.scanFolderImages(context) {}
@@ -356,7 +406,8 @@ class DocumentAccessInstrumentedTest {
         assertEquals(2, provider.queries)
     }
 
-    @Test fun refreshUsesOneQueryPerDirectoryAndPreservesOpaqueDocumentIds() = runBlocking {
+    @Test
+    fun refreshUsesOneQueryPerDirectoryAndPreservesOpaqueDocumentIds() = runBlocking {
         val tree = Uri.parse("content://test/tree/primary%3APictures%2FVacances%20%23")
         val ids = listOf("中文/🎇 %+?#:a", "a/b%2F c", "image", "primary:Pictures/Vacances #/Été.jpg")
         provider.answer = {
@@ -369,23 +420,38 @@ class DocumentAccessInstrumentedTest {
         }
         val images = documents.scanFolder(tree.toString())
         assertEquals(1, provider.queries)
-        assertEquals(ids.map { DocumentsContract.buildDocumentUriUsingTree(tree, it).toString() }.sorted(), images.map { it.uri })
+        assertEquals(
+            ids.map { DocumentsContract.buildDocumentUriUsingTree(tree, it).toString() }.sorted(),
+            images.map { it.uri },
+        )
     }
 
-    @Test fun scanSkipsTrashedFilesButKeepsImagesInHiddenFolders() = runBlocking {
+    @Test
+    fun scanSkipsTrashedFilesButKeepsImagesInHiddenFolders() = runBlocking {
         provider.answer = { uri ->
             when (DocumentsContract.getDocumentId(uri)) {
-                "root" -> directoryCursor().apply {
-                    addRow(arrayOf<Any>("trashed", ".trashed54970.jpg", "image/jpeg", 1L))
-                    addRow(arrayOf<Any>("trash", ".Trash-123.png", "image/png", 2L))
-                    addRow(arrayOf<Any>("primary:Pictures/.trashed-1797497267-old.jpg", "old.jpg", "image/jpeg", 5L))
-                    addRow(arrayOf<Any>("primary:.trashed-1797497267-top.jpg", "top.jpg", "image/jpeg", 6L))
-                    addRow(arrayOf<Any>("primary:Pictures/.walls", ".walls", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
-                    addRow(arrayOf<Any>("plain", "photo.jpg", "image/jpeg", 3L))
-                }
-                "primary:Pictures/.walls" -> directoryCursor().apply {
-                    addRow(arrayOf<Any>("primary:Pictures/.walls/wall.png", "wall.png", "image/png", 4L))
-                }
+                "root" ->
+                    directoryCursor().apply {
+                        addRow(arrayOf<Any>("trashed", ".trashed54970.jpg", "image/jpeg", 1L))
+                        addRow(arrayOf<Any>("trash", ".Trash-123.png", "image/png", 2L))
+                        addRow(
+                            arrayOf<Any>("primary:Pictures/.trashed-1797497267-old.jpg", "old.jpg", "image/jpeg", 5L)
+                        )
+                        addRow(arrayOf<Any>("primary:.trashed-1797497267-top.jpg", "top.jpg", "image/jpeg", 6L))
+                        addRow(
+                            arrayOf<Any>(
+                                "primary:Pictures/.walls",
+                                ".walls",
+                                DocumentsContract.Document.MIME_TYPE_DIR,
+                                0L,
+                            )
+                        )
+                        addRow(arrayOf<Any>("plain", "photo.jpg", "image/jpeg", 3L))
+                    }
+                "primary:Pictures/.walls" ->
+                    directoryCursor().apply {
+                        addRow(arrayOf<Any>("primary:Pictures/.walls/wall.png", "wall.png", "image/png", 4L))
+                    }
                 else -> directoryCursor()
             }
         }
@@ -393,21 +459,26 @@ class DocumentAccessInstrumentedTest {
         assertEquals(setOf("photo.jpg", "wall.png"), found.map { it.name }.toSet())
     }
 
-    @Test fun previewNeedsNoFileMetadataOrModificationTimes() = runBlocking {
+    @Test
+    fun previewNeedsNoFileMetadataOrModificationTimes() = runBlocking {
         provider.answer = {
-            MatrixCursor(arrayOf(
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE
-            )).apply {
-                addRow(arrayOf<Any?>("file", null, "image/png"))
-                addRow(arrayOf<Any>("child", "Trips", DocumentsContract.Document.MIME_TYPE_DIR))
-            }
+            MatrixCursor(
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    )
+                )
+                .apply {
+                    addRow(arrayOf<Any?>("file", null, "image/png"))
+                    addRow(arrayOf<Any>("child", "Trips", DocumentsContract.Document.MIME_TYPE_DIR))
+                }
         }
         assertEquals("Trips", documents.childDirectories(treeUri.toString()).single().name)
     }
 
-    @Test fun folderImagesAreReadInUriOrder() = runBlocking {
+    @Test
+    fun folderImagesAreReadInUriOrder() = runBlocking {
         provider.answer = { uri ->
             directoryCursor().apply {
                 if (DocumentsContract.getDocumentId(uri) == "root") {
@@ -427,17 +498,21 @@ class DocumentAccessInstrumentedTest {
         assertEquals(listOf("a.png", "image.png", "c.png"), images.map { it.name })
     }
 
-    @Test fun failureInChildFolderDoesNotReturnPartialImport() = runBlocking {
+    @Test
+    fun failureInChildFolderDoesNotReturnPartialImport() = runBlocking {
         provider.answer = { uri ->
-            if (DocumentsContract.getDocumentId(uri) == "root") directoryCursor().apply {
-                addRow(arrayOf<Any>("image", "photo.png", "image/png", 42L))
-                addRow(arrayOf<Any>("child", "Child", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
-            } else null
+            if (DocumentsContract.getDocumentId(uri) == "root")
+                directoryCursor().apply {
+                    addRow(arrayOf<Any>("image", "photo.png", "image/png", 42L))
+                    addRow(arrayOf<Any>("child", "Child", DocumentsContract.Document.MIME_TYPE_DIR, 0L))
+                }
+            else null
         }
         assertTrue(runCatching { treeUri.scanFolderImages(context) {} }.exceptionOrNull() is IOException)
     }
 
-    @Test fun cancellingAnActiveScanCancelsTheProviderQuery() = runBlocking {
+    @Test
+    fun cancellingAnActiveScanCancelsTheProviderQuery() = runBlocking {
         val started = CountDownLatch(1)
         val cancelled = CountDownLatch(1)
         provider.onQuery = { signal ->
@@ -453,12 +528,15 @@ class DocumentAccessInstrumentedTest {
         assertEquals(0L, cancelled.count)
     }
 
-    private fun directoryCursor() = MatrixCursor(arrayOf(
-        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-        DocumentsContract.Document.COLUMN_MIME_TYPE,
-        DocumentsContract.Document.COLUMN_LAST_MODIFIED
-    ))
+    private fun directoryCursor() =
+        MatrixCursor(
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            )
+        )
 
     private class TestProvider : ContentProvider() {
         var queries = 0
@@ -469,35 +547,66 @@ class DocumentAccessInstrumentedTest {
         var requestedSize: Point? = null
         var answer: (Uri) -> Cursor? = { null }
         var onQuery: ((CancellationSignal?) -> Unit)? = null
+
         override fun onCreate() = true
-        override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
-                           selectionArgs: Array<out String>?, sortOrder: String?): Cursor? {
+
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+            sortOrder: String?,
+        ): Cursor? {
             queries++
             return answer(uri)
         }
-        override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
-                           selectionArgs: Array<out String>?, sortOrder: String?, cancellationSignal: CancellationSignal?): Cursor? {
+
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+            sortOrder: String?,
+            cancellationSignal: CancellationSignal?,
+        ): Cursor? {
             onQuery?.invoke(cancellationSignal)
             return query(uri, projection, selection, selectionArgs, sortOrder)
         }
+
         var mimeType = "image/jpeg"
+
         override fun getType(uri: Uri): String = mimeType
+
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             originalOpens++
             return ParcelFileDescriptor.open(checkNotNull(original), ParcelFileDescriptor.MODE_READ_ONLY).also {
                 descriptor = it.fileDescriptor
             }
         }
-        override fun openTypedAssetFile(uri: Uri, mimeTypeFilter: String, opts: Bundle?, signal: CancellationSignal?): AssetFileDescriptor? {
+
+        override fun openTypedAssetFile(
+            uri: Uri,
+            mimeTypeFilter: String,
+            opts: Bundle?,
+            signal: CancellationSignal?,
+        ): AssetFileDescriptor? {
             if (opts?.containsKey(ContentResolver.EXTRA_SIZE) != true) {
                 return super.openTypedAssetFile(uri, mimeTypeFilter, opts, signal)
             }
-            requestedSize = androidx.core.os.BundleCompat.getParcelable(opts, ContentResolver.EXTRA_SIZE, Point::class.java)
+            requestedSize =
+                androidx.core.os.BundleCompat.getParcelable(opts, ContentResolver.EXTRA_SIZE, Point::class.java)
             val file = preview ?: throw FileNotFoundException("No thumbnail")
-            return AssetFileDescriptor(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY), 0, file.length())
+            return AssetFileDescriptor(
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY),
+                0,
+                file.length(),
+            )
         }
+
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
         override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+
         override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
     }
 }

@@ -24,11 +24,12 @@ internal fun Context.startFirstAvailable(vararg intents: Intent) {
 
 internal fun Context.openLiveWallpaperPicker() {
     startFirstAvailable(
-        Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
-            WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-            ComponentName(this, PaperizeLiveWallpaperService::class.java)
-        ),
+        Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+            .putExtra(
+                WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                ComponentName(this, PaperizeLiveWallpaperService::class.java),
+            ),
         Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER),
-        Intent(Settings.ACTION_SETTINGS)
+        Intent(Settings.ACTION_SETTINGS),
     )
 }

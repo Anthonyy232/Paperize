@@ -23,10 +23,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class FolderViewViewModel @Inject constructor(
+class FolderViewViewModel
+@Inject
+constructor(
     savedStateHandle: SavedStateHandle,
     private val albumRepository: AlbumRepository,
-    private val refreshFolderUseCase: RefreshFolderUseCase
+    private val refreshFolderUseCase: RefreshFolderUseCase,
 ) : ViewModel() {
 
     private val folderId = savedStateHandle.toRoute<FolderRoute>().folderId
@@ -42,17 +44,20 @@ class FolderViewViewModel @Inject constructor(
     private val _message = MutableStateFlow<Int?>(null)
     val message = _message.asStateFlow()
 
-    fun dismissMessage() { _message.value = null }
+    fun dismissMessage() {
+        _message.value = null
+    }
 
     fun refresh() {
         if (_isRefreshing.value) return
         _message.value = null
         launchBusy(_isRefreshing) {
-            _message.value = if (runCatchingCancellable { refreshFolderUseCase(folderId) }.isSuccess) {
-                R.string.folder_refreshed
-            } else {
-                R.string.folder_refresh_failed
-            }
+            _message.value =
+                if (runCatchingCancellable { refreshFolderUseCase(folderId) }.isSuccess) {
+                    R.string.folder_refreshed
+                } else {
+                    R.string.folder_refresh_failed
+                }
         }
     }
 

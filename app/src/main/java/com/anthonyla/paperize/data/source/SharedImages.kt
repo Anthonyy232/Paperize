@@ -23,48 +23,55 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal val Context.importAuthority get() = "$packageName.imports"
+internal val Context.importAuthority
+    get() = "$packageName.imports"
 
 @Singleton
-class SharedImages @Inject constructor(
+class SharedImages
+@Inject
+constructor(
     @param:ApplicationContext private val context: Context,
     private val documents: DocumentSource,
     private val albums: AlbumRepository,
-    private val database: PaperizeDatabase
+    private val database: PaperizeDatabase,
 ) {
-    private val directory get() = File(context.filesDir, "imports")
+    private val directory
+        get() = File(context.filesDir, "imports")
+
     private val lock = Mutex()
 
     private fun uri(file: File) =
         FileProvider.getUriForFile(context.applicationContext, context.importAuthority, file).toString()
 
-    suspend fun importInto(albumId: String, sources: List<Uri>, onCopied: (Int) -> Unit) = withContext(Dispatchers.IO) {
-        lock.withLock {
-            val copies = mutableListOf<File>()
-            try {
-                if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create import directory")
-                val buffer = ByteArray(64 * 1024)
-                val wallpapers = sources.map { source ->
+    suspend fun importInto(albumId: String, sources: List<Uri>, onCopied: (Int) -> Unit) =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                val copies = mutableListOf<File>()
+                try {
+                    if (!directory.isDirectory && !directory.mkdirs())
+                        throw IOException("Cannot create import directory")
+                    val buffer = ByteArray(64 * 1024)
+                    val wallpapers = sources.map { source ->
+                        currentCoroutineContext().ensureActive()
+                        val metadata = documents.readImage(source.toString())
+                        val pending = File.createTempFile("image", ".tmp", directory)
+                        copies.add(pending)
+                        val extension = copyImage(source, pending, buffer)
+                        val file = File(directory, "${pending.nameWithoutExtension}.$extension")
+                        Files.move(pending.toPath(), file.toPath())
+                        copies[copies.lastIndex] = file
+                        onCopied(copies.size)
+                        metadata.copy(uri = uri(file)).toWallpaper(albumId)
+                    }
                     currentCoroutineContext().ensureActive()
-                    val metadata = documents.readImage(source.toString())
-                    val pending = File.createTempFile("image", ".tmp", directory)
-                    copies.add(pending)
-                    val extension = copyImage(source, pending, buffer)
-                    val file = File(directory, "${pending.nameWithoutExtension}.$extension")
-                    Files.move(pending.toPath(), file.toPath())
-                    copies[copies.lastIndex] = file
-                    onCopied(copies.size)
-                    metadata.copy(uri = uri(file)).toWallpaper(albumId)
+                    albums.addWallpapersToAlbum(albumId, wallpapers) { _, _ -> }
+                    copies.clear()
+                } finally {
+                    // Room may have committed just before cancellation reached the caller.
+                    if (copies.isNotEmpty()) withContext(NonCancellable) { removeUnreferenced(copies) }
                 }
-                currentCoroutineContext().ensureActive()
-                albums.addWallpapersToAlbum(albumId, wallpapers) { _, _ -> }
-                copies.clear()
-            } finally {
-                // Room may have committed just before cancellation reached the caller.
-                if (copies.isNotEmpty()) withContext(NonCancellable) { removeUnreferenced(copies) }
             }
         }
-    }
 
     private suspend fun copyImage(source: Uri, file: File, buffer: ByteArray): String {
         val input = context.contentResolver.openInputStream(source) ?: throw IOException("Image unavailable")
@@ -83,18 +90,20 @@ class SharedImages @Inject constructor(
         }
         var mimeType: String? = null
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
-            mimeType = info.mimeType
-            decoder.setTargetSize(1, 1)
-        }.recycle()
+                mimeType = info.mimeType
+                decoder.setTargetSize(1, 1)
+            }
+            .recycle()
         return MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
             ?: throw IOException("Unsupported image type")
     }
 
-    suspend fun removeUnusedCopies() = withContext(Dispatchers.IO) {
-        lock.withLock {
-            directory.listFiles()?.let { removeUnreferenced(it.asList()) }
+    suspend fun removeUnusedCopies() =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                directory.listFiles()?.let { removeUnreferenced(it.asList()) }
+            }
         }
-    }
 
     private suspend fun removeUnreferenced(files: List<File>) {
         for (batch in files.asSequence().chunked(500)) {

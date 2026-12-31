@@ -23,17 +23,13 @@ import kotlinx.coroutines.launch
 @HiltAndroidApp
 class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecycleObserver {
 
-    @Inject
-    lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject
-    lateinit var wallpaperScheduler: WallpaperScheduler
+    @Inject lateinit var wallpaperScheduler: WallpaperScheduler
 
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var settingsRepository: SettingsRepository
 
-    @Inject
-    lateinit var sharedImages: SharedImages
+    @Inject lateinit var sharedImages: SharedImages
 
     override fun onCreate() {
         super<Application>.onCreate()
@@ -56,19 +52,19 @@ class PaperizeApplication : Application(), Configuration.Provider, DefaultLifecy
     }
 
     override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder()
-            .setWorkerFactory(workerFactory)
-            .build()
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
     private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            WallpaperChangeService.NOTIFICATION_CHANNEL_ID,
-            getString(R.string.app_name),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = getString(R.string.notification_channel_description)
-            setShowBadge(false)
-        }
+        val channel =
+            NotificationChannel(
+                    WallpaperChangeService.NOTIFICATION_CHANNEL_ID,
+                    getString(R.string.app_name),
+                    NotificationManager.IMPORTANCE_LOW,
+                )
+                .apply {
+                    description = getString(R.string.notification_channel_description)
+                    setShowBadge(false)
+                }
 
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(channel)

@@ -26,12 +26,14 @@ import org.junit.Test
 class WallpaperViewViewModelTest {
     @get:Rule val viewModelRule = ViewModelTestRule()
 
-    @Test fun `the shuffle setting is unknown until it loads, not off`() = runTest {
+    @Test
+    fun `the shuffle setting is unknown until it loads, not off`() = runTest {
         val stored = MutableSharedFlow<ScheduleSettings>()
-        val settings = mockk<SettingsRepository> {
-            every { getScheduleSettingsFlow() } returns stored
-            every { getWallpaperModeFlow() } returns emptyFlow()
-        }
+        val settings =
+            mockk<SettingsRepository> {
+                every { getScheduleSettingsFlow() } returns stored
+                every { getWallpaperModeFlow() } returns emptyFlow()
+            }
         val savedState = SavedStateHandle()
         mockkStatic("androidx.navigation.SavedStateHandleKt")
         every { savedState.toRoute<WallpaperViewRoute>() } returns WallpaperViewRoute("id", "", "")

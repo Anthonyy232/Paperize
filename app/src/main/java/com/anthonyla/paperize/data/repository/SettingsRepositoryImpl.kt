@@ -25,11 +25,13 @@ import kotlinx.coroutines.flow.map
 
 private val DARK_MODE = booleanPreferencesKey("dark_mode")
 
-internal fun darkModeFromStored(stored: Boolean?): DarkMode = when (stored) {
-    null -> DarkMode.FOLLOW_SYSTEM
-    true -> DarkMode.DARK
-    false -> DarkMode.LIGHT
-}
+internal fun darkModeFromStored(stored: Boolean?): DarkMode =
+    when (stored) {
+        null -> DarkMode.FOLLOW_SYSTEM
+        true -> DarkMode.DARK
+        false -> DarkMode.LIGHT
+    }
+
 private val DYNAMIC_THEMING = booleanPreferencesKey("dynamic_theming")
 private val ANIMATE = booleanPreferencesKey("animate")
 private val FIRST_LAUNCH = booleanPreferencesKey("first_launch")
@@ -73,19 +75,20 @@ private val LOCK_EFFECTS = EffectKeys("lock")
 private val LIVE_EFFECTS = EffectKeys("live")
 
 @Singleton
-class SettingsRepositoryImpl @Inject constructor(
-    private val dataStore: DataStore<Preferences>
-) : SettingsRepository {
-    override fun getAppSettingsFlow(): Flow<AppSettings> = dataStore.data.map { prefs ->
-        val defaults = AppSettings()
-        AppSettings(
-            darkMode = darkModeFromStored(prefs[DARK_MODE]),
-            dynamicTheming = prefs[DYNAMIC_THEMING] ?: defaults.dynamicTheming,
-            animate = prefs[ANIMATE] ?: defaults.animate,
-            firstLaunch = prefs[FIRST_LAUNCH] ?: defaults.firstLaunch,
-            lastSeenVersionCode = prefs[LAST_SEEN_VERSION] ?: defaults.lastSeenVersionCode
-        )
-    }.distinctUntilChanged()
+class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStore<Preferences>) : SettingsRepository {
+    override fun getAppSettingsFlow(): Flow<AppSettings> =
+        dataStore.data
+            .map { prefs ->
+                val defaults = AppSettings()
+                AppSettings(
+                    darkMode = darkModeFromStored(prefs[DARK_MODE]),
+                    dynamicTheming = prefs[DYNAMIC_THEMING] ?: defaults.dynamicTheming,
+                    animate = prefs[ANIMATE] ?: defaults.animate,
+                    firstLaunch = prefs[FIRST_LAUNCH] ?: defaults.firstLaunch,
+                    lastSeenVersionCode = prefs[LAST_SEEN_VERSION] ?: defaults.lastSeenVersionCode,
+                )
+            }
+            .distinctUntilChanged()
 
     override suspend fun getWallpaperMode(): WallpaperMode = getWallpaperModeFlow().first()
 
@@ -101,7 +104,8 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun getScheduleSettings(): ScheduleSettings = getScheduleSettingsFlow().first()
 
-    override fun getScheduleSettingsFlow(): Flow<ScheduleSettings> = dataStore.data.map(::scheduleSettings).distinctUntilChanged()
+    override fun getScheduleSettingsFlow(): Flow<ScheduleSettings> =
+        dataStore.data.map(::scheduleSettings).distinctUntilChanged()
 
     override suspend fun updateScheduleSettings(transform: (ScheduleSettings) -> ScheduleSettings): ScheduleSettings {
         val updated = dataStore.edit { prefs ->
@@ -167,31 +171,32 @@ class SettingsRepositoryImpl @Inject constructor(
     private fun scheduleSettings(prefs: Preferences): ScheduleSettings {
         val defaults = ScheduleSettings()
         return ScheduleSettings(
-            enableChanger = prefs[ENABLE_CHANGER] ?: defaults.enableChanger,
-            separateSchedules = prefs[SEPARATE_SCHEDULES] ?: defaults.separateSchedules,
-            rotationOrder = prefs[ROTATION_ORDER]?.let { name -> SortOption.entries.find { it.name == name } },
-            shuffleEnabled = prefs[SHUFFLE_ENABLED] ?: defaults.shuffleEnabled,
-            homeEnabled = prefs[HOME_ENABLED] ?: defaults.homeEnabled,
-            lockEnabled = prefs[LOCK_ENABLED] ?: defaults.lockEnabled,
-            homeAlbumId = prefs[HOME_ALBUM_ID],
-            lockAlbumId = prefs[LOCK_ALBUM_ID],
-            liveAlbumId = prefs[LIVE_ALBUM_ID],
-            homeIntervalMinutes = prefs[HOME_INTERVAL_MINUTES] ?: defaults.homeIntervalMinutes,
-            lockIntervalMinutes = prefs[LOCK_INTERVAL_MINUTES] ?: defaults.lockIntervalMinutes,
-            liveIntervalMinutes = prefs[LIVE_INTERVAL_MINUTES] ?: defaults.liveIntervalMinutes,
-            scalingType = ScalingType.fromString(prefs[STATIC_SCALING_TYPE]),
-            liveScalingType = ScalingType.fromString(prefs[LIVE_SCALING_TYPE]),
-            homeScrollingEnabled = prefs[HOME_SCROLLING_ENABLED] ?: defaults.homeScrollingEnabled,
-            blurFitBackground = prefs[BLUR_FIT_BACKGROUND] ?: defaults.blurFitBackground,
-            homeEffects = prefs.readEffects(HOME_EFFECTS),
-            lockEffects = prefs.readEffects(LOCK_EFFECTS),
-            liveEffects = prefs.readEffects(LIVE_EFFECTS),
-            liveDoubleTap = prefs[LIVE_DOUBLE_TAP] ?: defaults.liveDoubleTap,
-            liveChangeOnScreenOff = prefs[LIVE_CHANGE_ON_SCREEN_OFF] ?: defaults.liveChangeOnScreenOff,
-            liveParallax = prefs[LIVE_PARALLAX] ?: defaults.liveParallax,
-            liveParallaxIntensity = prefs[LIVE_PARALLAX_INTENSITY] ?: defaults.liveParallaxIntensity,
-            adaptiveBrightness = prefs[ADAPTIVE_BRIGHTNESS] ?: defaults.adaptiveBrightness
-        ).validate()
+                enableChanger = prefs[ENABLE_CHANGER] ?: defaults.enableChanger,
+                separateSchedules = prefs[SEPARATE_SCHEDULES] ?: defaults.separateSchedules,
+                rotationOrder = prefs[ROTATION_ORDER]?.let { name -> SortOption.entries.find { it.name == name } },
+                shuffleEnabled = prefs[SHUFFLE_ENABLED] ?: defaults.shuffleEnabled,
+                homeEnabled = prefs[HOME_ENABLED] ?: defaults.homeEnabled,
+                lockEnabled = prefs[LOCK_ENABLED] ?: defaults.lockEnabled,
+                homeAlbumId = prefs[HOME_ALBUM_ID],
+                lockAlbumId = prefs[LOCK_ALBUM_ID],
+                liveAlbumId = prefs[LIVE_ALBUM_ID],
+                homeIntervalMinutes = prefs[HOME_INTERVAL_MINUTES] ?: defaults.homeIntervalMinutes,
+                lockIntervalMinutes = prefs[LOCK_INTERVAL_MINUTES] ?: defaults.lockIntervalMinutes,
+                liveIntervalMinutes = prefs[LIVE_INTERVAL_MINUTES] ?: defaults.liveIntervalMinutes,
+                scalingType = ScalingType.fromString(prefs[STATIC_SCALING_TYPE]),
+                liveScalingType = ScalingType.fromString(prefs[LIVE_SCALING_TYPE]),
+                homeScrollingEnabled = prefs[HOME_SCROLLING_ENABLED] ?: defaults.homeScrollingEnabled,
+                blurFitBackground = prefs[BLUR_FIT_BACKGROUND] ?: defaults.blurFitBackground,
+                homeEffects = prefs.readEffects(HOME_EFFECTS),
+                lockEffects = prefs.readEffects(LOCK_EFFECTS),
+                liveEffects = prefs.readEffects(LIVE_EFFECTS),
+                liveDoubleTap = prefs[LIVE_DOUBLE_TAP] ?: defaults.liveDoubleTap,
+                liveChangeOnScreenOff = prefs[LIVE_CHANGE_ON_SCREEN_OFF] ?: defaults.liveChangeOnScreenOff,
+                liveParallax = prefs[LIVE_PARALLAX] ?: defaults.liveParallax,
+                liveParallaxIntensity = prefs[LIVE_PARALLAX_INTENSITY] ?: defaults.liveParallaxIntensity,
+                adaptiveBrightness = prefs[ADAPTIVE_BRIGHTNESS] ?: defaults.adaptiveBrightness,
+            )
+            .validate()
     }
 
     private fun Preferences.readEffects(keys: EffectKeys): WallpaperEffects {
@@ -204,7 +209,7 @@ class SettingsRepositoryImpl @Inject constructor(
             enableVignette = this[keys.enableVignette] ?: defaults.enableVignette,
             vignettePercentage = this[keys.vignette] ?: defaults.vignettePercentage,
             enableGrayscale = this[keys.enableGrayscale] ?: defaults.enableGrayscale,
-            grayscalePercentage = this[keys.grayscale] ?: defaults.grayscalePercentage
+            grayscalePercentage = this[keys.grayscale] ?: defaults.grayscalePercentage,
         )
     }
 

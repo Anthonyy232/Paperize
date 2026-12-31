@@ -11,9 +11,11 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class ImportWallpapersUseCase @Inject constructor(
+class ImportWallpapersUseCase
+@Inject
+constructor(
     private val documents: DocumentSource,
-    private val albumRepository: AlbumRepository
+    private val albumRepository: AlbumRepository,
 ) {
     suspend fun addImages(albumId: String, uris: List<String>, onSaving: (Int, Int) -> Unit): Boolean =
         withContext(Dispatchers.IO) {
@@ -31,47 +33,55 @@ class ImportWallpapersUseCase @Inject constructor(
         albumId: String,
         uri: String,
         onScanning: (Int) -> Unit,
-        onSaving: (Int, Int) -> Unit
-    ): Boolean = withContext(Dispatchers.IO) {
-        val existing = albumRepository.matchingFolderUri(albumId, uri)
-        if (existing != null) {
-            if (existing == uri) documents.retainReadPermission(uri)
-            return@withContext false
+        onSaving: (Int, Int) -> Unit,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val existing = albumRepository.matchingFolderUri(albumId, uri)
+            if (existing != null) {
+                if (existing == uri) documents.retainReadPermission(uri)
+                return@withContext false
+            }
+            val source = documents.readFolder(uri, onScanning)
+            documents.retainReadPermission(uri)
+            albumRepository.addFolderToAlbum(source.toFolder(albumId, uri), onSaving)
         }
-        val source = documents.readFolder(uri, onScanning)
-        documents.retainReadPermission(uri)
-        albumRepository.addFolderToAlbum(source.toFolder(albumId, uri), onSaving)
-    }
 
-    suspend fun newSubfolders(uri: String): FolderAlbumPlan = withContext(Dispatchers.IO) {
-        albumRepository.planFolderAlbums(uri, documents.childDirectories(uri))
-    }
+    suspend fun newSubfolders(uri: String): FolderAlbumPlan =
+        withContext(Dispatchers.IO) {
+            albumRepository.planFolderAlbums(uri, documents.childDirectories(uri))
+        }
 
     suspend fun addSubfolders(
         plan: FolderAlbumPlan,
         onScanning: (Int) -> Unit,
-        onSaving: (Int, Int) -> Unit
-    ): Boolean = withContext(Dispatchers.IO) {
-        var added = false
-        var scanFailure: Throwable? = null
-        for (child in plan.children) {
-            onScanning(0)
-            val images = runCatchingCancellable { documents.scanFolder(child.uri, onScanning) }
-                .onFailure { if (scanFailure == null) scanFailure = it }
-                .getOrNull() ?: continue
-            if (images.isEmpty()) continue
-            val folder = SourceFolder(child.name, images).toFolder(newLibraryId(), child.uri)
-            if (plan.save(folder, onSaving)) added = true
+        onSaving: (Int, Int) -> Unit,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            var added = false
+            var scanFailure: Throwable? = null
+            for (child in plan.children) {
+                onScanning(0)
+                val images =
+                    runCatchingCancellable { documents.scanFolder(child.uri, onScanning) }
+                        .onFailure { if (scanFailure == null) scanFailure = it }
+                        .getOrNull() ?: continue
+                if (images.isEmpty()) continue
+                val folder = SourceFolder(child.name, images).toFolder(newLibraryId(), child.uri)
+                if (plan.save(folder, onSaving)) added = true
+            }
+            scanFailure?.let { throw it }
+            added
         }
-        scanFailure?.let { throw it }
-        added
-    }
 
     private fun SourceFolder.toFolder(albumId: String, uri: String): Folder {
         val folderId = newLibraryId()
         return Folder(
-            id = folderId, albumId = albumId, uri = uri, name = name, coverUri = null,
-            wallpapers = images.map { it.toWallpaper(albumId, folderId) }
+            id = folderId,
+            albumId = albumId,
+            uri = uri,
+            name = name,
+            coverUri = null,
+            wallpapers = images.map { it.toWallpaper(albumId, folderId) },
         )
     }
 }

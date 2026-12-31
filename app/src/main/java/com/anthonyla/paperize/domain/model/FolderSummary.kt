@@ -6,5 +6,5 @@ data class FolderSummary(
     val name: String,
     val uri: String,
     val coverUri: String? = null,
-    val addedAt: Long = 0
+    val addedAt: Long = 0,
 )

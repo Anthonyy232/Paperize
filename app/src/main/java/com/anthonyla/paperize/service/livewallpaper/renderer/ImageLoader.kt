@@ -16,25 +16,37 @@ import kotlinx.coroutines.withContext
 
 sealed interface ImageLoader {
     val frame: WallpaperFrame
+
     fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType, cropToViewport: Boolean = false): Bitmap?
+
     fun releasePendingFile() {}
 }
 
 object EmptyImageLoader : ImageLoader {
     override val frame = WallpaperFrame()
-    override fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType, cropToViewport: Boolean): Bitmap? = null
+
+    override fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType, cropToViewport: Boolean): Bitmap? =
+        null
 }
 
 class ContentUriImageLoader(
     private val contentResolver: ContentResolver,
     private val uri: Uri,
-    override val frame: WallpaperFrame = WallpaperFrame()
+    override val frame: WallpaperFrame = WallpaperFrame(),
 ) : ImageLoader {
     private val openedFile = AtomicReference<AssetFileDescriptor?>()
 
     override fun load(targetWidth: Int, targetHeight: Int, scalingType: ScalingType, cropToViewport: Boolean): Bitmap? =
         openedFile.getAndSet(null).use { file ->
-            decodeBitmap(contentResolver, uri, targetWidth, targetHeight, scalingType, allowUpscaling = false, openedFile = file) { w, h ->
+            decodeBitmap(
+                contentResolver,
+                uri,
+                targetWidth,
+                targetHeight,
+                scalingType,
+                allowUpscaling = false,
+                openedFile = file,
+            ) { w, h ->
                 if (cropToViewport) crop = centeredCrop(w, h, targetWidth, targetHeight)
             }
         }
@@ -44,7 +56,11 @@ class ContentUriImageLoader(
     }
 
     companion object {
-        suspend fun open(contentResolver: ContentResolver, uri: Uri, frame: WallpaperFrame = WallpaperFrame()): ContentUriImageLoader? {
+        suspend fun open(
+            contentResolver: ContentResolver,
+            uri: Uri,
+            frame: WallpaperFrame = WallpaperFrame(),
+        ): ContentUriImageLoader? {
             if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
             val loader = ContentUriImageLoader(contentResolver, uri, frame)
             return try {

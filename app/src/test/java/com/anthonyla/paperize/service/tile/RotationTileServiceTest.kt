@@ -18,7 +18,8 @@ import org.junit.Test
 
 class RotationTileServiceTest {
     @OptIn(ExperimentalCoroutinesApi::class)
-    @Test fun `tile follows in-app changes and requires an active live wallpaper`() = runTest {
+    @Test
+    fun `tile follows in-app changes and requires an active live wallpaper`() = runTest {
         val schedule = MutableStateFlow(ScheduleSettings())
         val mode = MutableStateFlow(WallpaperMode.STATIC)
         val settings = mockk<SettingsRepository>()
@@ -35,6 +36,9 @@ class RotationTileServiceTest {
         runCurrent()
         mode.value = WallpaperMode.LIVE
         runCurrent()
-        assertEquals(listOf(Tile.STATE_UNAVAILABLE, Tile.STATE_INACTIVE, Tile.STATE_ACTIVE, Tile.STATE_UNAVAILABLE), states)
+        assertEquals(
+            listOf(Tile.STATE_UNAVAILABLE, Tile.STATE_INACTIVE, Tile.STATE_ACTIVE, Tile.STATE_UNAVAILABLE),
+            states,
+        )
     }
 }

@@ -38,9 +38,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Singleton
-class AlbumRepositoryImpl @Inject constructor(
+class AlbumRepositoryImpl
+@Inject
+constructor(
     private val documents: DocumentSource,
-    private val database: PaperizeDatabase
+    private val database: PaperizeDatabase,
 ) : AlbumRepository {
     private val albumDao = database.albumDao()
     private val wallpaperDao = database.wallpaperDao()
@@ -51,8 +53,7 @@ class AlbumRepositoryImpl @Inject constructor(
 
     override suspend fun getAlbumIds() = albumDao.getAlbumIds()
 
-    override fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>> =
-        albumDao.getAlbumSummariesFlow()
+    override fun getAlbumSummariesFlow(): Flow<List<AlbumSummary>> = albumDao.getAlbumSummariesFlow()
 
     override suspend fun singleFolderId(albumId: String) = albumDao.singleFolderId(albumId)
 
@@ -60,27 +61,28 @@ class AlbumRepositoryImpl @Inject constructor(
         albumDao.getAlbumWithDetailsFlow(albumId).map { row ->
             AlbumContents(
                 row?.toDomainModel(sort),
-                pages(albumId, row?.directCount ?: 0, sort, "w.albumId = ? AND w.folderId IS NULL")
+                pages(albumId, row?.directCount ?: 0, sort, "w.albumId = ? AND w.folderId IS NULL"),
             )
         }
 
-    override suspend fun getDirectWallpaperIds(albumId: String) = withContext(Dispatchers.IO) {
-        wallpaperDao.getDirectWallpaperIds(albumId).use { cursor ->
-            val ids = MutableScatterSet<String>(cursor.count)
-            while (cursor.moveToNext()) {
-                ensureActive()
-                ids.add(cursor.getString(0))
+    override suspend fun getDirectWallpaperIds(albumId: String) =
+        withContext(Dispatchers.IO) {
+            wallpaperDao.getDirectWallpaperIds(albumId).use { cursor ->
+                val ids = MutableScatterSet<String>(cursor.count)
+                while (cursor.moveToNext()) {
+                    ensureActive()
+                    ids.add(cursor.getString(0))
+                }
+                ids.asSet()
             }
-            ids.asSet()
         }
-    }
 
     override fun folderContents(folderId: String, sort: SortOption) =
         folderDao.getFolderWithCounts(folderId).map { row ->
             FolderContents(
                 row?.folder,
                 pages(folderId, row?.wallpaperCount ?: 0, sort, "w.folderId = ?"),
-                pages(folderId, row?.removedCount ?: 0, sort, "w.folderId = ?", removed = true)
+                pages(folderId, row?.removedCount ?: 0, sort, "w.folderId = ?", removed = true),
             )
         }
 
@@ -89,7 +91,7 @@ class AlbumRepositoryImpl @Inject constructor(
         count: Int,
         sort: SortOption,
         where: String,
-        removed: Boolean = false
+        removed: Boolean = false,
     ): WallpaperPages {
         val order = "ORDER BY ${sort.wallpaperOrder()}"
         val table = if (removed) "excluded_wallpapers" else "wallpapers"
@@ -106,18 +108,22 @@ class AlbumRepositoryImpl @Inject constructor(
                 rowIds
             }
             if (rows == null) {
-                wallpaperDao.getWallpapers(RoomRawQuery("$select WHERE $where $order LIMIT ?") {
-                    it.bindText(1, id)
-                    it.bindLong(2, limit.toLong())
-                })
+                wallpaperDao.getWallpapers(
+                    RoomRawQuery("$select WHERE $where $order LIMIT ?") {
+                        it.bindText(1, id)
+                        it.bindLong(2, limit.toLong())
+                    }
+                )
             } else {
                 val size = minOf(limit, rows.size - offset)
                 if (size <= 0) return@WallpaperPages emptyList()
                 val binds = "?,".repeat(size - 1) + "?"
-                wallpaperDao.getWallpapers(RoomRawQuery("$select NOT INDEXED WHERE $where AND w.rowid IN ($binds) $order") {
-                    it.bindText(1, id)
-                    for (i in size - 1 downTo 0) it.bindLong(i + 2, rows[offset + i])
-                })
+                wallpaperDao.getWallpapers(
+                    RoomRawQuery("$select NOT INDEXED WHERE $where AND w.rowid IN ($binds) $order") {
+                        it.bindText(1, id)
+                        for (i in size - 1 downTo 0) it.bindLong(i + 2, rows[offset + i])
+                    }
+                )
             }
         }
     }
@@ -139,17 +145,17 @@ class AlbumRepositoryImpl @Inject constructor(
 
     override suspend fun getAllFolders() = folderDao.getAllFolders()
 
-    override suspend fun getFolderSummary(folderId: String): FolderSummary? =
-        folderDao.getFolderById(folderId)
+    override suspend fun getFolderSummary(folderId: String): FolderSummary? = folderDao.getFolderById(folderId)
 
     override suspend fun matchingFolderUri(albumId: String, uri: String): String? {
         val key = documents.directoryKey(uri)
         return folderDao.getFolderLocations(albumId).firstOrNull { documents.directoryKey(it.uri) == key }?.uri
     }
 
-    override suspend fun newDirectUris(albumId: String, uris: List<String>) = withContext(Dispatchers.IO) {
-        pendingDirectUris(albumId, uris).asSet()
-    }
+    override suspend fun newDirectUris(albumId: String, uris: List<String>) =
+        withContext(Dispatchers.IO) {
+            pendingDirectUris(albumId, uris).asSet()
+        }
 
     private suspend fun pendingDirectUris(albumId: String, uris: List<String>): MutableScatterSet<String> {
         val pending = MutableScatterSet<String>(uris.size)
@@ -191,32 +197,33 @@ class AlbumRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun planFolderAlbums(parentUri: String, children: List<ChildDirectory>) = database.withTransaction {
-        val eligible = eligibleChildren(children)
-        var pending = eligible.toMutableSet()
-        var version = insertionVersion
-        var retained = false
-        FolderAlbumPlan(eligible) { folder, onSaving ->
-            database.withTransaction save@{
-                if (version != insertionVersion) {
-                    pending = eligibleChildren(pending).toMutableSet()
+    override suspend fun planFolderAlbums(parentUri: String, children: List<ChildDirectory>) =
+        database.withTransaction {
+            val eligible = eligibleChildren(children)
+            var pending = eligible.toMutableSet()
+            var version = insertionVersion
+            var retained = false
+            FolderAlbumPlan(eligible) { folder, onSaving ->
+                database.withTransaction save@{
+                    if (version != insertionVersion) {
+                        pending = eligibleChildren(pending).toMutableSet()
+                        version = insertionVersion
+                    }
+                    val child = ChildDirectory(folder.uri, folder.name)
+                    if (child !in pending || folder.wallpapers.isEmpty()) return@save false
+                    albumDao.insertAlbum(AlbumEntity(id = folder.albumId, name = folder.name, coverUri = null))
+                    insertFolder(folder, onSaving)
+                    if (!retained) {
+                        currentCoroutineContext().ensureActive()
+                        documents.retainReadPermission(parentUri)
+                        retained = true
+                    }
+                    pending.remove(child)
                     version = insertionVersion
+                    true
                 }
-                val child = ChildDirectory(folder.uri, folder.name)
-                if (child !in pending || folder.wallpapers.isEmpty()) return@save false
-                albumDao.insertAlbum(AlbumEntity(id = folder.albumId, name = folder.name, coverUri = null))
-                insertFolder(folder, onSaving)
-                if (!retained) {
-                    currentCoroutineContext().ensureActive()
-                    documents.retainReadPermission(parentUri)
-                    retained = true
-                }
-                pending.remove(child)
-                version = insertionVersion
-                true
             }
         }
-    }
 
     override suspend fun createAlbum(name: String): Boolean = database.withTransaction {
         if (albumDao.getAlbumNames().any { it.equals(name, ignoreCase = true) }) return@withTransaction false
@@ -232,12 +239,13 @@ class AlbumRepositoryImpl @Inject constructor(
     override suspend fun addWallpapersToAlbum(
         albumId: String,
         wallpapers: List<Wallpaper>,
-        onProgress: (saved: Int, total: Int) -> Unit
+        onProgress: (saved: Int, total: Int) -> Unit,
     ): Int = database.withTransaction {
         checkNotNull(albumDao.getAlbumById(albumId))
         val pending = pendingDirectUris(albumId, wallpapers.map { it.uri })
         if (pending.isEmpty()) return@withTransaction 0
-        val additions = if (pending.size == wallpapers.size) wallpapers else wallpapers.filter { pending.remove(it.uri) }
+        val additions =
+            if (pending.size == wallpapers.size) wallpapers else wallpapers.filter { pending.remove(it.uri) }
         appendWallpapers(albumId, additions, onProgress)
         refreshAlbum(albumId)
         additions.size
@@ -245,7 +253,7 @@ class AlbumRepositoryImpl @Inject constructor(
 
     override suspend fun addFolderToAlbum(
         folder: Folder,
-        onProgress: (saved: Int, total: Int) -> Unit
+        onProgress: (saved: Int, total: Int) -> Unit,
     ): Boolean = database.withTransaction {
         val albumId = folder.albumId
         checkNotNull(albumDao.getAlbumById(albumId))
@@ -301,8 +309,9 @@ class AlbumRepositoryImpl @Inject constructor(
                     )
                     INSERT OR REPLACE INTO wallpaper_queue (id, albumId, wallpaperId, screenType, queuePosition)
                     SELECT id, ?, wallpaperId, ?, position FROM ranked WHERE position <> queuePosition
-                """.trimIndent(),
-                arrayOf<Any>(first - 1, albumId, screen.name, albumId, screen.name)
+                """
+                    .trimIndent(),
+                arrayOf<Any>(first - 1, albumId, screen.name, albumId, screen.name),
             )
         }
     }
@@ -325,7 +334,7 @@ class AlbumRepositoryImpl @Inject constructor(
     private suspend fun appendWallpapers(
         albumId: String,
         wallpapers: List<Wallpaper>,
-        onProgress: (saved: Int, total: Int) -> Unit
+        onProgress: (saved: Int, total: Int) -> Unit,
     ) {
         val firstOrder = wallpaperDao.getMaxOrder(albumId) + 1
         database.openHelper.writableDatabase.insertBatches(wallpapers, firstOrder, onProgress)
@@ -334,11 +343,10 @@ class AlbumRepositoryImpl @Inject constructor(
 
     override suspend fun removeWallpapersFromAlbum(
         albumId: String,
-        wallpaperIds: Collection<String>
+        wallpaperIds: Collection<String>,
     ) {
         database.withTransaction {
-            val removed = wallpaperIds.queryBatches()
-                .sumOf { wallpaperDao.deleteAlbumWallpapers(albumId, it) }
+            val removed = wallpaperIds.queryBatches().sumOf { wallpaperDao.deleteAlbumWallpapers(albumId, it) }
             if (removed > 0) refreshAlbum(albumId)
         }
     }
@@ -374,15 +382,15 @@ class AlbumRepositoryImpl @Inject constructor(
     }
 
     override suspend fun pruneMissingEntries(albumId: String) {
-        val missingFolders = folderDao.getFolderLocations(albumId).mapNotNull { folder ->
-            currentCoroutineContext().ensureActive()
-            folder.id.takeIf { documents.isMissing(folder.uri, isTree = true) }
-        }
+        val missingFolders =
+            folderDao.getFolderLocations(albumId).mapNotNull { folder ->
+                currentCoroutineContext().ensureActive()
+                folder.id.takeIf { documents.isMissing(folder.uri, isTree = true) }
+            }
         val missingImages = confirmedMissing(wallpaperDao.getUrisInCollection(albumId, null))
         if (missingFolders.isEmpty() && missingImages.isEmpty()) return
         database.withTransaction {
-            val removed = deleteFolders(albumId, missingFolders) +
-                deleteImages(albumId, null, missingImages)
+            val removed = deleteFolders(albumId, missingFolders) + deleteImages(albumId, null, missingImages)
             if (removed > 0) refreshAlbum(albumId)
         }
     }

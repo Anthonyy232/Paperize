@@ -13,10 +13,11 @@ private const val BACKDROP_BLUR_PERCENT = 25
 private val weights = run {
     val sigma = blurSigma(BACKDROP_BLUR_PERCENT)
     val radius = ceil(3 * sigma).toInt()
-    val gaussian = FloatArray(2 * radius + 1) {
-        val x = (it - radius) / sigma
-        exp(-0.5f * x * x)
-    }
+    val gaussian =
+        FloatArray(2 * radius + 1) {
+            val x = (it - radius) / sigma
+            exp(-0.5f * x * x)
+        }
     val sum = gaussian.sum()
     FloatArray(gaussian.size) { gaussian[it] / sum }
 }
@@ -44,7 +45,12 @@ fun createBlurredBackdrop(source: Bitmap): Bitmap {
 }
 
 private fun blurAndTranspose(
-    source: IntArray, result: IntArray, width: Int, height: Int, inStride: Int, outStride: Int
+    source: IntArray,
+    result: IntArray,
+    width: Int,
+    height: Int,
+    inStride: Int,
+    outStride: Int,
 ) {
     val radius = weights.size / 2
     for (y in 0 until height) for (x in 0 until width) {
@@ -60,7 +66,7 @@ private fun blurAndTranspose(
             g += (pixel ushr 8 and 255) * weight
             b += (pixel and 255) * weight
         }
-        result[x * outStride + y] = (a.roundToInt() shl 24) or (r.roundToInt() shl 16) or
-            (g.roundToInt() shl 8) or b.roundToInt()
+        result[x * outStride + y] =
+            (a.roundToInt() shl 24) or (r.roundToInt() shl 16) or (g.roundToInt() shl 8) or b.roundToInt()
     }
 }

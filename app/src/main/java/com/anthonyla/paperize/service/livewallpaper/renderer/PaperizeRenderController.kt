@@ -4,6 +4,8 @@ import android.util.Log
 import com.anthonyla.paperize.core.runCatchingCancellable
 import com.anthonyla.paperize.service.wallpaper.LiveWallpaperReload.Reason
 import com.anthonyla.paperize.service.wallpaper.MAX_WALLPAPER_LOAD_RETRIES
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -12,21 +14,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 internal class LiveSelection(
     val loader: ImageLoader,
     val applied: (suspend () -> Unit)? = null,
     val restore: (suspend () -> Unit)? = null,
-    val nextSampleIndex: Int = 0
+    val nextSampleIndex: Int = 0,
 )
 
 internal class PaperizeRenderController(
     private val queueWallpaper: (ImageLoader, Boolean) -> Unit,
     private val controllerScope: CoroutineScope,
     private val openWallpaper: suspend (Reason, Int?) -> LiveSelection?,
-    private val cancelPending: (ImageLoader) -> Unit
+    private val cancelPending: (ImageLoader) -> Unit,
 ) {
     var visible = false
         set(value) {
@@ -57,6 +57,7 @@ internal class PaperizeRenderController(
     private var currentReason = Reason.RESTORE
     private val restoring: Boolean
         get() = currentReason == Reason.RESTORE && (selectionJob?.isActive == true || queued != null)
+
     private var selectionJob: Job? = null
     private var queued: LiveSelection? = null
     private var decodeFailures = 0
@@ -118,10 +119,11 @@ internal class PaperizeRenderController(
                     } else {
                         selection.loader.releasePendingFile()
                     }
-                }.onFailure { e ->
-                    Log.e(TAG, "Error reloading wallpaper", e)
-                    if (isActive && pending == null) retryLater(reason)
                 }
+                    .onFailure { e ->
+                        Log.e(TAG, "Error reloading wallpaper", e)
+                        if (isActive && pending == null) retryLater(reason)
+                    }
             } finally {
                 if (isActive) {
                     selectionJob = null

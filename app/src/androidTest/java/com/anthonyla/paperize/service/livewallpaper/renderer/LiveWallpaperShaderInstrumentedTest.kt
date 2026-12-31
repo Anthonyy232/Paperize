@@ -59,15 +59,25 @@ class LiveWallpaperShaderInstrumentedTest {
     private var failAllocation = 0
     private var renderRequests = 0
     private var nowNanos = TimeUnit.SECONDS.toNanos(10)
-    private val renderer = PaperizeWallpaperRenderer(app, object : PaperizeWallpaperRenderer.Callbacks {
-        override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
-        override fun requestRender() { renderRequests++ }
-        override fun onDecodeResult(loader: ImageLoader, success: Boolean) {
-            decodes.offer(loader to success)
-        }
-    }, nanoTime = { nowNanos }, createBuffer = { width, height ->
-        GLFrameBuffer.create(if (++allocations == failAllocation) 0 else width, height)
-    })
+    private val renderer =
+        PaperizeWallpaperRenderer(
+            app,
+            object : PaperizeWallpaperRenderer.Callbacks {
+                override fun queueEventOnGlThread(event: () -> Unit): Boolean = uploads.offer(event)
+
+                override fun requestRender() {
+                    renderRequests++
+                }
+
+                override fun onDecodeResult(loader: ImageLoader, success: Boolean) {
+                    decodes.offer(loader to success)
+                }
+            },
+            nanoTime = { nowNanos },
+            createBuffer = { width, height ->
+                GLFrameBuffer.create(if (++allocations == failAllocation) 0 else width, height)
+            },
+        )
 
     @Before
     fun createGlContext() {
@@ -81,36 +91,50 @@ class LiveWallpaperShaderInstrumentedTest {
             EGL14.eglChooseConfig(
                 display,
                 intArrayOf(
-                    EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
-                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-                    EGL14.EGL_RED_SIZE, 8,
-                    EGL14.EGL_GREEN_SIZE, 8,
-                    EGL14.EGL_BLUE_SIZE, 8,
-                    EGL14.EGL_ALPHA_SIZE, 8,
-                    EGL14.EGL_NONE
+                    EGL14.EGL_SURFACE_TYPE,
+                    EGL14.EGL_PBUFFER_BIT,
+                    EGL14.EGL_RENDERABLE_TYPE,
+                    EGL14.EGL_OPENGL_ES2_BIT,
+                    EGL14.EGL_RED_SIZE,
+                    8,
+                    EGL14.EGL_GREEN_SIZE,
+                    8,
+                    EGL14.EGL_BLUE_SIZE,
+                    8,
+                    EGL14.EGL_ALPHA_SIZE,
+                    8,
+                    EGL14.EGL_NONE,
                 ),
                 0,
                 configs,
                 0,
                 configs.size,
                 configCount,
-                0
+                0,
             )
         )
         val config = requireNotNull(configs.first())
-        context = EGL14.eglCreateContext(
-            display,
-            config,
-            EGL14.EGL_NO_CONTEXT,
-            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE),
-            0
-        )
-        surface = EGL14.eglCreatePbufferSurface(
-            display,
-            config,
-            intArrayOf(EGL14.EGL_WIDTH, renderWidth ?: SIZE, EGL14.EGL_HEIGHT, renderWidth?.let { it * 20 / 9 } ?: SIZE, EGL14.EGL_NONE),
-            0
-        )
+        context =
+            EGL14.eglCreateContext(
+                display,
+                config,
+                EGL14.EGL_NO_CONTEXT,
+                intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE),
+                0,
+            )
+        surface =
+            EGL14.eglCreatePbufferSurface(
+                display,
+                config,
+                intArrayOf(
+                    EGL14.EGL_WIDTH,
+                    renderWidth ?: SIZE,
+                    EGL14.EGL_HEIGHT,
+                    renderWidth?.let { it * 20 / 9 } ?: SIZE,
+                    EGL14.EGL_NONE,
+                ),
+                0,
+            )
         assertTrue(EGL14.eglMakeCurrent(display, surface, surface, context))
         GLES20.glViewport(0, 0, SIZE, SIZE)
         GLES20.glDisable(GLES20.GL_BLEND)
@@ -122,7 +146,7 @@ class LiveWallpaperShaderInstrumentedTest {
             display,
             EGL14.EGL_NO_SURFACE,
             EGL14.EGL_NO_SURFACE,
-            EGL14.EGL_NO_CONTEXT
+            EGL14.EGL_NO_CONTEXT,
         )
         EGL14.eglDestroySurface(display, surface)
         EGL14.eglDestroyContext(display, context)
@@ -219,13 +243,14 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun enablingParallaxRestoresTheOffscreenPixelsOfTheCurrentPhoto() {
-        val image = Bitmap.createBitmap(3 * SIZE, SIZE, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.GREEN)
-            Canvas(this).apply {
-                drawRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), Paint().apply { color = Color.RED })
-                drawRect(2f * SIZE, 0f, 3f * SIZE, SIZE.toFloat(), Paint().apply { color = Color.BLUE })
+        val image =
+            Bitmap.createBitmap(3 * SIZE, SIZE, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.GREEN)
+                Canvas(this).apply {
+                    drawRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), Paint().apply { color = Color.RED })
+                    drawRect(2f * SIZE, 0f, 3f * SIZE, SIZE.toFloat(), Paint().apply { color = Color.BLUE })
+                }
             }
-        }
         val loader = pngLoader(image)
         val cropped = checkNotNull(loader.load(SIZE, SIZE, ScalingType.FILL, cropToViewport = true))
         assertEquals(SIZE, cropped.width)
@@ -308,10 +333,12 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun cachedBlurTracksPanEffectsAndBothLayersOfTheFade() {
-        val image = Bitmap.createBitmap(2 * SIZE, SIZE, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.RED)
-            Canvas(this).drawRect(SIZE.toFloat(), 0f, 2f * SIZE, SIZE.toFloat(), Paint().apply { color = Color.BLUE })
-        }
+        val image =
+            Bitmap.createBitmap(2 * SIZE, SIZE, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.RED)
+                Canvas(this)
+                    .drawRect(SIZE.toFloat(), 0f, 2f * SIZE, SIZE.toFloat(), Paint().apply { color = Color.BLUE })
+            }
         createRendererSurface()
         val blur = WallpaperEffects(enableBlur = true, blurPercentage = 60)
         renderer.updateEffects(blur)
@@ -444,10 +471,11 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun blurredFitBackgroundFillsTheBarsTheRightWayUpWithAndWithoutBlur() {
-        val bitmap = Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.BLUE)
-            Canvas(this).drawRect(0f, 0f, SIZE * 2f, SIZE / 2f, Paint().apply { color = Color.RED })
-        }
+        val bitmap =
+            Bitmap.createBitmap(SIZE * 2, SIZE, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.BLUE)
+                Canvas(this).drawRect(0f, 0f, SIZE * 2f, SIZE / 2f, Paint().apply { color = Color.RED })
+            }
         createRendererSurface()
         renderer.updateScalingType(ScalingType.STRETCH)
         renderer.queueWallpaper(pngLoader(bitmap), skipCrossfade = true)
@@ -529,10 +557,11 @@ class LiveWallpaperShaderInstrumentedTest {
         val horizontalTexture = createTexture(horizontal)
         val verticalTexture = createTexture(vertical)
 
-        val blurProgram = GLUtil.createProgram(
-            GLShaders.VERTEX_SHADER,
-            GLShaders.BLUR_FRAGMENT_SHADER
-        )
+        val blurProgram =
+            GLUtil.createProgram(
+                GLShaders.VERTEX_SHADER,
+                GLShaders.BLUR_FRAGMENT_SHADER,
+            )
         try {
             drawBlur(blurProgram, horizontalTexture, 1f, 0f)
             assertTrue(Color.red(readPixel(SIZE / 2, SIZE / 2)) in 10..245)
@@ -547,7 +576,11 @@ class LiveWallpaperShaderInstrumentedTest {
 
     @Test
     fun liveBlurSpreadsAnEdgeAsFarAsStaticBlur() {
-        val static = processBitmap(boundaryBitmap(horizontalBoundary = true), WallpaperEffects(enableBlur = true, blurPercentage = 100))
+        val static =
+            processBitmap(
+                boundaryBitmap(horizontalBoundary = true),
+                WallpaperEffects(enableBlur = true, blurPercentage = 100),
+            )
         try {
             createRendererSurface()
             renderer.updateEffects(WallpaperEffects(enableBlur = true, blurPercentage = 100))
@@ -587,7 +620,7 @@ class LiveWallpaperShaderInstrumentedTest {
         darken: Float = 0f,
         vignette: Float = 0f,
         grayscale: Float = 0f,
-        adaptiveBrightness: Float = 1f
+        adaptiveBrightness: Float = 1f,
     ) {
         prepareDraw(program, texture)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_alpha"), 1f)
@@ -596,7 +629,7 @@ class LiveWallpaperShaderInstrumentedTest {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_grayscaleFactor"), grayscale)
         GLES20.glUniform1f(
             GLES20.glGetUniformLocation(program, "u_adaptiveBrightnessFactor"),
-            adaptiveBrightness
+            adaptiveBrightness,
         )
         finishDraw(program)
     }
@@ -623,7 +656,7 @@ class LiveWallpaperShaderInstrumentedTest {
             1,
             false,
             identity,
-            0
+            0,
         )
 
         val position = GLES20.glGetAttribLocation(program, "a_position")
@@ -636,7 +669,7 @@ class LiveWallpaperShaderInstrumentedTest {
             GLES20.GL_FLOAT,
             false,
             0,
-            GLGeometry.createFloatBuffer(GLGeometry.VERTICES)
+            GLGeometry.createFloatBuffer(GLGeometry.VERTICES),
         )
         GLES20.glVertexAttribPointer(
             textureCoordinate,
@@ -644,7 +677,7 @@ class LiveWallpaperShaderInstrumentedTest {
             GLES20.GL_FLOAT,
             false,
             0,
-            GLGeometry.createFloatBuffer(GLGeometry.TEX_COORDS)
+            GLGeometry.createFloatBuffer(GLGeometry.TEX_COORDS),
         )
     }
 
@@ -676,7 +709,7 @@ class LiveWallpaperShaderInstrumentedTest {
             buffer.get(3).toInt() and 0xff,
             buffer.get(0).toInt() and 0xff,
             buffer.get(1).toInt() and 0xff,
-            buffer.get(2).toInt() and 0xff
+            buffer.get(2).toInt() and 0xff,
         )
     }
 

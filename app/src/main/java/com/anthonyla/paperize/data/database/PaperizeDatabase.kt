@@ -24,56 +24,67 @@ import com.anthonyla.paperize.data.database.entities.WallpaperEntity
 import com.anthonyla.paperize.data.database.entities.WallpaperQueueEntity
 
 @Database(
-    entities = [
-        AlbumEntity::class,
-        WallpaperEntity::class,
-        FolderEntity::class,
-        WallpaperQueueEntity::class,
-        OrderedQueuePosition::class,
-        OrderedQueueSkip::class,
-        QueuePolicy::class,
-        WallpaperCurrentEntity::class,
-        DisplayedWallpaper::class,
-        ExcludedWallpaperEntity::class
-    ],
+    entities =
+        [
+            AlbumEntity::class,
+            WallpaperEntity::class,
+            FolderEntity::class,
+            WallpaperQueueEntity::class,
+            OrderedQueuePosition::class,
+            OrderedQueueSkip::class,
+            QueuePolicy::class,
+            WallpaperCurrentEntity::class,
+            DisplayedWallpaper::class,
+            ExcludedWallpaperEntity::class,
+        ],
     version = 5,
-    autoMigrations = [
-        AutoMigration(from = 1, to = 3, spec = LegacyQueueMigration::class),
-        AutoMigration(from = 2, to = 3),
-        AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5, spec = DisplayedWallpaperMigration::class)
-    ]
+    autoMigrations =
+        [
+            AutoMigration(from = 1, to = 3, spec = LegacyQueueMigration::class),
+            AutoMigration(from = 2, to = 3),
+            AutoMigration(from = 3, to = 4),
+            AutoMigration(from = 4, to = 5, spec = DisplayedWallpaperMigration::class),
+        ],
 )
 abstract class PaperizeDatabase : RoomDatabase() {
     abstract fun albumDao(): AlbumDao
+
     abstract fun wallpaperDao(): WallpaperDao
+
     abstract fun folderDao(): FolderDao
+
     abstract fun wallpaperQueueDao(): WallpaperQueueDao
+
     abstract fun wallpaperCurrentDao(): WallpaperCurrentDao
+
     abstract fun excludedWallpaperDao(): ExcludedWallpaperDao
 }
 
 class LegacyQueueMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
         connection.execSQL("INSERT INTO queue_policy SELECT albumId, screenType, 'ALBUM' FROM ordered_queue")
-        connection.execSQL("""
+        connection.execSQL(
+            """
             INSERT OR IGNORE INTO queue_policy
             SELECT DISTINCT q.albumId, s.screen, 'SHUFFLE' FROM wallpaper_queue q
             JOIN (SELECT 'HOME' AS screen UNION ALL SELECT 'LOCK' UNION ALL SELECT 'LIVE') s
             ON q.screenType = s.screen OR (q.screenType = 'BOTH' AND s.screen != 'LIVE')
-        """)
+        """
+        )
     }
 }
 
 class DisplayedWallpaperMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
-        connection.execSQL("""
+        connection.execSQL(
+            """
             INSERT INTO displayed_wallpapers (screenType, wallpaperId)
             SELECT screenType, wallpaperId FROM wallpaper_current
             WHERE rowid IN (
                 SELECT MAX(rowid) FROM wallpaper_current
                 WHERE screenType IN ('HOME', 'LOCK') GROUP BY screenType
             )
-        """)
+        """
+        )
     }
 }

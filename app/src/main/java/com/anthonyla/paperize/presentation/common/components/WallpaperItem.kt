@@ -19,24 +19,25 @@ fun WallpaperItem(
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     isSelectionMode: Boolean = false,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
 ) {
     SelectableGridCard(
         isSelected = isSelected,
         isSelectionMode = isSelectionMode,
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.semantics {
-            contentDescription = wallpaperName
-            role = Role.Button
-        }
+        modifier =
+            modifier.semantics {
+                contentDescription = wallpaperName
+                role = Role.Button
+            },
     ) {
         AsyncImage(
             model = rememberThumbnailRequest(wallpaperUri, AppThumbnails.GRID_WIDTH, AppThumbnails.GRID_HEIGHT),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
-            alpha = if (isSelected) 0.7f else 1f
+            alpha = if (isSelected) 0.7f else 1f,
         )
     }
 }

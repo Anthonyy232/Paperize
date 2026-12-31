@@ -49,7 +49,7 @@ fun FolderViewScreen(
     onNavigateBack: () -> Unit,
     onNavigateToWallpaperView: (Wallpaper) -> Unit,
     onOpenAlbum: (() -> Unit)? = null,
-    viewModel: FolderViewViewModel = hiltViewModel()
+    viewModel: FolderViewViewModel = hiltViewModel(),
 ) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()
     val wallpapers = viewModel.wallpapers.collectAsLazyPagingItems()
@@ -62,7 +62,8 @@ fun FolderViewScreen(
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
     val sortOption by viewModel.sortOption.collectAsStateWithLifecycle()
 
-    val loading = wallpapers.loadState.refresh is LoadState.Loading || removedWallpapers.loadState.refresh is LoadState.Loading
+    val loading =
+        wallpapers.loadState.refresh is LoadState.Loading || removedWallpapers.loadState.refresh is LoadState.Loading
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -70,27 +71,33 @@ fun FolderViewScreen(
             BackTopAppBar(title = folder?.displayName ?: "", onNavigateBack = onNavigateBack) {
                 if (onOpenAlbum != null) {
                     IconButton(onClick = onOpenAlbum) {
-                        Icon(Icons.Default.Folder, contentDescription = stringResource(R.string.currently_selected_album))
+                        Icon(
+                            Icons.Default.Folder,
+                            contentDescription = stringResource(R.string.currently_selected_album),
+                        )
                     }
                 }
-                IconButton(onClick = {
-                    wallpapers.retry()
-                    removedWallpapers.retry()
-                    viewModel.refresh()
-                }, enabled = !isRefreshing) {
+                IconButton(
+                    onClick = {
+                        wallpapers.retry()
+                        removedWallpapers.retry()
+                        viewModel.refresh()
+                    },
+                    enabled = !isRefreshing,
+                ) {
                     Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.refresh_folder))
                 }
                 IconButton(onClick = { showSortSheet = true }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort))
                 }
             }
-        }
+        },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (folder != null && wallpapers.isEmpty && removedWallpapers.isEmpty) {
                 EmptyCollection(
                     title = stringResource(R.string.folder_empty_title),
-                    hint = stringResource(R.string.folder_empty_hint)
+                    hint = stringResource(R.string.folder_empty_hint),
                 )
             } else {
                 WallpaperGrid {
@@ -98,11 +105,14 @@ fun FolderViewScreen(
                     if (removedWallpapers.itemCount > 0) {
                         item(key = REMOVED_HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) {
                             Column(modifier = Modifier.padding(top = AppSpacing.large)) {
-                                Text(stringResource(R.string.removed_wallpapers), style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    stringResource(R.string.removed_wallpapers),
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
                                 Text(
                                     stringResource(R.string.removed_wallpapers_hint),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -118,7 +128,7 @@ fun FolderViewScreen(
         SortBottomSheet(
             selectedOption = sortOption,
             onSortSelected = { viewModel.sortOption.value = it },
-            onDismiss = { showSortSheet = false }
+            onDismiss = { showSortSheet = false },
         )
     }
 }

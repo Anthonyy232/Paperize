@@ -60,7 +60,8 @@ class HomeViewModelTest {
 
     @get:Rule val viewModelRule = ViewModelTestRule()
 
-    @Before fun setUp() {
+    @Before
+    fun setUp() {
         every { albums.getAlbumSummariesFlow() } returns flowOf(emptyList())
         every { settings.getScheduleSettingsFlow() } returns stored
         every { settings.getWallpaperModeFlow() } returns mode
@@ -70,7 +71,8 @@ class HomeViewModelTest {
         viewModelRule.store.put("home", viewModel)
     }
 
-    @Test fun bulkImportSuspendsAlbumQueriesAndCancellationShowsCommittedChildren() = runTest {
+    @Test
+    fun bulkImportSuspendsAlbumQueriesAndCancellationShowsCommittedChildren() = runTest {
         val summaries = MutableStateFlow(listOf(testAlbumSummary("old")))
         every { albums.getAlbumSummariesFlow() } returns summaries
         val children = listOf(ChildDirectory("uri", "new"))
@@ -93,7 +95,8 @@ class HomeViewModelTest {
         assertEquals(summaries.value, viewModel.albums.value)
     }
 
-    @Test fun `edits reach the coordinator in call order after the opening check`() = runTest {
+    @Test
+    fun `edits reach the coordinator in call order after the opening check`() = runTest {
         val edit = { settings: ScheduleSettings -> settings.copy(shuffleEnabled = true) }
         viewModel.selectAlbum(ScreenType.HOME, testAlbumSummary("new"))
         viewModel.updateScheduleSettings(edit)
@@ -108,7 +111,8 @@ class HomeViewModelTest {
         }
     }
 
-    @Test fun `a manual pick remains visible across effect and scheduled album changes until replaced`() = runTest {
+    @Test
+    fun `a manual pick remains visible across effect and scheduled album changes until replaced`() = runTest {
         val shown = MutableStateFlow<Wallpaper?>(testWallpaper("initial", "old"))
         every { wallpapers.displayedWallpaper(StaticScreen.HOME) } returns shown
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.currentHomeWallpaper.collect() }
@@ -127,7 +131,8 @@ class HomeViewModelTest {
         assertEquals("scheduled", viewModel.currentHomeWallpaper.value?.id)
     }
 
-    @Test fun `a manual pick without a schedule can be removed without requesting a replacement`() = runTest {
+    @Test
+    fun `a manual pick without a schedule can be removed without requesting a replacement`() = runTest {
         stored.value = ScheduleSettings()
         val picked = testWallpaper("picked", "other")
         val current = MutableStateFlow<Wallpaper?>(picked)
@@ -145,7 +150,8 @@ class HomeViewModelTest {
         verify(exactly = 0) { actions.change(any()) }
     }
 
-    @Test fun `preview keeps an explicitly removed wallpaper until its replacement is applied`() = runTest {
+    @Test
+    fun `preview keeps an explicitly removed wallpaper until its replacement is applied`() = runTest {
         val shown = testWallpaper("shown", "old")
         val current = MutableStateFlow<Wallpaper?>(shown)
         val removal = CompletableDeferred<Wallpaper>()
@@ -169,7 +175,8 @@ class HomeViewModelTest {
         assertEquals("next", viewModel.currentHomeWallpaper.value?.id)
     }
 
-    @Test fun `deleting the manual source elsewhere clears its preview even with a scheduled album`() = runTest {
+    @Test
+    fun `deleting the manual source elsewhere clears its preview even with a scheduled album`() = runTest {
         val shown = testWallpaper("shown", "manual")
         val current = MutableStateFlow<Wallpaper?>(shown)
         every { wallpapers.displayedWallpaper(StaticScreen.HOME) } returns current
@@ -185,7 +192,8 @@ class HomeViewModelTest {
         coVerify(exactly = 0) { albums.removeWallpaper(any()) }
     }
 
-    @Test fun `overlapping removals each request a replacement after their image disappears`() = runTest {
+    @Test
+    fun `overlapping removals each request a replacement after their image disappears`() = runTest {
         stored.value = stored.value.copy(lockEnabled = true, lockAlbumId = "other")
         val home = testWallpaper("home", "old")
         val lock = testWallpaper("lock", "other")
@@ -220,7 +228,8 @@ class HomeViewModelTest {
         }
     }
 
-    @Test fun `removing a wallpaper replaces it only on the screens that show it`() = runTest {
+    @Test
+    fun `removing a wallpaper replaces it only on the screens that show it`() = runTest {
         stored.value = stored.value.copy(lockEnabled = true, lockAlbumId = "old")
         val shown = testWallpaper("shown", "manual")
         val lockCurrent = MutableStateFlow<Wallpaper?>(testWallpaper("other", "old"))
@@ -243,7 +252,8 @@ class HomeViewModelTest {
         verify { actions.change(ScreenType.BOTH) }
     }
 
-    @Test fun `paused live removal advances only live and clears the missing preview`() = runTest {
+    @Test
+    fun `paused live removal advances only live and clears the missing preview`() = runTest {
         val shown = testWallpaper("shown", "old")
         val current = MutableStateFlow<Wallpaper?>(shown)
         stored.value = stored.value.copy(liveAlbumId = "old", enableChanger = false)
@@ -266,7 +276,8 @@ class HomeViewModelTest {
         verifySequence { actions.change(ScreenType.LIVE) }
     }
 
-    @Test fun `live preview and removal follow the selected album and mode`() = runTest {
+    @Test
+    fun `live preview and removal follow the selected album and mode`() = runTest {
         val shown = testWallpaper("shown", "old")
         stored.value = stored.value.copy(liveAlbumId = "old")
         mode.value = WallpaperMode.LIVE
@@ -295,7 +306,8 @@ class HomeViewModelTest {
         verify(exactly = 0) { actions.change(any()) }
     }
 
-    @Test fun `a failed write is logged and the next one still runs`() = runTest {
+    @Test
+    fun `a failed write is logged and the next one still runs`() = runTest {
         val failure = IOException("Disk full")
         coEvery { coordinator.reconcileOnOpen() } throws failure
         coEvery { coordinator.selectAlbum(any(), any()) } throws failure

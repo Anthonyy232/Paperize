@@ -34,17 +34,17 @@ class MainActivity : ComponentActivity() {
 
             PaperizeTheme(
                 darkMode = themeSettings.darkMode,
-                dynamicTheming = themeSettings.dynamicTheming
+                dynamicTheming = themeSettings.dynamicTheming,
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = MaterialTheme.colorScheme.background,
                 ) {
                     currentSettings?.let { settings ->
                         NavigationGraph(
                             firstLaunch = settings.firstLaunch,
                             animate = settings.animate,
-                            onFirstLaunchComplete = settingsViewModel::completeFirstLaunch
+                            onFirstLaunchComplete = settingsViewModel::completeFirstLaunch,
                         )
                         WhatsNewOnUpdate(settings, settingsViewModel::markReleaseSeen)
                     }

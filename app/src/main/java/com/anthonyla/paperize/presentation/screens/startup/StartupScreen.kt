@@ -35,18 +35,18 @@ import com.anthonyla.paperize.presentation.common.theme.AppSpacing
 @Composable
 fun StartupScreen(
     onAgree: () -> Unit,
-    onNavigateToPrivacy: () -> Unit
+    onNavigateToPrivacy: () -> Unit,
 ) {
     val context = LocalContext.current
-    val hasPreviousSetup by produceState(false, context) {
-        value = context.hasPaperize4Settings()
-    }
+    val hasPreviousSetup by
+        produceState(false, context) {
+            value = context.hasPaperize4Settings()
+        }
     val resources = LocalResources.current
-    val appIcon = remember(resources) {
-        resources.getDrawable(R.mipmap.ic_launcher, null)
-            .toBitmap(width = 384, height = 384)
-            .asImageBitmap()
-    }
+    val appIcon =
+        remember(resources) {
+            resources.getDrawable(R.mipmap.ic_launcher, null).toBitmap(width = 384, height = 384).asImageBitmap()
+        }
 
     OnboardingLayout(
         title = stringResource(R.string.app_name),
@@ -54,26 +54,26 @@ fun StartupScreen(
             Image(
                 bitmap = appIcon,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         },
         content = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.extraLarge)
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.extraLarge),
             ) {
                 Text(
                     text = stringResource(R.string.welcome),
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 if (hasPreviousSetup) {
                     Text(
                         text = stringResource(R.string.upgrading_from_paperize_4),
                         style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
                     )
                 }
 
@@ -82,19 +82,20 @@ fun StartupScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             SettingText(
                                 title = stringResource(R.string.privacy_notice),
-                                description = stringResource(
-                                    R.string.please_read_and_agree_to_the_following_privacy_notice_to_use_the_app
-                                ),
-                                modifier = Modifier.weight(1f)
+                                description =
+                                    stringResource(
+                                        R.string.please_read_and_agree_to_the_following_privacy_notice_to_use_the_app
+                                    ),
+                                modifier = Modifier.weight(1f),
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -103,6 +104,6 @@ fun StartupScreen(
         },
         actions = {
             OnboardingButton(text = stringResource(R.string.agree), onClick = onAgree)
-        }
+        },
     )
 }

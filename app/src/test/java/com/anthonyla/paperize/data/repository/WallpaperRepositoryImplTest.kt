@@ -25,39 +25,52 @@ class WallpaperRepositoryImplTest {
     private val queue = mutableListOf<String>()
     private val wallpaperDao = mockk<WallpaperDao>()
     private val queueDao = mockk<WallpaperQueueDao>()
-    private val database = mockk<PaperizeDatabase> {
-        every { wallpaperDao() } returns wallpaperDao
-        every { wallpaperQueueDao() } returns queueDao
-        every { wallpaperCurrentDao() } returns mockk(relaxUnitFun = true)
-    }
+    private val database =
+        mockk<PaperizeDatabase> {
+            every { wallpaperDao() } returns wallpaperDao
+            every { wallpaperQueueDao() } returns queueDao
+            every { wallpaperCurrentDao() } returns mockk(relaxUnitFun = true)
+        }
 
-    @Before fun setUp() {
+    @Before
+    fun setUp() {
         mockkStatic("androidx.room.RoomDatabaseKt")
-        coEvery { database.withTransaction(any<suspend () -> Any?>()) } coAnswers {
-            secondArg<suspend () -> Any?>().invoke()
-        }
-        coEvery { queueDao.getNextWallpaperInQueue("album", ScreenType.HOME) } answers {
-            queue.firstOrNull()?.let { WallpaperEntity(it, "album", null, "content://$it", it, 0, 0, 0) }
-        }
-        coEvery { queueDao.removeQueueItem("album", ScreenType.HOME, any()) } answers { queue.remove(thirdArg<String>()) }
+        coEvery { database.withTransaction(any<suspend () -> Any?>()) } coAnswers
+            {
+                secondArg<suspend () -> Any?>().invoke()
+            }
+        coEvery { queueDao.getNextWallpaperInQueue("album", ScreenType.HOME) } answers
+            {
+                queue.firstOrNull()?.let { WallpaperEntity(it, "album", null, "content://$it", it, 0, 0, 0) }
+            }
+        coEvery { queueDao.removeQueueItem("album", ScreenType.HOME, any()) } answers
+            {
+                queue.remove(thirdArg<String>())
+            }
     }
 
     @After fun tearDown() = unmockkAll()
 
-    @Test fun singleScreenShuffleUsesAFreshOrderAndSkipsTheLastAppliedImage() = runTest {
-        val settings = ScheduleSettings(
-            shuffleEnabled = true, homeEnabled = true, homeAlbumId = "album",
-            lockEnabled = true, lockAlbumId = "other"
-        )
+    @Test
+    fun singleScreenShuffleUsesAFreshOrderAndSkipsTheLastAppliedImage() = runTest {
+        val settings =
+            ScheduleSettings(
+                shuffleEnabled = true,
+                homeEnabled = true,
+                homeAlbumId = "album",
+                lockEnabled = true,
+                lockAlbumId = "other",
+            )
         val renderer = mockk<WallpaperRenderer>()
         coEvery { renderer.render(any(), StaticScreen.HOME, settings) } returns mockk()
         val preparer = WallpaperPreparer(WallpaperRepositoryImpl(database), renderer)
         coEvery { queueDao.policy("album", ScreenType.HOME) } returns "SHUFFLE"
         coEvery { queueDao.policy("album", ScreenType.LOCK) } returns null
         queue += listOf("a", "b", "c", "d")
-        coEvery { queueDao.fillShuffledQueue("album", ScreenType.HOME) } answers {
-            queue += listOf("c", "d", "b", "a")
-        }
+        coEvery { queueDao.fillShuffledQueue("album", ScreenType.HOME) } answers
+            {
+                queue += listOf("c", "d", "b", "a")
+            }
 
         suspend fun change(): String {
             val prepared = preparer("album", StaticScreen.HOME, settings)

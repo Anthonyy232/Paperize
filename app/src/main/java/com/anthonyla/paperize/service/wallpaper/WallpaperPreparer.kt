@@ -19,9 +19,11 @@ import kotlinx.coroutines.withContext
 
 internal const val MAX_WALLPAPER_LOAD_RETRIES = 10
 
-class WallpaperPreparer @Inject constructor(
+class WallpaperPreparer
+@Inject
+constructor(
     private val wallpaperRepository: WallpaperRepository,
-    private val renderer: WallpaperRenderer
+    private val renderer: WallpaperRenderer,
 ) {
     suspend operator fun invoke(albumId: String, screen: StaticScreen, settings: ScheduleSettings): PreparedWallpaper {
         val order = settings.staticPlaybackOrder(albumId)
@@ -33,29 +35,35 @@ class WallpaperPreparer @Inject constructor(
     }
 
     suspend fun render(wallpaper: Wallpaper, screen: StaticScreen, settings: ScheduleSettings): Bitmap? =
-        runCatchingCancellable { renderer.render(wallpaper, screen, settings) }
-            .onFailure { Log.e(TAG, "Failed to render ${wallpaper.uri}", it) }
-            .getOrNull()
+        runCatchingCancellable {
+            renderer.render(wallpaper, screen, settings)
+        }
+        .onFailure { Log.e(TAG, "Failed to render ${wallpaper.uri}", it) }
+        .getOrNull()
 
     suspend fun current(albumId: String, screen: ScreenType): Wallpaper? =
         wallpaperRepository.getCurrentWallpaperFlow(albumId, screen).first()
 
-    suspend fun sampleWallpaper(albumId: String, offset: Int): Wallpaper? = wallpaperRepository.sampleWallpaper(albumId, offset)
+    suspend fun sampleWallpaper(albumId: String, offset: Int): Wallpaper? =
+        wallpaperRepository.sampleWallpaper(albumId, offset)
 
     suspend fun <T : Any> dequeueReadable(
         albumId: String,
         screenType: ScreenType,
         order: PlaybackOrder,
-        open: suspend (Wallpaper) -> T?
+        open: suspend (Wallpaper) -> T?,
     ): T? {
         val dequeued = mutableListOf<Wallpaper>()
         try {
             repeat(MAX_WALLPAPER_LOAD_RETRIES) {
                 currentCoroutineContext().ensureActive()
-                val candidate = wallpaperRepository.getAndDequeueWallpaper(albumId, screenType, order)
-                    ?: throw EmptyAlbumException()
+                val candidate =
+                    wallpaperRepository.getAndDequeueWallpaper(albumId, screenType, order)
+                        ?: throw EmptyAlbumException()
                 dequeued += candidate
-                open(candidate)?.let { return it }
+                open(candidate)?.let {
+                    return it
+                }
             }
             currentCoroutineContext().ensureActive()
             return null
@@ -87,20 +95,38 @@ class WallpaperPreparer @Inject constructor(
         wallpaperId: String,
         order: PlaybackOrder,
         startSequenceHere: Boolean = false,
-        advanceHome: Boolean = false
+        advanceHome: Boolean = false,
     ) {
         runCatchingCancellable {
             wallpaperRepository.recordSelection(
-                albumId, screen.screenType, wallpaperId, order, startSequenceHere, advanceHome = advanceHome
+                albumId,
+                screen.screenType,
+                wallpaperId,
+                order,
+                startSequenceHere,
+                advanceHome = advanceHome,
             )
-        }.onFailure { Log.w(TAG, "Could not record the applied wallpaper and update its queue", it) }
+        }
+            .onFailure { Log.w(TAG, "Could not record the applied wallpaper and update its queue", it) }
     }
 
     suspend fun restore(prepared: PreparedWallpaper) =
-        restoreToQueueFront(prepared.wallpaper.albumId, prepared.screen.screenType, prepared.wallpaper.id, prepared.order)
+        restoreToQueueFront(
+            prepared.wallpaper.albumId,
+            prepared.screen.screenType,
+            prepared.wallpaper.id,
+            prepared.order,
+        )
 
-    suspend fun restoreToQueueFront(albumId: String, screenType: ScreenType, wallpaperId: String, order: PlaybackOrder) {
-        runCatchingCancellable { wallpaperRepository.restoreWallpaperToQueueFront(albumId, screenType, wallpaperId, order) }
+    suspend fun restoreToQueueFront(
+        albumId: String,
+        screenType: ScreenType,
+        wallpaperId: String,
+        order: PlaybackOrder,
+    ) {
+        runCatchingCancellable {
+            wallpaperRepository.restoreWallpaperToQueueFront(albumId, screenType, wallpaperId, order)
+        }
             .onFailure { Log.e(TAG, "Failed to restore wallpaper to its queue", it) }
     }
 

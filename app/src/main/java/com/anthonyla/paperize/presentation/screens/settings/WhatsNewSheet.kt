@@ -38,10 +38,12 @@ internal fun WhatsNewOnUpdate(settings: AppSettings, onSeen: () -> Unit) {
 
     var dismissed by rememberSaveable { mutableStateOf(false) }
     if (!dismissed) {
-        WhatsNewSheet(onDismiss = {
-            dismissed = true
-            onSeen()
-        })
+        WhatsNewSheet(
+            onDismiss = {
+                dismissed = true
+                onSeen()
+            }
+        )
     }
 }
 
@@ -49,27 +51,30 @@ internal fun WhatsNewOnUpdate(settings: AppSettings, onSeen: () -> Unit) {
 @Composable
 internal fun WhatsNewSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(AppSpacing.large),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.medium),
         ) {
             Text(
                 text = stringResource(R.string.whats_new_title, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() }
+                modifier = Modifier.semantics { heading() },
             )
             ReleaseSection(stringResource(R.string.release_new), stringResource(R.string.highlights_new))
             ReleaseSection(stringResource(R.string.release_improved), stringResource(R.string.highlights_improved))
             ReleaseSection(stringResource(R.string.release_fixed), stringResource(R.string.highlights_fixed))
-            TextButton(onClick = {
-                val history = "https://github.com/Anthonyy232/Paperize/releases".toUri()
-                context.startFirstAvailable(Intent(Intent.ACTION_VIEW, history))
-            }) {
+            TextButton(
+                onClick = {
+                    val history = "https://github.com/Anthonyy232/Paperize/releases".toUri()
+                    context.startFirstAvailable(Intent(Intent.ACTION_VIEW, history))
+                }
+            ) {
                 Text(stringResource(R.string.release_history))
             }
             Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {

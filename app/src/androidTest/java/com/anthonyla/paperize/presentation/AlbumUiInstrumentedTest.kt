@@ -61,36 +61,53 @@ class AlbumUiInstrumentedTest {
     private fun showWallpaperScreen(
         settings: () -> ScheduleSettings,
         onEdit: ((ScheduleSettings) -> ScheduleSettings) -> Unit,
-        mode: () -> WallpaperMode = { WallpaperMode.STATIC }
+        mode: () -> WallpaperMode = { WallpaperMode.STATIC },
     ) = compose.setContent {
         PaperizeTheme(DarkMode.LIGHT, false) {
             WallpaperScreen(
-                albums = emptyList(), scheduleSettings = settings(),
-                animate = true, wallpaperMode = mode(),
-                onToggleChanger = {}, onSelectAlbum = { _, _ -> }, onUpdateScheduleSettings = onEdit,
-                onChangeWallpaperNow = {}, homeWallpaper = null, lockWallpaper = null, liveWallpaper = null,
-                onNavigateToWallpaperView = {}, onRemoveWallpaper = {}
+                albums = emptyList(),
+                scheduleSettings = settings(),
+                animate = true,
+                wallpaperMode = mode(),
+                onToggleChanger = {},
+                onSelectAlbum = { _, _ -> },
+                onUpdateScheduleSettings = onEdit,
+                onChangeWallpaperNow = {},
+                homeWallpaper = null,
+                lockWallpaper = null,
+                liveWallpaper = null,
+                onNavigateToWallpaperView = {},
+                onRemoveWallpaper = {},
             )
         }
     }
 
-    @Test fun livePreviewOpensAndRemovesOnlyTheLiveWallpaper() {
+    @Test
+    fun livePreviewOpensAndRemovesOnlyTheLiveWallpaper() {
         val live = testWallpaper("live", "album", "content://test/live").copy(fileName = "sky.jpg")
         val viewed = mutableListOf<String>()
         val removed = mutableListOf<String>()
         compose.setContent {
             PaperizeTheme(DarkMode.LIGHT, false) {
                 WallpaperScreen(
-                    albums = emptyList(), scheduleSettings = ScheduleSettings(liveAlbumId = "album"),
-                    animate = false, wallpaperMode = WallpaperMode.LIVE,
-                    onToggleChanger = {}, onSelectAlbum = { _, _ -> }, onUpdateScheduleSettings = {},
-                    onChangeWallpaperNow = {}, homeWallpaper = testWallpaper("old"), lockWallpaper = null,
-                    liveWallpaper = live, onNavigateToWallpaperView = { viewed.add(it.id) },
-                    onRemoveWallpaper = { removed.add(it.id) }
+                    albums = emptyList(),
+                    scheduleSettings = ScheduleSettings(liveAlbumId = "album"),
+                    animate = false,
+                    wallpaperMode = WallpaperMode.LIVE,
+                    onToggleChanger = {},
+                    onSelectAlbum = { _, _ -> },
+                    onUpdateScheduleSettings = {},
+                    onChangeWallpaperNow = {},
+                    homeWallpaper = testWallpaper("old"),
+                    lockWallpaper = null,
+                    liveWallpaper = live,
+                    onNavigateToWallpaperView = { viewed.add(it.id) },
+                    onRemoveWallpaper = { removed.add(it.id) },
                 )
             }
         }
-        compose.onNodeWithContentDescription(context.getString(R.string.content_desc_current_home_wallpaper))
+        compose
+            .onNodeWithContentDescription(context.getString(R.string.content_desc_current_home_wallpaper))
             .assertDoesNotExist()
         compose.onNodeWithContentDescription("sky.jpg").performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.remove_selected_title, 1)).performClick()
@@ -98,7 +115,8 @@ class AlbumUiInstrumentedTest {
         assertEquals(listOf(live.id), removed)
     }
 
-    @Test fun currentWallpaperImagesAndRemoveButtonsTargetTheirOwnWallpaper() {
+    @Test
+    fun currentWallpaperImagesAndRemoveButtonsTargetTheirOwnWallpaper() {
         val home = testWallpaper("home", uri = "content://test/home")
         val lock = testWallpaper("lock", uri = "content://test/lock")
         val viewed = mutableListOf<String>()
@@ -106,9 +124,13 @@ class AlbumUiInstrumentedTest {
         compose.setContent {
             PaperizeTheme(DarkMode.LIGHT, false) {
                 CurrentWallpaperPreview(
-                    home, lock, null, ScheduleSettings(), animate = false,
+                    home,
+                    lock,
+                    null,
+                    ScheduleSettings(),
+                    animate = false,
                     onView = { viewed.add(it.id) },
-                    onRemove = { removed.add(it.id) }
+                    onRemove = { removed.add(it.id) },
                 )
             }
         }
@@ -129,7 +151,8 @@ class AlbumUiInstrumentedTest {
         slider(index).performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(percentage)) }
     }
 
-    @Test fun perScreenEffectsRequireAnEnabledScreenInStaticMode() {
+    @Test
+    fun perScreenEffectsRequireAnEnabledScreenInStaticMode() {
         val mode = mutableStateOf(WallpaperMode.STATIC)
         showWallpaperScreen({ ScheduleSettings() }, {}, { mode.value })
         val blur = context.getString(R.string.change_blur)
@@ -139,13 +162,18 @@ class AlbumUiInstrumentedTest {
         compose.onNodeWithText(blur).performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun effectSlidersRouteReleasedValuesToEnabledScreensAndLiveMode() {
-        val settings = mutableStateOf(ScheduleSettings(
-            homeEnabled = true, lockEnabled = true,
-            homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
-            lockEffects = WallpaperEffects(enableBlur = true, blurPercentage = 65),
-            liveEffects = WallpaperEffects(enableBlur = true, blurPercentage = 80)
-        ))
+    @Test
+    fun effectSlidersRouteReleasedValuesToEnabledScreensAndLiveMode() {
+        val settings =
+            mutableStateOf(
+                ScheduleSettings(
+                    homeEnabled = true,
+                    lockEnabled = true,
+                    homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
+                    lockEffects = WallpaperEffects(enableBlur = true, blurPercentage = 65),
+                    liveEffects = WallpaperEffects(enableBlur = true, blurPercentage = 80),
+                )
+            )
         val mode = mutableStateOf(WallpaperMode.STATIC)
         showWallpaperScreen({ settings.value }, { settings.value = it(settings.value) }, { mode.value })
         slide(0, 20f)
@@ -169,12 +197,14 @@ class AlbumUiInstrumentedTest {
         }
     }
 
-    @Test fun liveParallaxEditsLeaveImageEffectsAlone() {
-        val original = ScheduleSettings(
-            liveEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
-            liveParallax = true,
-            liveParallaxIntensity = 65
-        )
+    @Test
+    fun liveParallaxEditsLeaveImageEffectsAlone() {
+        val original =
+            ScheduleSettings(
+                liveEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
+                liveParallax = true,
+                liveParallaxIntensity = 65,
+            )
         val settings = mutableStateOf(original)
         showWallpaperScreen({ settings.value }, { settings.value = it(settings.value) }, { WallpaperMode.LIVE })
 
@@ -183,16 +213,27 @@ class AlbumUiInstrumentedTest {
         compose.runOnIdle { assertEquals(original.copy(liveParallaxIntensity = 25), settings.value) }
     }
 
-    @Test fun effectSliderCommitsOnReleaseAndFollowsOutsideChanges() {
-        val settings = mutableStateOf(ScheduleSettings(
-            homeEnabled = true, homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45)
-        ))
+    @Test
+    fun effectSliderCommitsOnReleaseAndFollowsOutsideChanges() {
+        val settings =
+            mutableStateOf(
+                ScheduleSettings(
+                    homeEnabled = true,
+                    homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
+                )
+            )
         val commits = mutableListOf<Int>()
-        showWallpaperScreen({ settings.value }, { edit ->
-            settings.value = edit(settings.value)
-            commits.add(settings.value.homeEffects.blurPercentage)
-        })
-        slider().performTouchInput { down(center); moveTo(centerRight) }
+        showWallpaperScreen(
+            { settings.value },
+            { edit ->
+                settings.value = edit(settings.value)
+                commits.add(settings.value.homeEffects.blurPercentage)
+            },
+        )
+        slider().performTouchInput {
+            down(center)
+            moveTo(centerRight)
+        }
         compose.onNodeWithText("100%").assertIsDisplayed()
         compose.runOnIdle { assertTrue(commits.isEmpty()) }
         slider().performTouchInput { up() }
@@ -207,12 +248,15 @@ class AlbumUiInstrumentedTest {
         slider().assertRangeInfoEquals(ProgressBarRangeInfo(70f, 0f..100f, SLIDER_EFFECT_STEPS))
     }
 
-    @Test fun pairedSliderEditsPreserveChangesMadeSinceTheLastRender() {
-        val shown = ScheduleSettings(
-            homeEnabled = true, lockEnabled = true,
-            homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
-            lockEffects = WallpaperEffects(enableBlur = true, blurPercentage = 65)
-        )
+    @Test
+    fun pairedSliderEditsPreserveChangesMadeSinceTheLastRender() {
+        val shown =
+            ScheduleSettings(
+                homeEnabled = true,
+                lockEnabled = true,
+                homeEffects = WallpaperEffects(enableBlur = true, blurPercentage = 45),
+                lockEffects = WallpaperEffects(enableBlur = true, blurPercentage = 65),
+            )
         var store = shown
         showWallpaperScreen({ shown }, { store = it(store) })
         slide(0, 20f)
@@ -227,12 +271,14 @@ class AlbumUiInstrumentedTest {
         }
     }
 
-    @Test fun changerToggleShowsWhenOnlyOneOfTwoScreensHasAnAlbum() {
+    @Test
+    fun changerToggleShowsWhenOnlyOneOfTwoScreensHasAnAlbum() {
         showWallpaperScreen({ ScheduleSettings(homeEnabled = true, lockEnabled = true, homeAlbumId = "album") }, {})
         compose.onNodeWithText(context.getString(R.string.wallpaper_changer)).performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun sharePickerWaitsForAlbumsAndOnlySuggestsCreationWhenNoneExist() {
+    @Test
+    fun sharePickerWaitsForAlbumsAndOnlySuggestsCreationWhenNoneExist() {
         val album = testAlbumSummary("album", "Mountains")
         val albums = MutableSharedFlow<List<AlbumSummary>>(replay = 1)
         val hint = context.getString(R.string.share_no_albums_hint)
@@ -251,16 +297,22 @@ class AlbumUiInstrumentedTest {
         assertEquals(album.id, selected)
     }
 
-    @Test fun failedAlbumCreationKeepsNameAndAllowsRetryAfterPendingSave() {
+    @Test
+    fun failedAlbumCreationKeepsNameAndAllowsRetryAfterPendingSave() {
         val pending = CompletableDeferred<Int?>()
         var attempts = 0
         compose.setContent {
             PaperizeTheme(DarkMode.LIGHT, false) {
-                LibraryScreen(emptyList(), {}, onAddSubfolders = {}, onCreateAlbum = { name ->
-                    assertEquals("Mountains", name)
-                    attempts++
-                    if (attempts == 1) pending.await() else null
-                })
+                LibraryScreen(
+                    emptyList(),
+                    {},
+                    onAddSubfolders = {},
+                    onCreateAlbum = { name ->
+                        assertEquals("Mountains", name)
+                        attempts++
+                        if (attempts == 1) pending.await() else null
+                    },
+                )
             }
         }
         compose.onNodeWithContentDescription(context.getString(R.string.add_album)).performClick()
@@ -274,7 +326,8 @@ class AlbumUiInstrumentedTest {
         compose.runOnIdle { assertEquals(2, attempts) }
     }
 
-    @Test fun albumCoverLoadsThroughCoilAndFallsBackForMissingFiles() {
+    @Test
+    fun albumCoverLoadsThroughCoilAndFallsBackForMissingFiles() {
         val file = File.createTempFile("album-cover", ".png", context.cacheDir)
         val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.RED)
@@ -302,7 +355,8 @@ class AlbumUiInstrumentedTest {
         }
     }
 
-    @Test fun intervalEditsDebounceAndExternalValuesCancelPendingEdits() {
+    @Test
+    fun intervalEditsDebounceAndExternalValuesCancelPendingEdits() {
         val minutes = mutableIntStateOf(60)
         val changes = mutableListOf<Int>()
         compose.setContent {

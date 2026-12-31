@@ -53,24 +53,18 @@ object AppModule {
         manager: WallpaperManager,
         preparer: WallpaperPreparer,
         wallpapers: WallpaperRepository,
-        reload: LiveWallpaperReload
+        reload: LiveWallpaperReload,
     ): WallpaperChangeLock = WallpaperChangeLock(WallpaperController(manager, preparer, wallpapers, reload))
 
-    @Provides
-    fun provideDocumentSource(source: AndroidDocumentSource): DocumentSource = source
+    @Provides fun provideDocumentSource(source: AndroidDocumentSource): DocumentSource = source
 
-    @Provides
-    fun provideAlbumRepository(repository: AlbumRepositoryImpl): AlbumRepository = repository
+    @Provides fun provideAlbumRepository(repository: AlbumRepositoryImpl): AlbumRepository = repository
 
-    @Provides
-    fun provideWallpaperRepository(repository: WallpaperRepositoryImpl): WallpaperRepository = repository
+    @Provides fun provideWallpaperRepository(repository: WallpaperRepositoryImpl): WallpaperRepository = repository
 
-    @Provides
-    fun provideSettingsRepository(repository: SettingsRepositoryImpl): SettingsRepository = repository
+    @Provides fun provideSettingsRepository(repository: SettingsRepositoryImpl): SettingsRepository = repository
 
-    @Provides
-    fun provideRotationScheduler(scheduler: WallpaperScheduler): RotationScheduler = scheduler
+    @Provides fun provideRotationScheduler(scheduler: WallpaperScheduler): RotationScheduler = scheduler
 
-    @Provides
-    fun provideWallpaperActions(actions: AndroidWallpaperActions): WallpaperActions = actions
+    @Provides fun provideWallpaperActions(actions: AndroidWallpaperActions): WallpaperActions = actions
 }

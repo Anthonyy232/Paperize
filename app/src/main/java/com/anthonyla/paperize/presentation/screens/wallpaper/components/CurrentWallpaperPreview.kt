@@ -54,43 +54,43 @@ fun CurrentWallpaperPreview(
     settings: ScheduleSettings,
     animate: Boolean,
     onView: (Wallpaper) -> Unit,
-    onRemove: (Wallpaper) -> Unit
+    onRemove: (Wallpaper) -> Unit,
 ) {
     if (homeWallpaper == null && lockWallpaper == null && liveWallpaper == null) return
     val fill = settings.scalingType == ScalingType.FILL
     val windowSize = LocalWindowInfo.current.containerSize
 
-    val screenAspectRatio = remember(windowSize) {
-        min(windowSize.width, windowSize.height).toFloat() / max(windowSize.width, windowSize.height)
-    }
+    val screenAspectRatio =
+        remember(windowSize) {
+            min(windowSize.width, windowSize.height).toFloat() / max(windowSize.width, windowSize.height)
+        }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.primaryContainer
+        color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Column(modifier = Modifier.padding(AppSpacing.large)) {
             Text(
                 text = stringResource(R.string.current_wallpapers),
-                style = MaterialTheme.typography.titleSmall
+                style = MaterialTheme.typography.titleSmall,
             )
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = AppSpacing.medium),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.large, Alignment.CenterHorizontally)
+                modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.medium),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.large, Alignment.CenterHorizontally),
             ) {
                 if (liveWallpaper != null) {
                     WallpaperPreviewBox(
                         wallpaperUri = liveWallpaper.uri,
-                        frame = if (settings.liveScalingType == ScalingType.FILL) liveWallpaper.frame else WallpaperFrame(),
+                        frame =
+                            if (settings.liveScalingType == ScalingType.FILL) liveWallpaper.frame else WallpaperFrame(),
                         aspectRatio = screenAspectRatio,
                         label = stringResource(R.string.mode_live_wallpaper),
                         contentDescription = liveWallpaper.displayFileName,
                         removeDescription = stringResource(R.string.remove_selected_title, 1),
                         onView = { onView(liveWallpaper) },
                         onRemove = { onRemove(liveWallpaper) },
-                        animate = animate
+                        animate = animate,
                     )
                 }
                 if (lockWallpaper != null) {
@@ -103,7 +103,7 @@ fun CurrentWallpaperPreview(
                         removeDescription = stringResource(R.string.content_desc_remove_lock_wallpaper),
                         onView = { onView(lockWallpaper) },
                         onRemove = { onRemove(lockWallpaper) },
-                        animate = animate
+                        animate = animate,
                     )
                 }
                 if (homeWallpaper != null) {
@@ -116,7 +116,7 @@ fun CurrentWallpaperPreview(
                         removeDescription = stringResource(R.string.content_desc_remove_home_wallpaper),
                         onView = { onView(homeWallpaper) },
                         onRemove = { onRemove(homeWallpaper) },
-                        animate = animate
+                        animate = animate,
                     )
                 }
             }
@@ -134,27 +134,28 @@ private fun WallpaperPreviewBox(
     removeDescription: String,
     onView: () -> Unit,
     onRemove: () -> Unit,
-    animate: Boolean
+    animate: Boolean,
 ) {
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.small),
     ) {
         Box(
-            modifier = Modifier
-                .height(PreviewHeight)
-                .aspectRatio(aspectRatio)
-                .border(width = 3.dp, color = Color.Black, shape = MaterialTheme.shapes.medium)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            modifier =
+                Modifier.height(PreviewHeight)
+                    .aspectRatio(aspectRatio)
+                    .border(width = 3.dp, color = Color.Black, shape = MaterialTheme.shapes.medium)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         ) {
             AsyncImage(
-                model = rememberThumbnailRequest(wallpaperUri, PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT, animate),
+                model =
+                    rememberThumbnailRequest(wallpaperUri, PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT, animate),
                 contentDescription = contentDescription,
                 contentScale = frame.contentScale,
                 alignment = frame.alignment,
-                modifier = Modifier.matchParentSize().clickable(onClick = onView)
+                modifier = Modifier.matchParentSize().clickable(onClick = onView),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

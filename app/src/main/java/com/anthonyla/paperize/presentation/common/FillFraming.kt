@@ -7,9 +7,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
 import com.anthonyla.paperize.domain.model.WallpaperFrame
 
-internal val WallpaperFrame.alignment get() = BiasAbsoluteAlignment(x * 2 - 1, y * 2 - 1)
+internal val WallpaperFrame.alignment
+    get() = BiasAbsoluteAlignment(x * 2 - 1, y * 2 - 1)
 
-internal val WallpaperFrame.contentScale get() = if (zoom == 1f) ContentScale.Crop else ZoomedCrop(zoom)
+internal val WallpaperFrame.contentScale
+    get() = if (zoom == 1f) ContentScale.Crop else ZoomedCrop(zoom)
 
 private data class ZoomedCrop(val zoom: Float) : ContentScale {
     override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
@@ -18,7 +20,13 @@ private data class ZoomedCrop(val zoom: Float) : ContentScale {
     }
 }
 
-internal fun WallpaperFrame.transform(view: Size, source: Size, center: Offset, pan: Offset, scale: Float): WallpaperFrame {
+internal fun WallpaperFrame.transform(
+    view: Size,
+    source: Size,
+    center: Offset,
+    pan: Offset,
+    scale: Float,
+): WallpaperFrame {
     val fill = ContentScale.Crop.computeScaleFactor(source, view).scaleX
     val next = (zoom * scale).coerceIn(1f, WallpaperFrame.MAX_ZOOM)
     val factor = next / zoom
@@ -31,6 +39,6 @@ internal fun WallpaperFrame.transform(view: Size, source: Size, center: Offset, 
     return WallpaperFrame(
         position(x, view.width, source.width * fill, center.x, pan.x),
         position(y, view.height, source.height * fill, center.y, pan.y),
-        next
+        next,
     )
 }

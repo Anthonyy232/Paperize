@@ -26,7 +26,8 @@ class SettingsRepositoryInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val preferences = SettingsRepositoryImpl(context.settingsStore)
 
-    @Test fun concurrentScheduleEditsReadTheLatestValueWithoutLosingSelections() = runBlocking {
+    @Test
+    fun concurrentScheduleEditsReadTheLatestValueWithoutLosingSelections() = runBlocking {
         withRawStore(context) {
             val initial = ScheduleSettings(homeAlbumId = "home", homeIntervalMinutes = 30)
             preferences.updateScheduleSettings { initial }
@@ -40,34 +41,71 @@ class SettingsRepositoryInstrumentedTest {
                 }
                 launch { preferences.updateScheduleSettings { it.withAlbumId(ScreenType.HOME, "new-home") } }
             }
-            assertEquals(initial.copy(homeAlbumId = "new-home", homeIntervalMinutes = 50), preferences.getScheduleSettings())
+            assertEquals(
+                initial.copy(homeAlbumId = "new-home", homeIntervalMinutes = 50),
+                preferences.getScheduleSettings(),
+            )
         }
     }
 
-    @Test fun resettingTheScheduleForAModeRestoresDefaultsAndPreservesAppearance() = runBlocking {
+    @Test
+    fun resettingTheScheduleForAModeRestoresDefaultsAndPreservesAppearance() = runBlocking {
         withRawStore(context) {
             preferences.updateDarkMode(true)
             val appearance = preferences.getAppSettingsFlow().first()
-            val effects = WallpaperEffects(
-                enableBlur = true, blurPercentage = 30, enableDarken = true, darkenPercentage = 20,
-                enableVignette = true, vignettePercentage = 40, enableGrayscale = true, grayscalePercentage = 50
-            )
-            val lockEffects = effects.copy(
-                blurPercentage = 31, darkenPercentage = 21, vignettePercentage = 41, grayscalePercentage = 51,
-                enableVignette = false
-            )
-            val liveEffects = effects.copy(
-                blurPercentage = 32, darkenPercentage = 22, vignettePercentage = 42, grayscalePercentage = 52,
-                enableGrayscale = false
-            )
-            val full = ScheduleSettings(
-                enableChanger = true, separateSchedules = true, shuffleEnabled = true, rotationOrder = SortOption.NAME_DESC,
-                homeEnabled = true, lockEnabled = true, homeAlbumId = "home", lockAlbumId = "lock", liveAlbumId = "live",
-                homeIntervalMinutes = 25, lockIntervalMinutes = 35, liveIntervalMinutes = 45,
-                scalingType = ScalingType.FIT, liveScalingType = ScalingType.NONE,
-                homeScrollingEnabled = true, blurFitBackground = true, homeEffects = effects, lockEffects = lockEffects, liveEffects = liveEffects,
-                liveDoubleTap = true, liveParallax = true, liveParallaxIntensity = 60, adaptiveBrightness = true
-            )
+            val effects =
+                WallpaperEffects(
+                    enableBlur = true,
+                    blurPercentage = 30,
+                    enableDarken = true,
+                    darkenPercentage = 20,
+                    enableVignette = true,
+                    vignettePercentage = 40,
+                    enableGrayscale = true,
+                    grayscalePercentage = 50,
+                )
+            val lockEffects =
+                effects.copy(
+                    blurPercentage = 31,
+                    darkenPercentage = 21,
+                    vignettePercentage = 41,
+                    grayscalePercentage = 51,
+                    enableVignette = false,
+                )
+            val liveEffects =
+                effects.copy(
+                    blurPercentage = 32,
+                    darkenPercentage = 22,
+                    vignettePercentage = 42,
+                    grayscalePercentage = 52,
+                    enableGrayscale = false,
+                )
+            val full =
+                ScheduleSettings(
+                    enableChanger = true,
+                    separateSchedules = true,
+                    shuffleEnabled = true,
+                    rotationOrder = SortOption.NAME_DESC,
+                    homeEnabled = true,
+                    lockEnabled = true,
+                    homeAlbumId = "home",
+                    lockAlbumId = "lock",
+                    liveAlbumId = "live",
+                    homeIntervalMinutes = 25,
+                    lockIntervalMinutes = 35,
+                    liveIntervalMinutes = 45,
+                    scalingType = ScalingType.FIT,
+                    liveScalingType = ScalingType.NONE,
+                    homeScrollingEnabled = true,
+                    blurFitBackground = true,
+                    homeEffects = effects,
+                    lockEffects = lockEffects,
+                    liveEffects = liveEffects,
+                    liveDoubleTap = true,
+                    liveParallax = true,
+                    liveParallaxIntensity = 60,
+                    adaptiveBrightness = true,
+                )
             preferences.updateScheduleSettings { full }
             assertEquals(full, preferences.getScheduleSettings())
             val otherSwitches = full.copy(liveDoubleTap = false, liveChangeOnScreenOff = true)
@@ -80,7 +118,8 @@ class SettingsRepositoryInstrumentedTest {
         }
     }
 
-    @Test fun freshSettingsStartOnboardingAndSaveCompletionInTheV5Store() = runBlocking {
+    @Test
+    fun freshSettingsStartOnboardingAndSaveCompletionInTheV5Store() = runBlocking {
         withRawStore(context) {
             assertTrue(preferences.getAppSettingsFlow().first().firstLaunch)
             assertEquals(WallpaperMode.STATIC, preferences.getWallpaperMode())
@@ -96,10 +135,14 @@ class SettingsRepositoryInstrumentedTest {
         }
     }
 
-    @Test fun storedValuesLoadValidated() = runBlocking {
-        withRawStore(context, {
-            this[intPreferencesKey("home_interval_minutes")] = 5
-        }) {
+    @Test
+    fun storedValuesLoadValidated() = runBlocking {
+        withRawStore(
+            context,
+            {
+                this[intPreferencesKey("home_interval_minutes")] = 5
+            },
+        ) {
             assertEquals(15, preferences.getScheduleSettings().homeIntervalMinutes)
         }
     }

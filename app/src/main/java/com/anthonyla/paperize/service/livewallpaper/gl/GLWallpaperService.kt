@@ -31,10 +31,12 @@ abstract class GLWallpaperService : WallpaperService() {
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
 
-            glThread = GLThread(
-                holder = holder,
-                renderer = checkNotNull(renderer) { "Renderer not set" }
-            ).apply { start() }
+            glThread =
+                GLThread(
+                        holder = holder,
+                        renderer = checkNotNull(renderer) { "Renderer not set" },
+                    )
+                    .apply { start() }
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -60,12 +62,11 @@ abstract class GLWallpaperService : WallpaperService() {
 
     private class GLThread(
         private val holder: SurfaceHolder,
-        private val renderer: GLSurfaceView.Renderer
+        private val renderer: GLSurfaceView.Renderer,
     ) : Thread("GLThread") {
 
         private val eventQueue = ArrayDeque<Runnable>()
-        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-        private val lock = Object()
+        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") private val lock = Object()
 
         private var shouldExit = false
         private var paused = false
@@ -86,13 +87,14 @@ abstract class GLWallpaperService : WallpaperService() {
             }
         }
 
-        fun queueEvent(runnable: Runnable): Boolean = synchronized(lock) {
-            if (shouldExit) return false
-            eventQueue.add(runnable)
-            requestRender = true
-            lock.notifyAll()
-            true
-        }
+        fun queueEvent(runnable: Runnable): Boolean =
+            synchronized(lock) {
+                if (shouldExit) return false
+                eventQueue.add(runnable)
+                requestRender = true
+                lock.notifyAll()
+                true
+            }
 
         fun onWindowResize(width: Int, height: Int) {
             synchronized(lock) {
@@ -183,9 +185,13 @@ abstract class GLWallpaperService : WallpaperService() {
 
             val eglConfig = WallpaperEglConfigChooser().chooseConfig(egl, eglDisplay)
 
-            eglContext = egl.eglCreateContext(
-                eglDisplay, eglConfig, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE)
-            )
+            eglContext =
+                egl.eglCreateContext(
+                    eglDisplay,
+                    eglConfig,
+                    EGL10.EGL_NO_CONTEXT,
+                    intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE),
+                )
             check(eglContext != EGL10.EGL_NO_CONTEXT) { "eglCreateContext failed" }
 
             eglSurface = egl.eglCreateWindowSurface(eglDisplay, eglConfig, holder, null)
@@ -213,19 +219,24 @@ abstract class GLWallpaperService : WallpaperService() {
 
 internal class WallpaperEglConfigChooser : GLSurfaceView.EGLConfigChooser {
     override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
-        val colorSpecs = listOf(
-            intArrayOf(EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8),
-            intArrayOf(EGL10.EGL_RED_SIZE, 5, EGL10.EGL_GREEN_SIZE, 6, EGL10.EGL_BLUE_SIZE, 5),
-            intArrayOf()
-        )
+        val colorSpecs =
+            listOf(
+                intArrayOf(EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8),
+                intArrayOf(EGL10.EGL_RED_SIZE, 5, EGL10.EGL_GREEN_SIZE, 6, EGL10.EGL_BLUE_SIZE, 5),
+                intArrayOf(),
+            )
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
         for (colors in colorSpecs) {
-            val attributes = colors + intArrayOf(
-                EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT,
-                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-                EGL10.EGL_NONE
-            )
+            val attributes =
+                colors +
+                    intArrayOf(
+                        EGL10.EGL_SURFACE_TYPE,
+                        EGL10.EGL_WINDOW_BIT,
+                        EGL14.EGL_RENDERABLE_TYPE,
+                        EGL14.EGL_OPENGL_ES2_BIT,
+                        EGL10.EGL_NONE,
+                    )
             if (egl.eglChooseConfig(display, attributes, configs, 1, count) && count[0] > 0) {
                 return checkNotNull(configs[0])
             }

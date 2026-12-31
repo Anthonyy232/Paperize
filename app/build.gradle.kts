@@ -50,7 +50,7 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
             signingConfig = signingConfigs.getByName("release")
         }
@@ -91,16 +91,22 @@ android {
     }
 }
 
-val checkCommits = tasks.register<Exec>("checkCommits") {
-    workingDir = rootDir
-    commandLine("git", "-c", "alias.x=!sh .githooks/check-commits", "x")
-}
+val checkCommits =
+    tasks.register<Exec>("checkCommits") {
+        workingDir = rootDir
+        commandLine("git", "-c", "alias.x=!sh .githooks/check-commits", "x")
+    }
 
 tasks.withType<Test>().configureEach {
     dependsOn(checkCommits)
-    inputs.files(rootProject.files(
-        "settings.gradle.kts", "site/index.html", "metadata/en-US/full_description.txt", "app/src/main/AndroidManifest.xml"
-    ))
+    inputs.files(
+        rootProject.files(
+            "settings.gradle.kts",
+            "site/index.html",
+            "metadata/en-US/full_description.txt",
+            "app/src/main/AndroidManifest.xml",
+        )
+    )
     inputs.files(fileTree("src/main") { include("**/*.kt") })
 }
 

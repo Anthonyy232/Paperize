@@ -62,8 +62,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         return PaperizeLiveWallpaperEngine()
     }
 
-    inner class PaperizeLiveWallpaperEngine : GLEngine(),
-        PaperizeWallpaperRenderer.Callbacks {
+    inner class PaperizeLiveWallpaperEngine : GLEngine(), PaperizeWallpaperRenderer.Callbacks {
 
         private lateinit var renderer: PaperizeWallpaperRenderer
         private lateinit var renderController: PaperizeRenderController
@@ -79,31 +78,38 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             super.onCreate(surfaceHolder)
 
             renderer = PaperizeWallpaperRenderer(applicationContext, this)
-            renderController = PaperizeRenderController(
-                renderer::queueWallpaper, engineScope, ::openWallpaper,
-                cancelPending = renderer::cancelPending
-            )
+            renderController =
+                PaperizeRenderController(
+                    renderer::queueWallpaper,
+                    engineScope,
+                    ::openWallpaper,
+                    cancelPending = renderer::cancelPending,
+                )
 
-            events = LiveWallpaperEvents(
-                applicationContext, ::setTouchEventsEnabled, ::setOffsetNotificationsEnabled,
-                doubleTap = {
-                    renderController.reload(Reason.MANUAL)
-                    restartLiveIntervalTimer()
-                },
-                screenOff = ::handleScreenOff
-            )
+            events =
+                LiveWallpaperEvents(
+                    applicationContext,
+                    ::setTouchEventsEnabled,
+                    ::setOffsetNotificationsEnabled,
+                    doubleTap = {
+                        renderController.reload(Reason.MANUAL)
+                        restartLiveIntervalTimer()
+                    },
+                    screenOff = ::handleScreenOff,
+                )
 
             setRenderer(renderer)
             engines += this
 
             observeSettings()
 
-            if (!isPreview) engineScope.launch {
-                liveWallpaperReload.requests.collect {
-                    renderController.reload(it)
-                    restartLiveIntervalTimer()
+            if (!isPreview)
+                engineScope.launch {
+                    liveWallpaperReload.requests.collect {
+                        renderController.reload(it)
+                        restartLiveIntervalTimer()
+                    }
                 }
-            }
         }
 
         private suspend fun openWallpaper(reason: Reason, sampleIndex: Int?): LiveSelection? {
@@ -122,36 +128,38 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
         private fun observeSettings() {
             engineScope.launch {
                 combine(
-                    settingsRepository.getScheduleSettingsFlow(),
-                    settingsRepository.getWallpaperModeFlow()
-                ) { settings, mode ->
-                    Pair(settings, mode)
-                }.collect { (settings, mode) ->
-                    val interval = settings.visibleLiveInterval(mode)
-                    if (interval != liveIntervalMinutes || settings.liveAlbumId != currentAlbumId) {
-                        liveIntervalMinutes = interval
-                        restartLiveIntervalTimer()
+                        settingsRepository.getScheduleSettingsFlow(),
+                        settingsRepository.getWallpaperModeFlow(),
+                    ) { settings, mode ->
+                        Pair(settings, mode)
                     }
+                    .collect { (settings, mode) ->
+                        val interval = settings.visibleLiveInterval(mode)
+                        if (interval != liveIntervalMinutes || settings.liveAlbumId != currentAlbumId) {
+                            liveIntervalMinutes = interval
+                            restartLiveIntervalTimer()
+                        }
 
-                    renderController.rotationEnabled = !isPreview && settings.isRotating(mode) && mode == WallpaperMode.LIVE
-                    events.update(settings, mode, isPreview)
-                    if (mode != WallpaperMode.LIVE) {
-                        currentAlbumId = null
-                        return@collect
+                        renderController.rotationEnabled =
+                            !isPreview && settings.isRotating(mode) && mode == WallpaperMode.LIVE
+                        events.update(settings, mode, isPreview)
+                        if (mode != WallpaperMode.LIVE) {
+                            currentAlbumId = null
+                            return@collect
+                        }
+
+                        val albumId = settings.liveAlbumId
+                        renderer.updateEffects(settings.liveEffects)
+                        renderer.updateParallax(settings.liveParallax, settings.liveParallaxIntensity)
+                        renderer.updateScalingType(settings.liveScalingType)
+                        renderer.updateAdaptiveBrightness(settings.adaptiveBrightness)
+                        renderer.updateBlurFitBackground(settings.blurFitBackground)
+
+                        if (albumId != currentAlbumId) {
+                            currentAlbumId = albumId
+                            renderController.reload(Reason.RESTORE)
+                        }
                     }
-
-                    val albumId = settings.liveAlbumId
-                    renderer.updateEffects(settings.liveEffects)
-                    renderer.updateParallax(settings.liveParallax, settings.liveParallaxIntensity)
-                    renderer.updateScalingType(settings.liveScalingType)
-                    renderer.updateAdaptiveBrightness(settings.adaptiveBrightness)
-                    renderer.updateBlurFitBackground(settings.blurFitBackground)
-
-                    if (albumId != currentAlbumId) {
-                        currentAlbumId = albumId
-                        renderController.reload(Reason.RESTORE)
-                    }
-                }
             }
         }
 
@@ -168,7 +176,7 @@ class PaperizeLiveWallpaperService : GLWallpaperService() {
             xOffsetStep: Float,
             yOffsetStep: Float,
             xPixelOffset: Int,
-            yPixelOffset: Int
+            yPixelOffset: Int,
         ) {
             super.onOffsetsChanged(xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset, yPixelOffset)
             renderer.setNormalOffsetX(xOffset)
@@ -234,22 +242,25 @@ internal suspend fun WallpaperPreparer.selectLive(
     reason: Reason,
     preview: Boolean,
     sampleIndex: Int? = null,
-    open: suspend (Wallpaper) -> ImageLoader?
+    open: suspend (Wallpaper) -> ImageLoader?,
 ): LiveSelection? {
     val albumId = settings.liveAlbumId ?: return LiveSelection(EmptyImageLoader)
     if (preview || reason == Reason.RESTORE) {
-        if (sampleIndex == null) current(albumId, ScreenType.LIVE)?.let { wallpaper ->
-            open(wallpaper)?.let { return LiveSelection(it) }
-        }
+        if (sampleIndex == null)
+            current(albumId, ScreenType.LIVE)?.let { wallpaper ->
+                open(wallpaper)?.let {
+                    return LiveSelection(it)
+                }
+            }
         if (preview || !settings.enableChanger) {
             for (index in (sampleIndex ?: 0) until MAX_WALLPAPER_LOAD_RETRIES) {
-                val sample = sampleWallpaper(albumId, index)
-                    ?: return if (index == 0) LiveSelection(EmptyImageLoader) else null
+                val sample =
+                    sampleWallpaper(albumId, index) ?: return if (index == 0) LiveSelection(EmptyImageLoader) else null
                 val loader = open(sample) ?: continue
                 return LiveSelection(
                     loader,
                     applied = if (preview) null else ({ recordCurrent(albumId, ScreenType.LIVE, sample.id) }),
-                    nextSampleIndex = index + 1
+                    nextSampleIndex = index + 1,
                 )
             }
             return null
@@ -262,7 +273,7 @@ internal suspend fun WallpaperPreparer.selectLive(
         LiveSelection(
             loader,
             applied = { recordCurrent(albumId, ScreenType.LIVE, candidate.id) },
-            restore = { restoreToQueueFront(albumId, ScreenType.LIVE, candidate.id, order) }
+            restore = { restoreToQueueFront(albumId, ScreenType.LIVE, candidate.id, order) },
         )
     }
 }

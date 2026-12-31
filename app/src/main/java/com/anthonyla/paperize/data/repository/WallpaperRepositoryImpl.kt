@@ -22,9 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 @Singleton
-class WallpaperRepositoryImpl @Inject constructor(
-    private val database: PaperizeDatabase
-) : WallpaperRepository {
+class WallpaperRepositoryImpl @Inject constructor(private val database: PaperizeDatabase) : WallpaperRepository {
 
     private val wallpaperDao = database.wallpaperDao()
     private val wallpaperQueueDao = database.wallpaperQueueDao()
@@ -39,15 +37,18 @@ class WallpaperRepositoryImpl @Inject constructor(
     override suspend fun getWallpaperById(wallpaperId: String): Wallpaper? =
         wallpaperDao.getWallpaperById(wallpaperId)?.toDomainModel()
 
-    override suspend fun getAndDequeueWallpaper(albumId: String, screenType: ScreenType, order: PlaybackOrder): Wallpaper? =
-        consume(albumId, screenType, order)?.toDomainModel()
+    override suspend fun getAndDequeueWallpaper(
+        albumId: String,
+        screenType: ScreenType,
+        order: PlaybackOrder,
+    ): Wallpaper? = consume(albumId, screenType, order)?.toDomainModel()
 
     override suspend fun recordAppliedAndSkip(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
         order: PlaybackOrder,
-        frame: WallpaperFrame?
+        frame: WallpaperFrame?,
     ) {
         consume(albumId, screenType, order, wallpaperId, frame)
     }
@@ -56,7 +57,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         albumId: String,
         screenType: ScreenType,
         wallpaperId: String,
-        order: PlaybackOrder
+        order: PlaybackOrder,
     ) {
         database.withTransaction {
             if (wallpaperQueueDao.policy(albumId, screenType) == order.key) {
@@ -70,7 +71,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         screenType: ScreenType,
         order: PlaybackOrder,
         specificId: String? = null,
-        frame: WallpaperFrame? = null
+        frame: WallpaperFrame? = null,
     ): WallpaperEntity? = database.withTransaction {
         val previous = wallpaperQueueDao.policy(albumId, screenType)
         if (previous == null && database.albumDao().getAlbumById(albumId) == null) return@withTransaction null
@@ -93,9 +94,13 @@ class WallpaperRepositoryImpl @Inject constructor(
         var queued = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType)
         if (queued == null) {
             when (order) {
-                PlaybackOrder.Album -> return@withTransaction consumeOrdered(
-                    albumId, screenType, wallpaperQueueDao.getNextOrderedWallpaper(albumId, screenType), specificId
-                )
+                PlaybackOrder.Album ->
+                    return@withTransaction consumeOrdered(
+                        albumId,
+                        screenType,
+                        wallpaperQueueDao.getNextOrderedWallpaper(albumId, screenType),
+                        specificId,
+                    )
                 PlaybackOrder.Shuffle -> fillShuffledQueue(albumId, screenType)
                 PlaybackOrder.SingleScreenShuffle -> wallpaperQueueDao.fillShuffledQueue(albumId, screenType)
                 is PlaybackOrder.Sorted -> fillSortedQueue(albumId, screenType, order.option)
@@ -103,7 +108,8 @@ class WallpaperRepositoryImpl @Inject constructor(
             queued = wallpaperQueueDao.getNextWallpaperInQueue(albumId, screenType) ?: return@withTransaction null
         }
         wallpaperQueueDao.removeQueueItem(albumId, screenType, specificId ?: queued.id)
-        if (order == PlaybackOrder.Album && specificId != null && specificId != queued.id) wallpaperQueueDao.skipInOrderedQueue(albumId, screenType, specificId)
+        if (order == PlaybackOrder.Album && specificId != null && specificId != queued.id)
+            wallpaperQueueDao.skipInOrderedQueue(albumId, screenType, specificId)
         queued
     }
 
@@ -111,7 +117,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         albumId: String,
         screenType: ScreenType,
         remaining: WallpaperEntity?,
-        specificId: String?
+        specificId: String?,
     ): WallpaperEntity? {
         val next = remaining ?: wallpaperQueueDao.getWallpaperAt(albumId) ?: return null
         if (specificId != null && specificId != next.id) {
@@ -125,22 +131,26 @@ class WallpaperRepositoryImpl @Inject constructor(
         return next
     }
 
-    private fun WallpaperEntity.position(screen: ScreenType) = OrderedQueuePosition(albumId, screen, displayOrder.toLong(), id)
+    private fun WallpaperEntity.position(screen: ScreenType) =
+        OrderedQueuePosition(albumId, screen, displayOrder.toLong(), id)
 
     private fun fillSortedQueue(albumId: String, screen: ScreenType, order: SortOption, after: String? = null) {
-        val ordered = """
+        val ordered =
+            """
             SELECT w.id, ROW_NUMBER() OVER (ORDER BY ${order.wallpaperOrder()}) AS position
             FROM wallpapers w WHERE w.albumId = ?
         """
         val tail = if (after == null) "" else "WHERE position > COALESCE((SELECT position FROM ranked WHERE id = ?), 0)"
-        val args = if (after == null) arrayOf(albumId, albumId, screen.name) else arrayOf(albumId, albumId, screen.name, after)
+        val args =
+            if (after == null) arrayOf(albumId, albumId, screen.name) else arrayOf(albumId, albumId, screen.name, after)
         database.openHelper.writableDatabase.execSQL(
             """
                 WITH ranked AS ($ordered)
                 INSERT INTO wallpaper_queue (albumId, wallpaperId, screenType, queuePosition)
                 SELECT ?, id, ?, position FROM ranked $tail
-            """.trimIndent(),
-            args
+            """
+                .trimIndent(),
+            args,
         )
     }
 
@@ -167,7 +177,7 @@ class WallpaperRepositoryImpl @Inject constructor(
         wallpaperId: String,
         order: PlaybackOrder,
         frame: WallpaperFrame?,
-        advanceHome: Boolean
+        advanceHome: Boolean,
     ) {
         database.withTransaction {
             require(order !is PlaybackOrder.Shuffled)
@@ -176,7 +186,9 @@ class WallpaperRepositoryImpl @Inject constructor(
                 if (frame != null) setFrame(wallpaperId, frame)
                 setCurrentWallpaper(albumId, screenType, wallpaperId)
                 if (advanceHome) {
-                    wallpaperCurrentDao.upsertCurrentWallpaper(WallpaperCurrentEntity(albumId, ScreenType.HOME, wallpaperId))
+                    wallpaperCurrentDao.upsertCurrentWallpaper(
+                        WallpaperCurrentEntity(albumId, ScreenType.HOME, wallpaperId)
+                    )
                     invalidateQueue(albumId, ScreenType.HOME)
                 }
             }
@@ -184,17 +196,20 @@ class WallpaperRepositoryImpl @Inject constructor(
                 if (wallpaperQueueDao.policy(albumId, screenType) != null) invalidateQueue(albumId, screenType)
             } else {
                 resetQueue(albumId, screenType, order)
-                wallpaperQueueDao.startOrderedQueue(picked?.position(screenType) ?: OrderedQueuePosition(albumId, screenType))
+                wallpaperQueueDao.startOrderedQueue(
+                    picked?.position(screenType) ?: OrderedQueuePosition(albumId, screenType)
+                )
             }
         }
     }
 
     private val PlaybackOrder.key: String
-        get() = when (this) {
-            PlaybackOrder.Album -> "ALBUM"
-            is PlaybackOrder.Shuffled -> "SHUFFLE"
-            is PlaybackOrder.Sorted -> option.name
-        }
+        get() =
+            when (this) {
+                PlaybackOrder.Album -> "ALBUM"
+                is PlaybackOrder.Shuffled -> "SHUFFLE"
+                is PlaybackOrder.Sorted -> option.name
+            }
 
     private suspend fun resetQueue(albumId: String, screen: ScreenType, order: PlaybackOrder) {
         clearScreenQueue(albumId, screen)

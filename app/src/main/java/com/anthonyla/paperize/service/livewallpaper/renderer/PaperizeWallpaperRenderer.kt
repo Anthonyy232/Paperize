@@ -31,16 +31,19 @@ import kotlinx.coroutines.launch
 
 internal const val CROSSFADE_DURATION_MS = 750f
 
-class PaperizeWallpaperRenderer internal constructor(
+class PaperizeWallpaperRenderer
+internal constructor(
     private val context: Context,
     private val callbacks: Callbacks,
     private val nanoTime: () -> Long = System::nanoTime,
-    private val createBuffer: (Int, Int) -> GLFrameBuffer? = GLFrameBuffer.Companion::create
+    private val createBuffer: (Int, Int) -> GLFrameBuffer? = GLFrameBuffer.Companion::create,
 ) : GLSurfaceView.Renderer {
 
     interface Callbacks {
         fun queueEventOnGlThread(event: () -> Unit): Boolean
+
         fun requestRender()
+
         fun onDecodeResult(loader: ImageLoader, success: Boolean) {}
     }
 
@@ -146,14 +149,19 @@ class PaperizeWallpaperRenderer internal constructor(
 
         val intensity = parallaxIntensity
         val scaling = currentScalingType
-        val composition = Composition(
-            scaling, blurFitBackground && scaling == ScalingType.FIT,
-            intensity, if (intensity > 0) normalOffsetX else 0.5f, liveBlurRadius(currentEffects.activeBlur)
-        )
-        val progress = nextLayer?.let {
-            val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
-            (elapsedMs / CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
-        } ?: 0f
+        val composition =
+            Composition(
+                scaling,
+                blurFitBackground && scaling == ScalingType.FIT,
+                intensity,
+                if (intensity > 0) normalOffsetX else 0.5f,
+                liveBlurRadius(currentEffects.activeBlur),
+            )
+        val progress =
+            nextLayer?.let {
+                val elapsedMs = (nanoTime() - crossfadeStartTimeNanos) / 1_000_000f
+                (elapsedMs / CROSSFADE_DURATION_MS).coerceIn(0f, 1f)
+            } ?: 0f
         if (progress == 1f) {
             currentLayer?.recycle()
             currentLayer = nextLayer
@@ -206,9 +214,10 @@ class PaperizeWallpaperRenderer internal constructor(
 
     private fun renderComposite(layer: Layer, composition: Composition): Boolean {
         val target = buffer(layer.composite, composition.scale).also { layer.composite = it } ?: return false
-        val source = if (composition.scale == 4) {
-            buffer(downsample, 2).also { downsample = it } ?: return false
-        } else target
+        val source =
+            if (composition.scale == 4) {
+                buffer(downsample, 2).also { downsample = it } ?: return false
+            } else target
         source.bindTarget()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         val copy = copyProgram ?: TextureProgram(GLShaders.COPY_FRAGMENT_SHADER).also { copyProgram = it }
@@ -261,22 +270,28 @@ class PaperizeWallpaperRenderer internal constructor(
         GLES20.glUniform1f(uAdaptiveBrightnessFactorHandle, adaptiveBrightnessFactor(picture))
     }
 
-    private fun calculateMvpMatrix(picture: GLPicture, composition: Composition, scalingType: ScalingType, flipY: Boolean) {
+    private fun calculateMvpMatrix(
+        picture: GLPicture,
+        composition: Composition,
+        scalingType: ScalingType,
+        flipY: Boolean,
+    ) {
         val viewWidth = surfaceWidth.toFloat()
         val viewHeight = surfaceHeight.toFloat()
         val imageWidth = picture.width.toFloat()
         val imageHeight = picture.height.toFloat()
 
-        val transform = GLGeometry.calculateWallpaperTransform(
-            viewWidth = viewWidth,
-            viewHeight = viewHeight,
-            imageWidth = imageWidth,
-            imageHeight = imageHeight,
-            scalingType = scalingType,
-            parallaxIntensity = composition.parallaxIntensity,
-            normalizedOffsetX = composition.offset,
-            frame = picture.frame
-        )
+        val transform =
+            GLGeometry.calculateWallpaperTransform(
+                viewWidth = viewWidth,
+                viewHeight = viewHeight,
+                imageWidth = imageWidth,
+                imageHeight = imageHeight,
+                scalingType = scalingType,
+                parallaxIntensity = composition.parallaxIntensity,
+                normalizedOffsetX = composition.offset,
+                frame = picture.frame,
+            )
 
         val halfHeight = if (flipY) -viewHeight / 2f else viewHeight / 2f
         Matrix.orthoM(mvpMatrix, 0, -viewWidth / 2f, viewWidth / 2f, -halfHeight, halfHeight, -1f, 1f)
@@ -286,7 +301,7 @@ class PaperizeWallpaperRenderer internal constructor(
             0,
             transform.scaledWidth / 2f,
             transform.scaledHeight / 2f,
-            1f
+            1f,
         )
     }
 
@@ -299,11 +314,12 @@ class PaperizeWallpaperRenderer internal constructor(
         uAdaptiveBrightnessFactorHandle = effectsProgram.uniform("u_adaptiveBrightnessFactor")
     }
 
-    private fun compileBlur() = TextureProgram(GLShaders.BLUR_FRAGMENT_SHADER).apply {
-        blurResolutionHandle = uniform("u_resolution")
-        blurRadiusHandle = uniform("u_blurRadius")
-        blurDirectionHandle = uniform("u_direction")
-    }
+    private fun compileBlur() =
+        TextureProgram(GLShaders.BLUR_FRAGMENT_SHADER).apply {
+            blurResolutionHandle = uniform("u_resolution")
+            blurRadiusHandle = uniform("u_blurRadius")
+            blurDirectionHandle = uniform("u_direction")
+        }
 
     @Synchronized
     fun queueWallpaper(imageLoader: ImageLoader, skipCrossfade: Boolean = false) {
@@ -320,8 +336,11 @@ class PaperizeWallpaperRenderer internal constructor(
         if (width <= 0 || height <= 0) return
         val scaling = currentScalingType
         val frame = imageLoader.frame
-        val crop = (scaling == ScalingType.FILL && frame == WallpaperFrame() || scaling == ScalingType.NONE) &&
-            parallaxIntensity == 0 && !adaptiveBrightnessEnabled && currentEffects.activeVignette == 0
+        val crop =
+            (scaling == ScalingType.FILL && frame == WallpaperFrame() || scaling == ScalingType.NONE) &&
+                parallaxIntensity == 0 &&
+                !adaptiveBrightnessEnabled &&
+                currentEffects.activeVignette == 0
         croppedToViewport = crop
 
         fun report(success: Boolean) {
@@ -379,10 +398,11 @@ class PaperizeWallpaperRenderer internal constructor(
                     bitmap.recycle()
                     backdrop?.recycle()
                 }
-            }.onFailure {
-                Log.e(TAG, "Error loading wallpaper", it)
-                report(false)
             }
+                .onFailure {
+                    Log.e(TAG, "Error loading wallpaper", it)
+                    report(false)
+                }
         }
     }
 
@@ -398,16 +418,17 @@ class PaperizeWallpaperRenderer internal constructor(
         backdrop: Bitmap?,
         sourceBrightness: Float,
         frame: WallpaperFrame,
-        skipCrossfade: Boolean
+        skipCrossfade: Boolean,
     ): Boolean {
         try {
             val picture = GLPicture(bitmap, sourceBrightness, frame)
-            val layer = try {
-                Layer(picture, backdrop?.let { GLPicture(it, sourceBrightness) })
-            } catch (e: Throwable) {
-                picture.recycle()
-                throw e
-            }
+            val layer =
+                try {
+                    Layer(picture, backdrop?.let { GLPicture(it, sourceBrightness) })
+                } catch (e: Throwable) {
+                    picture.recycle()
+                    throw e
+                }
 
             if (skipCrossfade) {
                 replaceLayer(layer)
@@ -470,7 +491,7 @@ class PaperizeWallpaperRenderer internal constructor(
         if (adaptiveBrightnessEnabled) {
             getAdaptiveBrightnessMultiplier(
                 context,
-                picture.sourceBrightness
+                picture.sourceBrightness,
             )
         } else {
             1f
@@ -514,13 +535,15 @@ class PaperizeWallpaperRenderer internal constructor(
         val backdrop: Boolean,
         val parallaxIntensity: Int,
         val offset: Float,
-        val blurRadius: Float
+        val blurRadius: Float,
     ) {
-        val scale: Int get() = when {
-            blurRadius >= 4f -> 4
-            blurRadius >= 2f -> 2
-            else -> 1
-        }
+        val scale: Int
+            get() =
+                when {
+                    blurRadius >= 4f -> 4
+                    blurRadius >= 2f -> 2
+                    else -> 1
+                }
     }
 
     private class Layer(val picture: GLPicture, val backdrop: GLPicture?) {

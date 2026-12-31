@@ -12,11 +12,13 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
 @HiltWorker
-class AlbumRefreshWorker @AssistedInject constructor(
+class AlbumRefreshWorker
+@AssistedInject
+constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
     private val albumRepository: AlbumRepository,
-    private val refreshFolderUseCase: RefreshFolderUseCase
+    private val refreshFolderUseCase: RefreshFolderUseCase,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {

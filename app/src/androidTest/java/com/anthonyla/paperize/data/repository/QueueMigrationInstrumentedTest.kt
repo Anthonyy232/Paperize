@@ -26,14 +26,17 @@ class QueueMigrationInstrumentedTest {
     private val name = "migration-" + UUID.randomUUID()
     private val db = Room.databaseBuilder(context, PaperizeDatabase::class.java, name).build()
 
-    @After fun close() {
+    @After
+    fun close() {
         db.close()
         context.deleteDatabase(name)
     }
 
-    @get:Rule val migration = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), PaperizeDatabase::class.java)
+    @get:Rule
+    val migration = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), PaperizeDatabase::class.java)
 
-    @Test fun versionOneKeepsAlbumsFramingDefaultsExclusionsAndSharedPlayback() = runBlocking {
+    @Test
+    fun versionOneKeepsAlbumsFramingDefaultsExclusionsAndSharedPlayback() = runBlocking {
         migration.createDatabase(name, 1).use { old ->
             old.execSQL("INSERT INTO albums VALUES ('album', 'Album', NULL, 0)")
             old.execSQL("INSERT INTO folders VALUES ('folder', 'album', 'Photos', 'tree', NULL, 0)")
@@ -53,7 +56,8 @@ class QueueMigrationInstrumentedTest {
         assertEquals("b", repository.getAndDequeueWallpaper("album", LOCK, PlaybackOrder.Shuffle)?.id)
     }
 
-    @Test fun versionTwoPreservesFramingAndReplacesUnmarkedQueueOnFirstUse() = runBlocking {
+    @Test
+    fun versionTwoPreservesFramingAndReplacesUnmarkedQueueOnFirstUse() = runBlocking {
         migration.createDatabase(name, 2).use { old ->
             old.execSQL("INSERT INTO albums VALUES ('album', 'Album', NULL, 0)")
             for (id in listOf("a", "b", "c")) {
@@ -68,13 +72,16 @@ class QueueMigrationInstrumentedTest {
         assertEquals("c", repository.getAndDequeueWallpaper("album", HOME, order)?.id)
     }
 
-    @Test fun versionFourKeepsTheLastAppliedImagePerScreenAcrossAlbums() = runBlocking {
+    @Test
+    fun versionFourKeepsTheLastAppliedImagePerScreenAcrossAlbums() = runBlocking {
         migration.createDatabase(name, 4).use { old ->
             for (id in listOf("a", "b")) {
                 old.execSQL("INSERT INTO albums VALUES ('$id', '$id', NULL, 0)")
                 old.execSQL("INSERT INTO wallpapers VALUES ('$id', '$id', NULL, '$id', '$id', 0, 0, 0, 0.5, 0.5, 1, 0)")
             }
-            old.execSQL("INSERT INTO wallpaper_current VALUES ('a', 'HOME', 'a'), ('b', 'HOME', 'b'), ('b', 'LOCK', 'b')")
+            old.execSQL(
+                "INSERT INTO wallpaper_current VALUES ('a', 'HOME', 'a'), ('b', 'HOME', 'b'), ('b', 'LOCK', 'b')"
+            )
             old.execSQL("INSERT OR REPLACE INTO wallpaper_current VALUES ('a', 'HOME', 'a')")
         }
         val repository = WallpaperRepositoryImpl(db)

@@ -8,8 +8,10 @@ val FolderSummary.displayName: String
     get() = decodedLastSegment(name)
 
 val Wallpaper.displayFileName: String
-    get() = if (fileName == uri.substringAfterLast('/')) decodedLastSegment(fileName) else fileName.substringAfterLast('/')
+    get() =
+        if (fileName == uri.substringAfterLast('/')) decodedLastSegment(fileName) else fileName.substringAfterLast('/')
 
-private fun decodedLastSegment(encoded: String): String = Uri.decode(encoded).let { decoded ->
-    decoded.substringAfterLast('/', decoded.substringAfterLast(':', decoded))
-}
+private fun decodedLastSegment(encoded: String): String =
+    Uri.decode(encoded).let { decoded ->
+        decoded.substringAfterLast('/', decoded.substringAfterLast(':', decoded))
+    }

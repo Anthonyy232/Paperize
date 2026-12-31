@@ -22,7 +22,8 @@ class ShareViewModelTest {
     private val images = mockk<SharedImages>()
     private val sources = listOf(mockk<Uri>())
 
-    @Test fun `only the first album tap imports and completion waits for the write`() = runTest {
+    @Test
+    fun `only the first album tap imports and completion waits for the write`() = runTest {
         val saved = CompletableDeferred<Unit>()
         coEvery { images.importInto(any(), any(), any()) } coAnswers { saved.await() }
         val model = ShareViewModel(mockk(relaxed = true), mockk(relaxed = true), images)
@@ -37,11 +38,17 @@ class ShareViewModelTest {
         coVerify(exactly = 0) { images.importInto("other", any(), any()) }
     }
 
-    @Test fun `cancel stops the active copy without reporting failure`() = runTest {
+    @Test
+    fun `cancel stops the active copy without reporting failure`() = runTest {
         var stopped = false
-        coEvery { images.importInto(any(), any(), any()) } coAnswers {
-            try { awaitCancellation() } finally { stopped = true }
-        }
+        coEvery { images.importInto(any(), any(), any()) } coAnswers
+            {
+                try {
+                    awaitCancellation()
+                } finally {
+                    stopped = true
+                }
+            }
         val model = ShareViewModel(mockk(relaxed = true), mockk(relaxed = true), images)
         model.importInto("selected", sources)
         runCurrent()

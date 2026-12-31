@@ -16,17 +16,22 @@ internal inline fun <T> List<T>.hasSortedUniqueUris(uri: (T) -> String) =
     (1 until size).all { uri(this[it - 1]) < uri(this[it]) }
 
 internal class FolderScan(images: List<SourceImage>) {
-    private val sorted = if (images.hasSortedUniqueUris { it.uri }) images
+    private val sorted =
+        if (images.hasSortedUniqueUris { it.uri }) images
         else images.associateByTo(sortedMapOf()) { it.uri }.values.toList()
     private val matched = BitSet(sorted.size)
     private var namesChanged = false
     private var datesChanged = false
 
-    fun affects(order: SortOption) = when (order) {
-        SortOption.NAME_ASC, SortOption.NAME_DESC -> namesChanged
-        SortOption.DATE_MODIFIED_ASC, SortOption.DATE_MODIFIED_DESC -> datesChanged
-        SortOption.DATE_ADDED_ASC, SortOption.DATE_ADDED_DESC -> false
-    }
+    fun affects(order: SortOption) =
+        when (order) {
+            SortOption.NAME_ASC,
+            SortOption.NAME_DESC -> namesChanged
+            SortOption.DATE_MODIFIED_ASC,
+            SortOption.DATE_MODIFIED_DESC -> datesChanged
+            SortOption.DATE_ADDED_ASC,
+            SortOption.DATE_ADDED_DESC -> false
+        }
 
     private fun indexOf(uri: String) = sorted.binarySearchBy(uri) { it.uri }
 

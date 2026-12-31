@@ -33,32 +33,39 @@ class WallpaperSchedulerTest {
     fun setUp() {
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(context) } returns workManager
-        every { workManager.enqueueUniquePeriodicWork(any(), any(), any()) } answers {
-            enqueued += firstArg<String>() to secondArg<ExistingPeriodicWorkPolicy>()
-            operation
-        }
-        every { workManager.enqueueUniqueWork(any(), any(), any<OneTimeWorkRequest>()) } answers {
-            oneTime += firstArg<String>() to secondArg<ExistingWorkPolicy>()
-            operation
-        }
-        every { workManager.cancelUniqueWork(any()) } answers {
-            cancelled += firstArg<String>()
-            operation
-        }
+        every { workManager.enqueueUniquePeriodicWork(any(), any(), any()) } answers
+            {
+                enqueued += firstArg<String>() to secondArg<ExistingPeriodicWorkPolicy>()
+                operation
+            }
+        every { workManager.enqueueUniqueWork(any(), any(), any<OneTimeWorkRequest>()) } answers
+            {
+                oneTime += firstArg<String>() to secondArg<ExistingWorkPolicy>()
+                operation
+            }
+        every { workManager.cancelUniqueWork(any()) } answers
+            {
+                cancelled += firstArg<String>()
+                operation
+            }
         scheduler = WallpaperScheduler(context)
     }
 
-    @After
-    fun tearDown() = unmockkAll()
+    @After fun tearDown() = unmockkAll()
 
     @Test
     fun `a screen without an album leaves the other screen on its own schedule`() {
         scheduler.updateSchedules(
             ScheduleSettings(
-                enableChanger = true, separateSchedules = true, homeEnabled = true, lockEnabled = true, lockAlbumId = "lock",
-                homeIntervalMinutes = 30, lockIntervalMinutes = 90
+                enableChanger = true,
+                separateSchedules = true,
+                homeEnabled = true,
+                lockEnabled = true,
+                lockAlbumId = "lock",
+                homeIntervalMinutes = 30,
+                lockIntervalMinutes = 90,
             ),
-            WallpaperMode.STATIC
+            WallpaperMode.STATIC,
         )
         assertEquals(setOf(WORK_NAME_LOCK, WORK_NAME_REFRESH), enqueued.map { it.first }.toSet())
         assertEquals(2, enqueued.size)
@@ -69,23 +76,39 @@ class WallpaperSchedulerTest {
     fun `no selected album cancels every schedule including refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, homeEnabled = true, lockEnabled = true),
-            WallpaperMode.STATIC
+            WallpaperMode.STATIC,
         )
         assertTrue(enqueued.isEmpty())
-        assertEquals(setOf(WORK_NAME_HOME, WORK_NAME_LOCK, WORK_NAME_BOTH,
-            WORK_NAME_LIVE, WORK_NAME_REFRESH), cancelled.toSet())
+        assertEquals(
+            setOf(
+                WORK_NAME_HOME,
+                WORK_NAME_LOCK,
+                WORK_NAME_BOTH,
+                WORK_NAME_LIVE,
+                WORK_NAME_REFRESH,
+            ),
+            cancelled.toSet(),
+        )
     }
 
     @Test
     fun `short live intervals cancel static jobs and keep only library refresh`() {
         scheduler.updateSchedules(
             ScheduleSettings(enableChanger = true, liveAlbumId = "live", liveIntervalMinutes = 1),
-            WallpaperMode.LIVE, ScheduleUpdate.Resume
+            WallpaperMode.LIVE,
+            ScheduleUpdate.Resume,
         )
         assertEquals(WORK_NAME_REFRESH, enqueued.single().first)
         assertEquals(ExistingPeriodicWorkPolicy.KEEP, enqueued.single().second)
-        assertEquals(setOf(WORK_NAME_HOME, WORK_NAME_LOCK, WORK_NAME_BOTH,
-            WORK_NAME_LIVE), cancelled.toSet())
+        assertEquals(
+            setOf(
+                WORK_NAME_HOME,
+                WORK_NAME_LOCK,
+                WORK_NAME_BOTH,
+                WORK_NAME_LIVE,
+            ),
+            cancelled.toSet(),
+        )
     }
 
     @Test
@@ -97,10 +120,13 @@ class WallpaperSchedulerTest {
 
     @Test
     fun `names and input stored in already scheduled work keep their values`() {
-        val screens = mapOf(
-            ScreenType.HOME to "HOME", ScreenType.LOCK to "LOCK",
-            ScreenType.BOTH to "BOTH", ScreenType.LIVE to "LIVE"
-        )
+        val screens =
+            mapOf(
+                ScreenType.HOME to "HOME",
+                ScreenType.LOCK to "LOCK",
+                ScreenType.BOTH to "BOTH",
+                ScreenType.LIVE to "LIVE",
+            )
         for ((screen, value) in screens) {
             scheduler.scheduleWallpaperChange(screen, 60)
             assertEquals("wallpaper_change_${value.lowercase()}", enqueued.last().first)

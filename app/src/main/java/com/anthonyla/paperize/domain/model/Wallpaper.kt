@@ -11,10 +11,11 @@ data class Wallpaper(
     val addedAt: Long = System.currentTimeMillis(),
     val horizontalBias: Float = 0.5f,
     val verticalBias: Float = 0.5f,
-    val zoom: Float = 1f
+    val zoom: Float = 1f,
 )
 
-val Wallpaper.frame get() = WallpaperFrame(horizontalBias, verticalBias, zoom)
+val Wallpaper.frame
+    get() = WallpaperFrame(horizontalBias, verticalBias, zoom)
 
 fun Wallpaper.withFrame(frame: WallpaperFrame) =
     copy(horizontalBias = frame.x, verticalBias = frame.y, zoom = frame.zoom)

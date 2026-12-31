@@ -29,11 +29,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class AlbumViewViewModel @Inject constructor(
+class AlbumViewViewModel
+@Inject
+constructor(
     savedStateHandle: SavedStateHandle,
     private val albumRepository: AlbumRepository,
     private val importWallpapersUseCase: ImportWallpapersUseCase,
-    private val coordinator: SettingsCoordinator
+    private val coordinator: SettingsCoordinator,
 ) : ViewModel() {
 
     private val albumId = savedStateHandle.toRoute<AlbumRoute>().albumId
@@ -57,10 +59,14 @@ class AlbumViewViewModel @Inject constructor(
     val albumDeleted = _albumDeleted.asStateFlow()
     private val importer = LibraryImport(viewModelScope) { _message.value = it }
     val importProgress = importer.progress
+
     fun cancelImport() = importer.cancel()
+
     private var selectAllJob: Job? = null
 
-    fun dismissMessage() { _message.value = null }
+    fun dismissMessage() {
+        _message.value = null
+    }
 
     fun addWallpapers(uris: List<String>) {
         if (_isDeleting.value || uris.isEmpty()) return
@@ -73,9 +79,10 @@ class AlbumViewViewModel @Inject constructor(
         if (_isDeleting.value) return
         importer.start(ImportProgress.Scanning(0), R.string.import_already_added) {
             importWallpapersUseCase.addFolder(
-                albumId, uri,
+                albumId,
+                uri,
                 onScanning = importer::scanning,
-                onSaving = importer::saving
+                onSaving = importer::saving,
             )
         }
     }
@@ -152,19 +159,22 @@ class AlbumViewViewModel @Inject constructor(
 private class Selection(
     private val initial: Set<String> = emptySet(),
     private val added: Set<String> = emptySet(),
-    private val removed: Set<String> = emptySet()
+    private val removed: Set<String> = emptySet(),
 ) : AbstractSet<String>() {
-    override val size get() = initial.size + added.size - removed.size
+    override val size
+        get() = initial.size + added.size - removed.size
 
     override fun contains(element: String) = element in added || (element in initial && element !in removed)
 
-    override fun iterator() = when {
-        initial.isEmpty() -> added.iterator()
-        removed.isEmpty() && added.isEmpty() -> initial.iterator()
-        else -> (initial.asSequence().filterNot(removed::contains) + added).iterator()
-    }
+    override fun iterator() =
+        when {
+            initial.isEmpty() -> added.iterator()
+            removed.isEmpty() && added.isEmpty() -> initial.iterator()
+            else -> (initial.asSequence().filterNot(removed::contains) + added).iterator()
+        }
 
-    fun toggle(id: String) = if (id in initial) Selection(initial, added, removed.toggleId(id))
+    fun toggle(id: String) =
+        if (id in initial) Selection(initial, added, removed.toggleId(id))
         else Selection(initial, added.toggleId(id), removed)
 
     private fun Set<String>.toggleId(id: String) = if (id in this) this - id else this + id

@@ -40,7 +40,7 @@ fun WallpaperGrid(modifier: Modifier = Modifier, content: LazyGridScope.() -> Un
         contentPadding = PaddingValues(AppSpacing.small),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.gridSpacing),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.gridSpacing),
-        content = content
+        content = content,
     )
 }
 
@@ -53,7 +53,7 @@ fun LazyGridScope.wallpaperItems(
     removed: Boolean = false,
     selected: Set<String> = emptySet(),
     isSelectionMode: Boolean = false,
-    onLongClick: ((String) -> Unit)? = null
+    onLongClick: ((String) -> Unit)? = null,
 ) {
     if (photos.loadState.hasError) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -66,7 +66,7 @@ fun LazyGridScope.wallpaperItems(
     val prefix = if (removed) "removed" else "wallpaper"
     items(
         count = photos.itemCount,
-        key = { index -> photos.peek(index)?.let { "$prefix-${it.id}" } ?: "pending-$prefix-$index" }
+        key = { index -> photos.peek(index)?.let { "$prefix-${it.id}" } ?: "pending-$prefix-$index" },
     ) { index ->
         val photo = photos[index]
         val item = Modifier.wallpaperGridItem(this)
@@ -80,19 +80,21 @@ fun LazyGridScope.wallpaperItems(
                 isSelected = photo.id in selected,
                 isSelectionMode = isSelectionMode,
                 onLongClick = onLongClick?.let { toggle -> { toggle(photo.id) } },
-                modifier = if (removed) item.alpha(REMOVED_ALPHA) else item
+                modifier = if (removed) item.alpha(REMOVED_ALPHA) else item,
             )
         }
     }
 }
 
-fun Modifier.wallpaperGridItem(scope: LazyGridItemScope): Modifier = with(scope) {
-    fillMaxWidth()
-        .aspectRatio(WALLPAPER_ASPECT_RATIO)
-        .animateItem(
-            placementSpec = tween(
-                durationMillis = PLACEMENT_DURATION_MS,
-                easing = FastOutSlowInEasing
+fun Modifier.wallpaperGridItem(scope: LazyGridItemScope): Modifier =
+    with(scope) {
+        fillMaxWidth()
+            .aspectRatio(WALLPAPER_ASPECT_RATIO)
+            .animateItem(
+                placementSpec =
+                    tween(
+                        durationMillis = PLACEMENT_DURATION_MS,
+                        easing = FastOutSlowInEasing,
+                    )
             )
-        )
-}
+    }

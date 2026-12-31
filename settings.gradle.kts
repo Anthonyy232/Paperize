@@ -11,10 +11,12 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
 plugins {
     // F-Droid's recipe deletes this line: keep it on one.
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
+
 @Suppress("UnstableApiUsage")
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -29,5 +31,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
+
 rootProject.name = "Paperize"
+
 include(":app")

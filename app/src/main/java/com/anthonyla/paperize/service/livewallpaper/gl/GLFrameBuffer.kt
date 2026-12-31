@@ -20,15 +20,25 @@ internal class GLFrameBuffer private constructor(val width: Int, val height: Int
         if (texture[0] == 0) return false
         GLUtil.bindLinearClampedTexture(texture[0])
         GLES20.glTexImage2D(
-            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
-            width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null
+            GLES20.GL_TEXTURE_2D,
+            0,
+            GLES20.GL_RGBA,
+            width,
+            height,
+            0,
+            GLES20.GL_RGBA,
+            GLES20.GL_UNSIGNED_BYTE,
+            null,
         )
         GLES20.glGenFramebuffers(1, framebuffer, 0)
         if (framebuffer[0] == 0) return false
         bindTarget()
         GLES20.glFramebufferTexture2D(
-            GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
-            GLES20.GL_TEXTURE_2D, texture[0], 0
+            GLES20.GL_FRAMEBUFFER,
+            GLES20.GL_COLOR_ATTACHMENT0,
+            GLES20.GL_TEXTURE_2D,
+            texture[0],
+            0,
         )
         return GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE
     }

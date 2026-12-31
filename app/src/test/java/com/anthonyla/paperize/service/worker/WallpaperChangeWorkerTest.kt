@@ -32,7 +32,8 @@ class WallpaperChangeWorkerTest {
     private val controller = mockk<WallpaperController>()
     private val changeLock = WallpaperChangeLock(controller)
 
-    @Test fun `scheduled work waits for a manual change and resumes if it is cancelled`() = runTest {
+    @Test
+    fun `scheduled work waits for a manual change and resumes if it is cancelled`() = runTest {
         val manual = launch { changeLock.withController { awaitCancellation() } }
         val scheduled = async { resultOf(WallpaperChangeOutcome(changed = true)) }
         testScheduler.runCurrent()
@@ -42,7 +43,8 @@ class WallpaperChangeWorkerTest {
         assertEquals(Result.success(), scheduled.await())
     }
 
-    @Test fun `pending work cannot change wallpaper before setup or after a pause`() = runTest {
+    @Test
+    fun `pending work cannot change wallpaper before setup or after a pause`() = runTest {
         for (screen in ScreenType.entries) {
             assertEquals(Result.success(), worker(screen, ScheduleSettings()).doWork())
         }
@@ -50,14 +52,16 @@ class WallpaperChangeWorkerTest {
         coVerify(exactly = 0) { controller.change(any(), any(), any()) }
     }
 
-    @Test fun `a replaced schedule cannot advance another screen or the visible live timer`() = runTest {
+    @Test
+    fun `a replaced schedule cannot advance another screen or the visible live timer`() = runTest {
         assertEquals(Result.success(), worker(ScreenType.BOTH, settings).doWork())
         val live = ScheduleSettings(enableChanger = true, liveAlbumId = "a", liveIntervalMinutes = 5)
         assertEquals(Result.success(), worker(ScreenType.LIVE, live, WallpaperMode.LIVE).doWork())
         coVerify(exactly = 0) { controller.change(any(), any(), any()) }
     }
 
-    @Test fun `missing or unknown targets cannot advance a synchronized pair`() = runTest {
+    @Test
+    fun `missing or unknown targets cannot advance a synchronized pair`() = runTest {
         val paired = settings.copy(lockEnabled = true, lockAlbumId = settings.homeAlbumId)
         for (input in listOf(Data.EMPTY, workDataOf("screen_type" to "unknown"))) {
             assertEquals(Result.failure(), worker(input, paired).doWork())
@@ -65,7 +69,8 @@ class WallpaperChangeWorkerTest {
         coVerify(exactly = 0) { controller.change(any(), any(), any()) }
     }
 
-    @Test fun `only the shared job can advance a synchronized pair`() = runTest {
+    @Test
+    fun `only the shared job can advance a synchronized pair`() = runTest {
         val paired = settings.copy(lockEnabled = true, lockAlbumId = settings.homeAlbumId)
         coEvery { controller.change(ScreenType.BOTH, paired, AUTOMATIC) } returns WallpaperChangeOutcome(changed = true)
         for (screen in ScreenType.entries) {
@@ -74,27 +79,32 @@ class WallpaperChangeWorkerTest {
         coVerify(exactly = 1) { controller.change(ScreenType.BOTH, paired, AUTOMATIC) }
     }
 
-    @Test fun `an active live schedule runs at the periodic work minimum`() = runTest {
+    @Test
+    fun `an active live schedule runs at the periodic work minimum`() = runTest {
         val live = ScheduleSettings(enableChanger = true, liveAlbumId = "a", liveIntervalMinutes = 15)
         coEvery { controller.change(ScreenType.LIVE, live, AUTOMATIC) } returns WallpaperChangeOutcome(changed = true)
         assertEquals(Result.success(), worker(ScreenType.LIVE, live, WallpaperMode.LIVE).doWork())
         coVerify(exactly = 1) { controller.change(ScreenType.LIVE, live, AUTOMATIC) }
     }
 
-    @Test fun `an album found empty by a scheduled change is deselected`() = runTest {
+    @Test
+    fun `an album found empty by a scheduled change is deselected`() = runTest {
         assertEquals(Result.success(), resultOf(WallpaperChangeOutcome(emptyAlbums = setOf("a"))))
         coVerify(exactly = 1) { coordinator.clearEmptyAlbums(setOf("a")) }
     }
 
-    @Test fun `a failed change is retried`() = runTest {
+    @Test
+    fun `a failed change is retried`() = runTest {
         assertEquals(Result.retry(), resultOf(WallpaperChangeOutcome(failed = true)))
     }
 
-    @Test fun `a failure on one screen does not change the other again`() = runTest {
+    @Test
+    fun `a failure on one screen does not change the other again`() = runTest {
         assertEquals(Result.success(), resultOf(WallpaperChangeOutcome(changed = true, failed = true)))
     }
 
-    @Test fun `a change that keeps failing stops retrying`() = runTest {
+    @Test
+    fun `a change that keeps failing stops retrying`() = runTest {
         assertEquals(Result.failure(), resultOf(WallpaperChangeOutcome(failed = true), attempt = 3))
     }
 
@@ -109,23 +119,25 @@ class WallpaperChangeWorkerTest {
         screen: ScreenType,
         schedule: ScheduleSettings,
         mode: WallpaperMode = WallpaperMode.STATIC,
-        attempt: Int = 0
+        attempt: Int = 0,
     ) = worker(WallpaperChangeWorker.inputFor(screen), schedule, mode, attempt)
 
     private fun worker(
         input: Data,
         schedule: ScheduleSettings,
         mode: WallpaperMode = WallpaperMode.STATIC,
-        attempt: Int = 0
+        attempt: Int = 0,
     ): WallpaperChangeWorker {
-        val settingsRepository = mockk<SettingsRepository> {
-            coEvery { getScheduleSettings() } returns schedule
-            coEvery { getWallpaperMode() } returns mode
-        }
-        val parameters = mockk<WorkerParameters>(relaxed = true) {
-            every { inputData } returns input
-            every { runAttemptCount } returns attempt
-        }
+        val settingsRepository =
+            mockk<SettingsRepository> {
+                coEvery { getScheduleSettings() } returns schedule
+                coEvery { getWallpaperMode() } returns mode
+            }
+        val parameters =
+            mockk<WorkerParameters>(relaxed = true) {
+                every { inputData } returns input
+                every { runAttemptCount } returns attempt
+            }
         return WallpaperChangeWorker(mockk(), parameters, settingsRepository, coordinator, changeLock)
     }
 }

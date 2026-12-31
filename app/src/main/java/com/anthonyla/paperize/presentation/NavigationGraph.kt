@@ -41,21 +41,35 @@ fun NavigationGraph(
     firstLaunch: Boolean,
     animate: Boolean,
     onFirstLaunchComplete: () -> Unit,
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
 ) {
     val enterForward: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition =
-        if (animate) { { enterTransitionForward() } } else { { EnterTransition.None } }
+        if (animate) {
+            { enterTransitionForward() }
+        } else {
+            { EnterTransition.None }
+        }
     val exitForward: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition =
-        if (animate) { { exitTransitionForward() } } else { { ExitTransition.None } }
+        if (animate) {
+            { exitTransitionForward() }
+        } else {
+            { ExitTransition.None }
+        }
     val enterBackward: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition =
-        if (animate) { { enterTransitionBackward() } } else { { EnterTransition.None } }
+        if (animate) {
+            { enterTransitionBackward() }
+        } else {
+            { EnterTransition.None }
+        }
     val exitBackward: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition =
-        if (animate) { { exitTransitionBackward() } } else { { ExitTransition.None } }
+        if (animate) {
+            { exitTransitionBackward() }
+        } else {
+            { ExitTransition.None }
+        }
     val context = LocalContext.current
     fun viewWallpaper(wallpaper: Wallpaper, showApply: Boolean = true) {
-        navController.navigate(
-            WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName, showApply)
-        )
+        navController.navigate(WallpaperViewRoute(wallpaper.id, wallpaper.uri, wallpaper.displayFileName, showApply))
     }
 
     val finishOnboarding: () -> Unit = {
@@ -74,7 +88,7 @@ fun NavigationGraph(
         enterTransition = enterForward,
         exitTransition = exitForward,
         popEnterTransition = enterBackward,
-        popExitTransition = exitBackward
+        popExitTransition = exitBackward,
     ) {
         composable<StartupRoute> {
             StartupScreen(
@@ -85,16 +99,17 @@ fun NavigationGraph(
                 },
                 onNavigateToPrivacy = {
                     navController.navigate(PrivacyRoute)
-                }
+                },
             )
         }
 
         composable<WallpaperModeSelectionRoute> {
             WallpaperModeSelectionScreen(
                 onModeSelected = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                        PackageManager.PERMISSION_GRANTED
+                    if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                                PackageManager.PERMISSION_GRANTED
                     ) {
                         navController.navigate(NotificationRoute) {
                             popUpTo<WallpaperModeSelectionRoute> { inclusive = true }
@@ -122,7 +137,7 @@ fun NavigationGraph(
                         else navController.navigate(FolderRoute(folderId, albumId))
                     }
                 },
-                onNavigateToWallpaperView = { viewWallpaper(it, showApply = false) }
+                onNavigateToWallpaperView = { viewWallpaper(it, showApply = false) },
             )
         }
 
@@ -132,38 +147,35 @@ fun NavigationGraph(
                 onNavigateToFolder = { folderId ->
                     navController.navigate(FolderRoute(folderId))
                 },
-                onNavigateToWallpaperView = ::viewWallpaper
+                onNavigateToWallpaperView = ::viewWallpaper,
             )
         }
 
         composable<FolderRoute> {
             val parent = it.toRoute<FolderRoute>().parentAlbumId
             FolderViewScreen(
-                onOpenAlbum = parent?.let { albumId ->
-                    { navController.navigate(AlbumRoute(albumId)) { popUpTo<FolderRoute> { inclusive = true } } }
-                },
+                onOpenAlbum =
+                    parent?.let { albumId ->
+                        { navController.navigate(AlbumRoute(albumId)) { popUpTo<FolderRoute> { inclusive = true } } }
+                    },
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToWallpaperView = ::viewWallpaper
+                onNavigateToWallpaperView = ::viewWallpaper,
             )
         }
 
         composable<WallpaperViewRoute> {
-            WallpaperViewScreen(
-                onNavigateBack = { navController.popBackStack() }
-            )
+            WallpaperViewScreen(onNavigateBack = { navController.popBackStack() })
         }
 
         composable<SettingsRoute> {
             SettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToPrivacy = { navController.navigate(PrivacyRoute) }
+                onNavigateToPrivacy = { navController.navigate(PrivacyRoute) },
             )
         }
 
         composable<PrivacyRoute> {
-            PrivacyScreen(
-                onNavigateBack = { navController.popBackStack() }
-            )
+            PrivacyScreen(onNavigateBack = { navController.popBackStack() })
         }
     }
 }

@@ -33,28 +33,46 @@ class WallpaperQueueInstrumentedTest {
 
     private fun openDatabase() = Room.databaseBuilder(context, PaperizeDatabase::class.java, name).build()
 
-    @Before fun setUp() = runBlocking {
+    @Before
+    fun setUp() = runBlocking {
         db.albumDao().insertAlbum(AlbumEntity("album", "Album", null))
-        db.wallpaperDao().insertWallpapers(ids.mapIndexed { index, id ->
-            testWallpaper(id, "album", "content://$id", displayOrder = index / 2).copy(fileName = id).toEntity()
-        }.reversed())
+        db.wallpaperDao()
+            .insertWallpapers(
+                ids.mapIndexed { index, id ->
+                        testWallpaper(id, "album", "content://$id", displayOrder = index / 2)
+                            .copy(fileName = id)
+                            .toEntity()
+                    }
+                    .reversed()
+            )
     }
 
-    @After fun close() {
+    @After
+    fun close() {
         db.close()
         context.deleteDatabase(name)
     }
 
     private suspend fun pending(screen: ScreenType) = db.wallpaperQueueDao().getQueuedWallpaperIds("album", screen)
+
     private suspend fun next(screen: ScreenType, shuffle: Boolean = false) =
-        checkNotNull(repository.getAndDequeueWallpaper("album", screen, if (shuffle) PlaybackOrder.Shuffle else PlaybackOrder.Album)).id
+        checkNotNull(
+                repository.getAndDequeueWallpaper(
+                    "album",
+                    screen,
+                    if (shuffle) PlaybackOrder.Shuffle else PlaybackOrder.Album,
+                )
+            )
+            .id
 
-    private fun itemCount() = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM wallpaper_queue").use {
-        it.moveToFirst()
-        it.getInt(0)
-    }
+    private fun itemCount() =
+        db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM wallpaper_queue").use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
 
-    @Test fun removedAlbumsAreEmptyAndInvalidatedQueuesResumeAfterTheAppliedImage() = runBlocking {
+    @Test
+    fun removedAlbumsAreEmptyAndInvalidatedQueuesResumeAfterTheAppliedImage() = runBlocking {
         val order = PlaybackOrder.Sorted(SortOption.NAME_ASC)
         val first = repository.getAndDequeueWallpaper("album", HOME, order)!!
         repository.setCurrentWallpaper("album", HOME, first.id)
@@ -65,19 +83,24 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(null, repository.getAndDequeueWallpaper("album", HOME, order))
     }
 
-    @Test fun readingTheNextSharedItemDoesNotSortTheRemainingQueue() {
-        db.openHelper.readableDatabase.query(
-            "EXPLAIN QUERY PLAN $NEXT_QUEUED_WALLPAPER", arrayOf("album", HOME.name)
-        ).use { plan ->
-            val detail = plan.getColumnIndexOrThrow("detail")
-            while (plan.moveToNext()) {
-                val step = plan.getString(detail)
-                assertFalse(step, step.contains("TEMP B-TREE FOR ORDER BY"))
+    @Test
+    fun readingTheNextSharedItemDoesNotSortTheRemainingQueue() {
+        db.openHelper.readableDatabase
+            .query(
+                "EXPLAIN QUERY PLAN $NEXT_QUEUED_WALLPAPER",
+                arrayOf("album", HOME.name),
+            )
+            .use { plan ->
+                val detail = plan.getColumnIndexOrThrow("detail")
+                while (plan.moveToNext()) {
+                    val step = plan.getString(detail)
+                    assertFalse(step, step.contains("TEMP B-TREE FOR ORDER BY"))
+                }
             }
-        }
     }
 
-    @Test fun orderedProgressSurvivesReopenAndDeletionOfTheLastAndNextImages() = runBlocking {
+    @Test
+    fun orderedProgressSurvivesReopenAndDeletionOfTheLastAndNextImages() = runBlocking {
         assertEquals(ids.take(3), List(3) { next(HOME) })
         repository.startSequenceAfter("album", LOCK, ids[5])
         assertEquals(0, itemCount())
@@ -95,7 +118,8 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(ids[6], next(LOCK))
     }
 
-    @Test fun removingOutOfOrderAndRestoringAcrossWrapNeverIntroducesDuplicates() = runBlocking {
+    @Test
+    fun removingOutOfOrderAndRestoringAcrossWrapNeverIntroducesDuplicates() = runBlocking {
         repository.recordAppliedAndSkip("album", HOME, ids[1], PlaybackOrder.Album)
         assertEquals(0, itemCount())
         assertEquals(ids - ids[1], pending(HOME))
@@ -114,7 +138,8 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(ids.first(), next(HOME))
     }
 
-    @Test fun skippingTheSecondRestoredImagePreservesTheHeadAndWrapsInAlbumOrder() = runBlocking {
+    @Test
+    fun skippingTheSecondRestoredImagePreservesTheHeadAndWrapsInAlbumOrder() = runBlocking {
         repository.startSequenceAfter("album", HOME, ids[6])
         assertEquals(ids[7], next(HOME))
         assertEquals(ids[8], next(HOME))
@@ -126,7 +151,8 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(listOf(ids[7], ids[0], ids[1]), List(3) { next(HOME) })
     }
 
-    @Test fun orderedEditsMatchAListThroughRandomPicksRestoresAndReopens() = runBlocking {
+    @Test
+    fun orderedEditsMatchAListThroughRandomPicksRestoresAndReopens() = runBlocking {
         val random = Random(42)
         val expected = mutableListOf<String>()
         repeat(240) { step ->
@@ -137,12 +163,15 @@ class WallpaperQueueInstrumentedTest {
                     expected.clear()
                     expected.addAll(ids.drop(ids.indexOf(id) + 1))
                 }
-                1, 2 -> {
+                1,
+                2 -> {
                     repository.restoreWallpaperToQueueFront("album", HOME, id)
                     expected.remove(id)
                     expected.add(0, id)
                 }
-                3, 4, 5 -> {
+                3,
+                4,
+                5 -> {
                     repository.recordAppliedAndSkip("album", HOME, id, PlaybackOrder.Album)
                     if (expected.isEmpty()) expected.addAll(ids)
                     expected.remove(id)
@@ -161,7 +190,8 @@ class WallpaperQueueInstrumentedTest {
         }
     }
 
-    @Test fun orderChangesResumeEachScreenAfterReopenAndDiscardStaleRestores() = runBlocking {
+    @Test
+    fun orderChangesResumeEachScreenAfterReopenAndDiscardStaleRestores() = runBlocking {
         next(HOME, shuffle = true)
         repository.setCurrentWallpaper("album", HOME, ids[5])
         repository.setCurrentWallpaper("album", LOCK, ids[3])
@@ -181,7 +211,8 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(first, next(LOCK, shuffle = true))
     }
 
-    @Test fun aFasterScreenReusesTheOtherScreensRemainingOrderAcrossCycles() = runBlocking {
+    @Test
+    fun aFasterScreenReusesTheOtherScreensRemainingOrderAcrossCycles() = runBlocking {
         val firstCycle = List(ids.size) { next(HOME, shuffle = true) }
         assertEquals(ids.sorted(), firstCycle.sorted())
         assertEquals(firstCycle.take(3), List(3) { next(LOCK, shuffle = true) })
@@ -202,11 +233,17 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(0, itemCount())
     }
 
-    @Test fun disablingHomeLeavesLockInOrderAndReenablingSharesItsRemainingShuffle() = runBlocking {
-        val paired = ScheduleSettings(
-            shuffleEnabled = true, homeEnabled = true, homeAlbumId = "album",
-            lockEnabled = true, lockAlbumId = "album", separateSchedules = true
-        )
+    @Test
+    fun disablingHomeLeavesLockInOrderAndReenablingSharesItsRemainingShuffle() = runBlocking {
+        val paired =
+            ScheduleSettings(
+                shuffleEnabled = true,
+                homeEnabled = true,
+                homeAlbumId = "album",
+                lockEnabled = true,
+                lockAlbumId = "album",
+                separateSchedules = true,
+            )
         val solo = paired.copy(homeEnabled = false)
         suspend fun take(screen: ScreenType, settings: ScheduleSettings) =
             repository.getAndDequeueWallpaper("album", screen, settings.staticPlaybackOrder("album"))!!.id
@@ -221,7 +258,8 @@ class WallpaperQueueInstrumentedTest {
         assertEquals(remaining[1], take(LOCK, paired))
     }
 
-    @Test fun sharedShuffleSplitsOnlyWhenOneScreenMovesAhead() = runBlocking {
+    @Test
+    fun sharedShuffleSplitsOnlyWhenOneScreenMovesAhead() = runBlocking {
         val first = next(HOME, shuffle = true)
         val order = pending(LOCK)
         assertEquals(ids.sorted(), order.sorted())

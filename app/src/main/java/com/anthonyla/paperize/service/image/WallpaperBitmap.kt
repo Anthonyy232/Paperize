@@ -52,27 +52,35 @@ fun retrieveBitmap(
     scaling: ScalingType,
     preserveSourceOverflow: Boolean,
     blurFitBackground: Boolean,
-    frame: WallpaperFrame = WallpaperFrame()
+    frame: WallpaperFrame = WallpaperFrame(),
 ): Bitmap? {
     var cropped = false
     val zoom = if (scaling == ScalingType.FILL && !preserveSourceOverflow) frame.zoom else 1f
-    val bitmap = decodeBitmap(
-        context.contentResolver, wallpaperUri, (width * zoom).roundToInt(), (height * zoom).roundToInt(), scaling, allowUpscaling = true
-    ) { decodedWidth, decodedHeight ->
-        if (scaling == ScalingType.FILL && !preserveSourceOverflow &&
-            (decodedWidth > width || decodedHeight > height)
-        ) {
-            val cropX = ((decodedWidth - width) * frame.x).toInt()
-            val cropY = ((decodedHeight - height) * frame.y).toInt()
-            crop = Rect(cropX, cropY, cropX + width, cropY + height)
-        } else if (scaling == ScalingType.NONE) {
-            centeredCrop(decodedWidth, decodedHeight, width, height)?.let {
-                crop = it
-                cropped = true
+    val bitmap =
+        decodeBitmap(
+            context.contentResolver,
+            wallpaperUri,
+            (width * zoom).roundToInt(),
+            (height * zoom).roundToInt(),
+            scaling,
+            allowUpscaling = true,
+        ) { decodedWidth, decodedHeight ->
+            if (
+                scaling == ScalingType.FILL &&
+                    !preserveSourceOverflow &&
+                    (decodedWidth > width || decodedHeight > height)
+            ) {
+                val cropX = ((decodedWidth - width) * frame.x).toInt()
+                val cropY = ((decodedHeight - height) * frame.y).toInt()
+                crop = Rect(cropX, cropY, cropX + width, cropY + height)
+            } else if (scaling == ScalingType.NONE) {
+                centeredCrop(decodedWidth, decodedHeight, width, height)?.let {
+                    crop = it
+                    cropped = true
+                }
             }
+            isMutableRequired = true
         }
-        isMutableRequired = true
-    }
 
     // Exact canvas, or the launcher rescales FIT and NONE
     if (bitmap == null || scaling == ScalingType.FILL || scaling == ScalingType.STRETCH) return bitmap
@@ -97,26 +105,29 @@ internal fun decodeBitmap(
     scaling: ScalingType,
     allowUpscaling: Boolean,
     openedFile: AssetFileDescriptor? = null,
-    configure: ImageDecoder.(decodedWidth: Int, decodedHeight: Int) -> Unit = { _, _ -> }
-): Bitmap? = try {
-    val source = if (openedFile == null) ImageDecoder.createSource(contentResolver, uri)
-        else ImageDecoder.createSource { openedFile }
-    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-        val (scaledWidth, scaledHeight) = calculateDecodeSize(info.size.width, info.size.height, targetWidth, targetHeight, scaling)
-        val width = if (allowUpscaling) scaledWidth else minOf(info.size.width, scaledWidth)
-        val height = if (allowUpscaling) scaledHeight else minOf(info.size.height, scaledHeight)
-        decoder.setTargetSize(width, height)
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        decoder.setOnPartialImageListener { true }
-        decoder.configure(width, height)
+    configure: ImageDecoder.(decodedWidth: Int, decodedHeight: Int) -> Unit = { _, _ -> },
+): Bitmap? =
+    try {
+        val source =
+            if (openedFile == null) ImageDecoder.createSource(contentResolver, uri)
+            else ImageDecoder.createSource { openedFile }
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val (scaledWidth, scaledHeight) =
+                calculateDecodeSize(info.size.width, info.size.height, targetWidth, targetHeight, scaling)
+            val width = if (allowUpscaling) scaledWidth else minOf(info.size.width, scaledWidth)
+            val height = if (allowUpscaling) scaledHeight else minOf(info.size.height, scaledHeight)
+            decoder.setTargetSize(width, height)
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setOnPartialImageListener { true }
+            decoder.configure(width, height)
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not decode $uri", e)
+        null
+    } catch (e: OutOfMemoryError) {
+        Log.e(TAG, "OOM decoding $uri", e)
+        null
     }
-} catch (e: Exception) {
-    Log.w(TAG, "Could not decode $uri", e)
-    null
-} catch (e: OutOfMemoryError) {
-    Log.e(TAG, "OOM decoding $uri", e)
-    null
-}
 
 private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBackdrop: Boolean): Bitmap {
     if (source.width == canvasW && source.height == canvasH) return source
@@ -142,31 +153,38 @@ private fun centerOnCanvas(source: Bitmap, canvasW: Int, canvasH: Int, blurredBa
 private fun drawVignette(canvas: Canvas, width: Int, height: Int, percent: Int) {
     val centerX = width / 2f
     val centerY = height / 2f
-    val radius = (hypot(centerX, centerY) *
-        (1 - percent / VIGNETTE_DIVISOR))
-        .coerceAtLeast(VIGNETTE_MIN_RADIUS)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(
-            centerX, centerY, radius,
-            intArrayOf(
-                Color.TRANSPARENT,
-                Color.argb((VIGNETTE_INNER_ALPHA * 255).toInt(), 0, 0, 0),
-                Color.argb((VIGNETTE_OUTER_ALPHA * 255).toInt(), 0, 0, 0)
-            ),
-            VIGNETTE_GRADIENT_POSITIONS, Shader.TileMode.CLAMP
-        )
-    }
+    val radius = (hypot(centerX, centerY) * (1 - percent / VIGNETTE_DIVISOR)).coerceAtLeast(VIGNETTE_MIN_RADIUS)
+    val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader =
+                RadialGradient(
+                    centerX,
+                    centerY,
+                    radius,
+                    intArrayOf(
+                        Color.TRANSPARENT,
+                        Color.argb((VIGNETTE_INNER_ALPHA * 255).toInt(), 0, 0, 0),
+                        Color.argb((VIGNETTE_OUTER_ALPHA * 255).toInt(), 0, 0, 0),
+                    ),
+                    VIGNETTE_GRADIENT_POSITIONS,
+                    Shader.TileMode.CLAMP,
+                )
+        }
     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
 }
 
 private fun adjustBitmapBrightness(source: Bitmap, brightnessFactor: Float) {
     if (brightnessFactor == 1.0f) return
-    val paint = Paint().apply {
-        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
-            setScale(brightnessFactor, brightnessFactor, brightnessFactor, 1f)
-        })
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
-    }
+    val paint =
+        Paint().apply {
+            colorFilter =
+                ColorMatrixColorFilter(
+                    ColorMatrix().apply {
+                        setScale(brightnessFactor, brightnessFactor, brightnessFactor, 1f)
+                    }
+                )
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+        }
     Canvas(source).drawBitmap(source, 0f, 0f, paint)
 }
 
@@ -198,10 +216,14 @@ private fun processBitmapGpu(source: Bitmap, effects: WallpaperEffects): Bitmap 
     val w = source.width
     val h = source.height
 
-    val imageReader = ImageReader.newInstance(
-        w, h, PixelFormat.RGBA_8888, 1,
-        HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
-    )
+    val imageReader =
+        ImageReader.newInstance(
+            w,
+            h,
+            PixelFormat.RGBA_8888,
+            1,
+            HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
+        )
     val renderNode = RenderNode("EffectsChain")
     val hardwareRenderer = HardwareRenderer()
 
@@ -234,20 +256,23 @@ private fun processBitmapGpu(source: Bitmap, effects: WallpaperEffects): Bitmap 
 
         renderNode.endRecording()
 
-        hardwareRenderer.createRenderRequest()
-            .setWaitForPresent(true)
-            .syncAndDraw()
+        hardwareRenderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
 
-        return checkNotNull(imageReader.acquireNextImage()) { "Failed to acquire rendered image" }.use { image ->
-            checkNotNull(image.hardwareBuffer) { "Failed to acquire hardware buffer" }.use { buffer ->
-                val bitmap = checkNotNull(Bitmap.wrapHardwareBuffer(buffer, null)) { "Failed to wrap hardware buffer" }
-                try {
-                    checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, true)) { "Failed to copy hardware bitmap" }
-                } finally {
-                    bitmap.recycle()
-                }
+        return checkNotNull(imageReader.acquireNextImage()) { "Failed to acquire rendered image" }
+            .use { image ->
+                checkNotNull(image.hardwareBuffer) { "Failed to acquire hardware buffer" }
+                    .use { buffer ->
+                        val bitmap =
+                            checkNotNull(Bitmap.wrapHardwareBuffer(buffer, null)) { "Failed to wrap hardware buffer" }
+                        try {
+                            checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, true)) {
+                                "Failed to copy hardware bitmap"
+                            }
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
             }
-        }
     } finally {
         hardwareRenderer.destroy()
         renderNode.discardDisplayList()
@@ -265,10 +290,11 @@ private fun processBitmapCpu(source: Bitmap, effects: WallpaperEffects): Bitmap 
             val factor = (100 - effects.activeDarken) / 100f
             colorMatrix.postConcat(ColorMatrix().apply { setScale(factor, factor, factor, 1f) })
         }
-        val paint = Paint().apply {
-            colorFilter = ColorMatrixColorFilter(colorMatrix)
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
-        }
+        val paint =
+            Paint().apply {
+                colorFilter = ColorMatrixColorFilter(colorMatrix)
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+            }
         canvas.drawBitmap(result, 0f, 0f, paint)
     }
     if (effects.activeVignette > 0) drawVignette(canvas, result.width, result.height, effects.activeVignette)

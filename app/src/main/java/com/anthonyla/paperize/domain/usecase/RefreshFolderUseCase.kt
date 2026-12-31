@@ -10,9 +10,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 @Singleton
-class RefreshFolderUseCase @Inject constructor(
+class RefreshFolderUseCase
+@Inject
+constructor(
     private val albumRepository: AlbumRepository,
-    private val documents: DocumentSource
+    private val documents: DocumentSource,
 ) {
     private val refreshLock = Mutex()
 
@@ -24,9 +26,10 @@ class RefreshFolderUseCase @Inject constructor(
     suspend fun refreshAll(onError: (FolderSummary, Throwable) -> Unit) {
         for ((uri, folders) in albumRepository.getAllFolders().groupBy { it.uri }) {
             refreshLock.withLock {
-                val scan = runCatchingCancellable { documents.scanFolder(uri) }
-                    .onFailure { onError(folders.first(), it) }
-                    .getOrNull() ?: return@withLock
+                val scan =
+                    runCatchingCancellable { documents.scanFolder(uri) }
+                        .onFailure { onError(folders.first(), it) }
+                        .getOrNull() ?: return@withLock
                 for (folder in folders) {
                     runCatchingCancellable { albumRepository.syncFolderToCompleteScan(folder.id, scan) }
                         .onFailure { onError(folder, it) }

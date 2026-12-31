@@ -10,9 +10,15 @@ suspend fun withRawStore(context: Context, write: MutablePreferences.() -> Unit 
     val dataStore = context.settingsStore
     val previous = dataStore.data.first()
     try {
-        dataStore.edit { it.clear(); it.write() }
+        dataStore.edit {
+            it.clear()
+            it.write()
+        }
         check()
     } finally {
-        dataStore.edit { it.clear(); it += previous }
+        dataStore.edit {
+            it.clear()
+            it += previous
+        }
     }
 }

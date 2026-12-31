@@ -10,7 +10,7 @@ import androidx.compose.ui.res.stringResource
 fun SnackbarMessageEffect(
     @StringRes message: Int?,
     snackbarHostState: SnackbarHostState,
-    onShown: () -> Unit
+    onShown: () -> Unit,
 ) {
     val text = message?.let { stringResource(it) }
     LaunchedEffect(text) {

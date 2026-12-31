@@ -9,5 +9,5 @@ data class PreparedWallpaper(
     val bitmap: Bitmap,
     val wallpaper: Wallpaper,
     val screen: StaticScreen,
-    val order: PlaybackOrder
+    val order: PlaybackOrder,
 )

@@ -13,30 +13,43 @@ internal class LibraryImport(private val scope: CoroutineScope, private val mess
     private val _importProgress = MutableStateFlow<ImportProgress>(ImportProgress.Idle)
     val progress = _importProgress.asStateFlow()
     private var importJob: Job? = null
-    val active get() = importJob?.isCompleted == false
+    val active
+        get() = importJob?.isCompleted == false
 
-    fun scanning(found: Int) { _importProgress.value = ImportProgress.Scanning(found) }
-    fun saving(saved: Int, total: Int) { _importProgress.value = ImportProgress.Saving(saved, total) }
+    fun scanning(found: Int) {
+        _importProgress.value = ImportProgress.Scanning(found)
+    }
+
+    fun saving(saved: Int, total: Int) {
+        _importProgress.value = ImportProgress.Saving(saved, total)
+    }
 
     fun start(initialProgress: ImportProgress, emptyMessage: Int, block: suspend () -> Boolean) {
         if (active) return
         message(null)
         _importProgress.value = initialProgress
-        importJob = scope.launch {
-            runCatchingCancellable { block() }
-                .onSuccess { added -> if (!added) message(emptyMessage) }
-                .onFailure { e ->
-                    Log.e("LibraryImport", "Import failed", e)
-                    message(if (e is SecurityException) {
-                        R.string.import_permission_error
-                    } else {
-                        R.string.import_failed
-                    })
+        importJob =
+            scope
+                .launch {
+                    runCatchingCancellable { block() }
+                        .onSuccess { added -> if (!added) message(emptyMessage) }
+                        .onFailure { e ->
+                            Log.e("LibraryImport", "Import failed", e)
+                            message(
+                                if (e is SecurityException) {
+                                    R.string.import_permission_error
+                                } else {
+                                    R.string.import_failed
+                                }
+                            )
+                        }
                 }
-        }.also { job ->
-            job.invokeOnCompletion { _importProgress.value = ImportProgress.Idle }
-        }
+                .also { job ->
+                    job.invokeOnCompletion { _importProgress.value = ImportProgress.Idle }
+                }
     }
 
-    fun cancel() { importJob?.cancel() }
+    fun cancel() {
+        importJob?.cancel()
+    }
 }

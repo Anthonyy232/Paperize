@@ -24,7 +24,8 @@ class AlbumRefreshWorkerTest {
     private val worker = AlbumRefreshWorker(mockk(), mockk(relaxed = true), albums, refresh)
     private val kept = FolderSummary("kept", "album", "Kept", "content://kept")
 
-    @Test fun `manual refresh waits for the shared scan and all reconciliations`() = runTest {
+    @Test
+    fun `manual refresh waits for the shared scan and all reconciliations`() = runTest {
         val other = kept.copy(id = "other", albumId = "second")
         val finishScan = CompletableDeferred<Unit>()
         val finishSync = CompletableDeferred<Unit>()
@@ -32,15 +33,17 @@ class AlbumRefreshWorkerTest {
         var scans = 0
         coEvery { albums.getAllFolders() } returns listOf(kept, other)
         coEvery { albums.getFolderSummary(kept.id) } returns kept
-        coEvery { documents.scanFolder(kept.uri) } coAnswers {
-            scans++
-            finishScan.await()
-            emptyList()
-        }
-        coEvery { albums.syncFolderToCompleteScan(other.id, any()) } coAnswers {
-            syncing.complete(Unit)
-            finishSync.await()
-        }
+        coEvery { documents.scanFolder(kept.uri) } coAnswers
+            {
+                scans++
+                finishScan.await()
+                emptyList()
+            }
+        coEvery { albums.syncFolderToCompleteScan(other.id, any()) } coAnswers
+            {
+                syncing.complete(Unit)
+                finishSync.await()
+            }
 
         val background = launch(start = CoroutineStart.UNDISPATCHED) { worker.doWork() }
         val manual = launch(start = CoroutineStart.UNDISPATCHED) { refresh(kept.id) }
@@ -54,7 +57,8 @@ class AlbumRefreshWorkerTest {
         assertEquals(2, scans)
     }
 
-    @Test fun `only folders that survive pruning are rescanned`() = runTest {
+    @Test
+    fun `only folders that survive pruning are rescanned`() = runTest {
         var folders = listOf(FolderSummary("gone", "album", "Gone", "content://gone"), kept)
         coEvery { albums.getAlbumIds() } returns listOf("album")
         coEvery { albums.pruneMissingEntries("album") } answers { folders = listOf(kept) }
@@ -66,7 +70,8 @@ class AlbumRefreshWorkerTest {
         coVerify { albums.syncFolderToCompleteScan("kept", emptyList()) }
     }
 
-    @Test fun `a tree shared by two albums is read once and failures stay local`() = runTest {
+    @Test
+    fun `a tree shared by two albums is read once and failures stay local`() = runTest {
         val other = kept.copy(id = "other", albumId = "second")
         val failed = kept.copy(id = "failed", uri = "content://failed")
         val scan = listOf(SourceImage("content://photo", "photo", 42))
@@ -81,7 +86,8 @@ class AlbumRefreshWorkerTest {
         coVerify { albums.syncFolderToCompleteScan(other.id, scan) }
     }
 
-    @Test fun `cancellation stops a shared scan before the next folder`() = runTest {
+    @Test
+    fun `cancellation stops a shared scan before the next folder`() = runTest {
         coEvery { albums.getAllFolders() } returns listOf(kept, kept.copy(id = "other"))
         coEvery { documents.scanFolder(kept.uri) } returns emptyList()
         coEvery { albums.syncFolderToCompleteScan(kept.id, any()) } throws CancellationException()

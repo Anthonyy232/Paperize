@@ -16,12 +16,14 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
 @HiltWorker
-class WallpaperChangeWorker @AssistedInject constructor(
+class WallpaperChangeWorker
+@AssistedInject
+constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val settingsRepository: SettingsRepository,
     private val coordinator: SettingsCoordinator,
-    private val wallpaperChangeLock: WallpaperChangeLock
+    private val wallpaperChangeLock: WallpaperChangeLock,
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
@@ -37,10 +39,11 @@ class WallpaperChangeWorker @AssistedInject constructor(
                 if (outcome.emptyAlbums.isNotEmpty()) coordinator.clearEmptyAlbums(outcome.emptyAlbums)
                 outcome.failed && !outcome.changed
             }
-        }.getOrElse { e ->
-            Log.e(TAG, "Error changing $screenType wallpaper", e)
-            true
         }
+            .getOrElse { e ->
+                Log.e(TAG, "Error changing $screenType wallpaper", e)
+                true
+            }
         return when {
             !retry -> Result.success()
             runAttemptCount < MAX_RETRY_ATTEMPTS -> Result.retry()

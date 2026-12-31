@@ -19,15 +19,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveWallpaperEventsInstrumentedTest {
-    @Test fun onlyActiveFeaturesReceiveEventsAndPendingChangesAreCancelled() {
+    @Test
+    fun onlyActiveFeaturesReceiveEventsAndPendingChangesAreCancelled() {
         val context = ReceiverContext(ApplicationProvider.getApplicationContext())
         val touch = mutableListOf<Boolean>()
         val offsets = mutableListOf<Boolean>()
         val changes = mutableListOf<Job>()
         var taps = 0
-        val enabled = ScheduleSettings(
-            enableChanger = true, liveAlbumId = "album", liveDoubleTap = true, liveChangeOnScreenOff = true, liveParallax = true
-        )
+        val enabled =
+            ScheduleSettings(
+                enableChanger = true,
+                liveAlbumId = "album",
+                liveDoubleTap = true,
+                liveChangeOnScreenOff = true,
+                liveParallax = true,
+            )
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val events = LiveWallpaperEvents(context, touch::add, offsets::add, { taps++ }) { Job().also(changes::add) }
             events.update(enabled, WallpaperMode.STATIC)
@@ -90,11 +96,18 @@ class LiveWallpaperEventsInstrumentedTest {
         var registrations = 0
 
         override fun registerReceiver(
-            receiver: BroadcastReceiver?, filter: IntentFilter, broadcastPermission: String?, scheduler: Handler?, flags: Int
+            receiver: BroadcastReceiver?,
+            filter: IntentFilter,
+            broadcastPermission: String?,
+            scheduler: Handler?,
+            flags: Int,
         ) = capture(receiver, filter)
 
         override fun registerReceiver(
-            receiver: BroadcastReceiver?, filter: IntentFilter, broadcastPermission: String?, scheduler: Handler?
+            receiver: BroadcastReceiver?,
+            filter: IntentFilter,
+            broadcastPermission: String?,
+            scheduler: Handler?,
         ) = capture(receiver, filter)
 
         private fun capture(receiver: BroadcastReceiver?, filter: IntentFilter): Intent? {
